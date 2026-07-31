@@ -1,0 +1,30 @@
+import { Router } from 'express';
+import { AuthRepository } from './auth.repository';
+import { AuthService } from './auth.service';
+import { AuthController } from './auth.controller';
+import { validateRequest } from '../../shared/middleware/validate-request';
+import { asyncHandler } from '../../shared/utils/async-handler';
+import { adminSignupRequestSchema, loginRequestSchema } from './auth.schema';
+
+const router = Router();
+
+// Instantiate dependencies
+const authRepository = new AuthRepository();
+const authService = new AuthService(authRepository);
+const authController = new AuthController(authService);
+
+// POST /api/auth/signup - Admin signup
+router.post(
+  '/signup',
+  validateRequest({ body: adminSignupRequestSchema }),
+  asyncHandler(authController.signupAdmin)
+);
+
+// POST /api/auth/login - User login
+router.post(
+  '/login',
+  validateRequest({ body: loginRequestSchema }),
+  asyncHandler(authController.login)
+);
+
+export default router;

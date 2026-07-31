@@ -1,0 +1,34 @@
+import { z } from 'zod';
+
+export const adminSignupRequestSchema = z.object({
+  companyName: z.string().min(2, 'Company name must be at least 2 characters'),
+  companyEmail: z.string().email('Invalid company email address').optional().or(z.literal('')),
+  companyPhone: z.string().optional().or(z.literal('')),
+  companyAddress: z.string().optional().or(z.literal('')),
+  adminEmail: z.string().email('Invalid admin email address'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
+});
+
+export const loginRequestSchema = z.object({
+  email: z.string().email('Invalid email address'),
+  password: z.string().min(1, 'Password is required'),
+});
+
+export const userResponseSchema = z.object({
+  id: z.string().uuid(),
+  companyId: z.string().uuid(),
+  email: z.string().email(),
+  role: z.enum(['admin', 'employee']),
+  status: z.enum(['active', 'inactive']),
+});
+
+export const authResponseSchema = z.object({
+  user: userResponseSchema,
+  accessToken: z.string(),
+  refreshToken: z.string(),
+});
+
+export type AdminSignupRequest = z.infer<typeof adminSignupRequestSchema>;
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+export type UserResponse = z.infer<typeof userResponseSchema>;
+export type AuthResponse = z.infer<typeof authResponseSchema>;
