@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 
 // Load environment variables from .env file
@@ -17,6 +18,12 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   BCRYPT_SALT_ROUNDS: z.coerce.number().default(10),
+  CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  SMTP_HOST: z.string().optional().or(z.literal('')),
+  SMTP_PORT: z.coerce.number().default(587),
+  SMTP_USER: z.string().optional().or(z.literal('')),
+  SMTP_PASS: z.string().optional().or(z.literal('')),
+  SMTP_FROM: z.string().default('WorkHub <no-reply@workhub.com>'),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -40,11 +47,25 @@ export const config = {
   jwt: {
     accessSecret: parsed.data.JWT_ACCESS_SECRET,
     refreshSecret: parsed.data.JWT_REFRESH_SECRET,
-    accessExpiresIn: parsed.data.JWT_ACCESS_EXPIRES_IN,
-    refreshExpiresIn: parsed.data.JWT_REFRESH_EXPIRES_IN,
+    accessExpiresIn: parsed.data.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions['expiresIn'],
+    refreshExpiresIn: parsed.data.JWT_REFRESH_EXPIRES_IN as jwt.SignOptions['expiresIn'],
   },
   bcrypt: {
     saltRounds: parsed.data.BCRYPT_SALT_ROUNDS,
+  },
+  frontendUrl: parsed.data.CORS_ORIGIN,
+  cookie: {
+    refreshTokenName: 'refreshToken',
+    maxAgeMs: 7 * 24 * 60 * 60 * 1000, // 7 days in ms (matching refresh token expiry)
+    secure: parsed.data.NODE_ENV === 'production',
+    sameSite: 'strict' as const,
+  },
+  mail: {
+    host: parsed.data.SMTP_HOST || null,
+    port: parsed.data.SMTP_PORT,
+    user: parsed.data.SMTP_USER || null,
+    pass: parsed.data.SMTP_PASS || null,
+    from: parsed.data.SMTP_FROM,
   },
 } as const;
 

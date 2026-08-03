@@ -20,12 +20,12 @@ export const userResponseSchema = z.object({
   email: z.string().email(),
   role: z.enum(['admin', 'employee']),
   status: z.enum(['active', 'inactive']),
+  onboardingCompleted: z.boolean(),
 });
 
 export const authResponseSchema = z.object({
   user: userResponseSchema,
   accessToken: z.string(),
-  refreshToken: z.string(),
 });
 
 export type AdminSignupRequest = z.infer<typeof adminSignupRequestSchema>;

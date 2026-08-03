@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { AuthRepository } from './auth.repository';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
+import { authenticate } from '../../shared/middleware/authenticate';
 import { validateRequest } from '../../shared/middleware/validate-request';
 import { asyncHandler } from '../../shared/utils/async-handler';
 import { adminSignupRequestSchema, loginRequestSchema } from './auth.schema';
@@ -25,6 +26,19 @@ router.post(
   '/login',
   validateRequest({ body: loginRequestSchema }),
   asyncHandler(authController.login)
+);
+
+// POST /api/auth/refresh - Refresh access token
+router.post(
+  '/refresh',
+  asyncHandler(authController.refresh)
+);
+
+// POST /api/auth/logout - Logout user
+router.post(
+  '/logout',
+  authenticate,
+  asyncHandler(authController.logout)
 );
 
 export default router;

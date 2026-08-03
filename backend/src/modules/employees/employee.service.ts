@@ -1,0 +1,161 @@
+import bcrypt from 'bcrypt';
+import config from '../../config/index';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../shared/utils/errors';
+import type { IEmployeeRepository, DbEmployeeProfile } from './employee.repository';
+import type { InviteEmployeeInput, CompleteOnboardingInput } from './employee.schema';
+import { AuthRepository } from '../auth/auth.repository';
+import { sendInvitationEmail } from '../../shared/utils/email';
+
+export interface IEmployeeService {
+  inviteEmployee(
+    companyId: string,
+    createdBy: string,
+    data: InviteEmployeeInput
+  ): Promise<{ userId: string; employeeId: string }>;
+
+  completeOnboarding(
+    modifiedBy: string,
+    userRole: 'admin' | 'employee',
+    userCompanyId: string,
+    data: CompleteOnboardingInput
+  ): Promise<void>;
+
+  getEmployees(
+    companyId: string,
+    status: 'active' | 'inactive' | undefined,
+    limit: number,
+    offset: number
+  ): Promise<{
+    employees: any[];
+    total: number;
+    limit: number;
+    offset: number;
+  }>;
+
+  getEmployeeProfile(userId: string): Promise<DbEmployeeProfile>;
+}
+
+export class EmployeeService implements IEmployeeService {
+  private readonly authRepository = new AuthRepository();
+
+  constructor(private readonly employeeRepository: IEmployeeRepository) {}
+
+  async inviteEmployee(
+    companyId: string,
+    createdBy: string,
+    data: InviteEmployeeInput
+  ): Promise<{ userId: string; employeeId: string }> {
+    // Check if user already exists
+    const existingUser = await this.authRepository.getUserByEmail(data.email);
+    if (existingUser) {
+      throw new ConflictError('An account with this email address already exists');
+    }
+
+    // Hash the password
+    const saltRounds = config.bcrypt.saltRounds;
+    const passwordHash = await bcrypt.hash(data.password, saltRounds);
+
+    // Invite the employee
+    const inviteResult = await this.employeeRepository.inviteEmployee(
+      companyId,
+      data.email,
+      passwordHash,
+      data.firstName,
+      data.lastName,
+      data.designation,
+      data.joiningDate,
+      data.salary,
+      createdBy
+    );
+
+    // Retrieve company name for email template, fallback to general name if query fails
+    const companyName = await this.employeeRepository.getCompanyName(companyId) || 'WorkHub';
+
+    // Send invitation email asynchronously so we do not block the API response
+    sendInvitationEmail(data.email, data.password, companyName).catch((err) => {
+      console.error('❌ Failed to trigger async invite email:', err);
+    });
+
+    return inviteResult;
+  }
+
+  async completeOnboarding(
+    modifiedBy: string,
+    userRole: 'admin' | 'employee',
+    userCompanyId: string,
+    data: CompleteOnboardingInput
+  ): Promise<void> {
+    const employee = await this.employeeRepository.getEmployeeById(data.employeeId);
+    if (!employee) {
+      throw new NotFoundError('Employee not found');
+    }
+
+    // Enforce multi-tenant and role boundaries
+    if (userRole === 'employee') {
+      // Employees can only onboard themselves
+      if (employee.user_id !== modifiedBy) {
+        throw new ForbiddenError('You do not have permission to perform onboarding for this employee');
+      }
+    } else if (userRole === 'admin') {
+      // Admins can onboard employees belonging to their company
+      if (employee.company_id !== userCompanyId) {
+        throw new ForbiddenError('You can only onboard employees within your own company');
+      }
+    }
+
+    await this.employeeRepository.completeOnboarding(
+      data.employeeId,
+      data.bankAccountNo,
+      data.ifscCode,
+      data.bankCustomerRefNo,
+      data.dateOfBirth,
+      data.phoneNumber,
+      data.photoUrl || null,
+      modifiedBy
+    );
+  }
+
+  async getEmployees(
+    companyId: string,
+    status: 'active' | 'inactive' | undefined,
+    limit: number,
+    offset: number
+  ): Promise<{
+    employees: any[];
+    total: number;
+    limit: number;
+    offset: number;
+  }> {
+    const list = await this.employeeRepository.getEmployeesByCompany(
+      companyId,
+      status || null,
+      limit,
+      offset
+    );
+
+    const total = list.length > 0 ? parseInt(list[0].total_count, 10) : 0;
+
+    const employees = list.map((item) => ({
+      id: item.employee_id,
+      userId: item.user_id,
+      firstName: item.first_name,
+      lastName: item.last_name,
+      email: item.email,
+      designation: item.designation,
+      joiningDate: item.joining_date,
+      salary: item.salary ? parseFloat(item.salary.toString()) : null,
+      status: item.status,
+      onboardingCompleted: item.onboarding_completed,
+    }));
+
+    return { employees, total, limit, offset };
+  }
+
+  async getEmployeeProfile(userId: string): Promise<DbEmployeeProfile> {
+    const profile = await this.employeeRepository.getEmployeeProfile(userId);
+    if (!profile) {
+      throw new NotFoundError('Employee profile not found or user is not an employee');
+    }
+    return profile;
+  }
+}

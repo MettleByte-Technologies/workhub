@@ -1,15 +1,30 @@
+import path from 'path';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import type { Express, Request, Response, NextFunction } from 'express';
+import config from './config/index';
 import authRoutes from './modules/auth/auth.routes';
+import employeeRoutes from './modules/employees/employee.routes';
+import fileRoutes from './modules/files/file.routes';
+import financeRoutes from './modules/finance/finance.routes';
 import errorHandler from './shared/middleware/error-handler';
 import { NotFoundError } from './shared/utils/errors';
 import { sendSuccess } from './shared/utils/response';
 
 const app: Express = express();
 
+// Serve the 'files' directory statically
+app.use('/files', express.static(path.join(process.cwd(), 'files')));
+
 // Standard Middlewares
-app.use(cors());
+app.use(
+  cors({
+    origin: config.frontendUrl,
+    credentials: true,
+  })
+);
+app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -23,6 +38,9 @@ app.get('/health', (_req: Request, res: Response) => {
 
 // Register API Modules
 app.use('/api/auth', authRoutes);
+app.use('/api/employees', employeeRoutes);
+app.use('/api/files', fileRoutes);
+app.use('/api/finance', financeRoutes);
 
 // Fallback for unmatched routes
 app.use((req: Request, _res: Response, next: NextFunction) => {

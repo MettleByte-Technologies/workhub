@@ -11,6 +11,9 @@ out/
 .nuxt/
 .cache/
 
+.agents/
+files/
+skills-lock.json
 # Debug logs
 npm-debug.log*
 yarn-debug.log*

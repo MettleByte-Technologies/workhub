@@ -3,17 +3,24 @@ import jwt from 'jsonwebtoken';
 import config from '../../config/index';
 import { ConflictError, UnauthorizedError, ForbiddenError } from '../../shared/utils/errors';
 import type { IAuthRepository } from './auth.repository';
-import type { AdminSignupRequest, LoginRequest, AuthResponse } from './auth.schema';
+import type { AdminSignupRequest, LoginRequest, UserResponse } from './auth.schema';
+
+export interface AuthServiceResult {
+  user: UserResponse;
+  accessToken: string;
+  refreshToken: string;
+}
 
 export interface IAuthService {
-  signupAdmin(data: AdminSignupRequest): Promise<AuthResponse>;
-  login(data: LoginRequest): Promise<AuthResponse>;
+  signupAdmin(data: AdminSignupRequest): Promise<AuthServiceResult>;
+  login(data: LoginRequest): Promise<AuthServiceResult>;
+  refreshAccessToken(refreshToken: string): Promise<AuthServiceResult>;
 }
 
 export class AuthService implements IAuthService {
   constructor(private readonly authRepository: IAuthRepository) {}
 
-  async signupAdmin(data: AdminSignupRequest): Promise<AuthResponse> {
+  async signupAdmin(data: AdminSignupRequest): Promise<AuthServiceResult> {
     // Check if the user already exists
     const existingUser = await this.authRepository.getUserByEmail(data.adminEmail);
     if (existingUser) {
@@ -48,13 +55,14 @@ export class AuthService implements IAuthService {
         email: data.adminEmail,
         role: 'admin',
         status: 'active',
+        onboardingCompleted: true,
       },
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
   }
 
-  async login(data: LoginRequest): Promise<AuthResponse> {
+  async login(data: LoginRequest): Promise<AuthServiceResult> {
     // Retrieve user by email
     const dbUser = await this.authRepository.getUserByEmail(data.email);
     if (!dbUser) {
@@ -72,6 +80,12 @@ export class AuthService implements IAuthService {
       throw new ForbiddenError('Your account has been deactivated. Please contact your administrator.');
     }
 
+    // Check onboarding status for employees
+    let onboardingCompleted = true;
+    if (dbUser.role === 'employee') {
+      onboardingCompleted = await this.authRepository.getOnboardingStatus(dbUser.id);
+    }
+
     // Generate JWT access and refresh tokens
     const tokens = this.generateTokens({
       userId: dbUser.id,
@@ -86,6 +100,56 @@ export class AuthService implements IAuthService {
         email: dbUser.email,
         role: dbUser.role,
         status: dbUser.status,
+        onboardingCompleted,
+      },
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    };
+  }
+
+  async refreshAccessToken(refreshToken: string): Promise<AuthServiceResult> {
+    interface TokenPayload {
+      sub: string;
+      companyId: string;
+      role: string;
+    }
+
+    let decoded: TokenPayload;
+    try {
+      decoded = jwt.verify(refreshToken, config.jwt.refreshSecret) as TokenPayload;
+    } catch (error) {
+      throw new UnauthorizedError('Invalid or expired refresh token');
+    }
+
+    const dbUser = await this.authRepository.getUserById(decoded.sub);
+    if (!dbUser) {
+      throw new ForbiddenError('User account not found');
+    }
+
+    if (dbUser.status !== 'active') {
+      throw new ForbiddenError('Your account has been deactivated. Please contact your administrator.');
+    }
+
+    // Check onboarding status for employees
+    let onboardingCompleted = true;
+    if (dbUser.role === 'employee') {
+      onboardingCompleted = await this.authRepository.getOnboardingStatus(dbUser.id);
+    }
+
+    const tokens = this.generateTokens({
+      userId: dbUser.id,
+      companyId: dbUser.company_id,
+      role: dbUser.role,
+    });
+
+    return {
+      user: {
+        id: dbUser.id,
+        companyId: dbUser.company_id,
+        email: dbUser.email,
+        role: dbUser.role,
+        status: dbUser.status,
+        onboardingCompleted,
       },
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
@@ -101,7 +165,7 @@ export class AuthService implements IAuthService {
       },
       config.jwt.accessSecret,
       {
-        expiresIn: config.jwt.accessExpiresIn as any,
+        expiresIn: config.jwt.accessExpiresIn,
       }
     );
 
@@ -113,7 +177,7 @@ export class AuthService implements IAuthService {
       },
       config.jwt.refreshSecret,
       {
-        expiresIn: config.jwt.refreshExpiresIn as any,
+        expiresIn: config.jwt.refreshExpiresIn,
       }
     );
 
