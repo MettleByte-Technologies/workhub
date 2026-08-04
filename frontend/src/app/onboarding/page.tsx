@@ -1,0 +1,217 @@
+import * as React from "react"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { toast } from "sonner"
+import { getStoredUser } from "@/lib/auth-storage"
+import { getEmployeeProfile, completeOnboarding, uploadFile } from "@/lib/employees"
+import { completeOnboardingSchema, type CompleteOnboardingInput } from "@/features/employees/employees.schema"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+  FieldDescription,
+  FieldError,
+  FieldSet,
+} from "@/components/ui/field"
+import { IconInnerShadowTop } from "@tabler/icons-react"
+
+export default function OnboardingPage() {
+  const [profile, setProfile] = React.useState<any>(null)
+  const [error, setError] = React.useState<string>()
+  const [isLoading, setIsLoading] = React.useState(true)
+  const [selectedFile, setSelectedFile] = React.useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null)
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<CompleteOnboardingInput>({
+    resolver: zodResolver(completeOnboardingSchema),
+  })
+
+  React.useEffect(() => {
+    async function loadProfile() {
+      try {
+        const data = await getEmployeeProfile()
+        setProfile(data)
+      } catch (err) {
+        console.error(err)
+        setError("Failed to load employee details. Please contact your administrator.")
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    loadProfile()
+  }, [])
+
+  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (file) {
+      setSelectedFile(file)
+      const objectUrl = URL.createObjectURL(file)
+      setPreviewUrl(objectUrl)
+    }
+  }
+
+  const onSubmit = async (data: CompleteOnboardingInput) => {
+    if (!profile) {
+      toast.error("Employee profile data is not loaded.")
+      return
+    }
+
+    setError(undefined)
+
+    try {
+      let finalPhotoUrl = ""
+      if (selectedFile) {
+        finalPhotoUrl = await uploadFile(selectedFile)
+      }
+
+      await completeOnboarding({
+        employeeId: profile.employee_id,
+        bankAccountNo: data.bankAccountNo,
+        ifscCode: data.ifscCode,
+        bankCustomerRefNo: data.bankCustomerRefNo,
+        dateOfBirth: data.dateOfBirth,
+        phoneNumber: data.phoneNumber,
+        photoUrl: finalPhotoUrl || undefined,
+      })
+
+      // Update onboarding status in local storage session
+      const user = getStoredUser()
+      if (user) {
+        user.onboardingCompleted = true
+        localStorage.setItem("workhub:user", JSON.stringify(user))
+      }
+
+      toast.success("Profile activation completed successfully!")
+      window.location.replace("/")
+    } catch (err) {
+      console.error(err)
+      setError(err instanceof Error ? err.message : "Failed to activate onboarding profile.")
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <main className="flex min-h-svh items-center justify-center bg-background p-6">
+        <p className="text-muted-foreground text-sm">Loading onboarding details...</p>
+      </main>
+    )
+  }
+
+  return (
+    <main className="flex min-h-svh items-center justify-center bg-background p-6">
+      <div className="w-full max-w-xl">
+        <div className="flex flex-col gap-6">
+          <form onSubmit={handleSubmit(onSubmit)}>
+            <FieldGroup>
+              <div className="flex flex-col items-center gap-2 text-center">
+                <div className="flex size-8 items-center justify-center rounded-md">
+                  <IconInnerShadowTop className="size-6" />
+                </div>
+                <h1 className="text-xl font-bold">Complete Your Onboarding</h1>
+                <FieldDescription>
+                  Welcome {profile?.first_name}! Please enter your banking details and personal information to activate your account.
+                </FieldDescription>
+              </div>
+
+              {error && <FieldError>{error}</FieldError>}
+
+              <FieldSet>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="phoneNumber">Phone Number</FieldLabel>
+                    <Input
+                      id="phoneNumber"
+                      type="tel"
+                      required
+                      placeholder="+1 (555) 019-2834"
+                      {...register("phoneNumber")}
+                    />
+                    {errors.phoneNumber && <FieldError>{errors.phoneNumber.message}</FieldError>}
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="dateOfBirth">Date of Birth</FieldLabel>
+                    <Input
+                      id="dateOfBirth"
+                      type="date"
+                      required
+                      {...register("dateOfBirth")}
+                    />
+                    {errors.dateOfBirth && <FieldError>{errors.dateOfBirth.message}</FieldError>}
+                  </Field>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="bankAccountNo">Bank Account Number</FieldLabel>
+                    <Input
+                      id="bankAccountNo"
+                      required
+                      placeholder="1234567890"
+                      {...register("bankAccountNo")}
+                    />
+                    {errors.bankAccountNo && <FieldError>{errors.bankAccountNo.message}</FieldError>}
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="ifscCode">IFSC Code / Routing Number</FieldLabel>
+                    <Input
+                      id="ifscCode"
+                      required
+                      placeholder="IFSC0001234"
+                      {...register("ifscCode")}
+                    />
+                    {errors.ifscCode && <FieldError>{errors.ifscCode.message}</FieldError>}
+                  </Field>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="bankCustomerRefNo">Bank Customer Ref No</FieldLabel>
+                    <Input
+                      id="bankCustomerRefNo"
+                      required
+                      placeholder="REF123456"
+                      {...register("bankCustomerRefNo")}
+                    />
+                    {errors.bankCustomerRefNo && <FieldError>{errors.bankCustomerRefNo.message}</FieldError>}
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="photo">Profile Photo</FieldLabel>
+                    <Input
+                      id="photo"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileChange}
+                      className="cursor-pointer"
+                    />
+                  </Field>
+                </div>
+                {previewUrl && (
+                  <div className="flex flex-col items-center gap-2 mt-2">
+                    <span className="text-xs text-muted-foreground">Photo Preview</span>
+                    <img
+                      src={previewUrl}
+                      alt="Preview"
+                      className="size-20 rounded-full object-cover border"
+                    />
+                  </div>
+                )}
+              </FieldSet>
+
+              <Field>
+                <Button type="submit" disabled={isSubmitting} className="w-full">
+                  {isSubmitting ? "Submitting..." : "Complete Onboarding"}
+                </Button>
+              </Field>
+            </FieldGroup>
+          </form>
+        </div>
+      </div>
+    </main>
+  )
+}

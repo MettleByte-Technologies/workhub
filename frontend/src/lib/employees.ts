@@ -1,0 +1,87 @@
+import apiClient from "./api-client"
+
+export interface Employee {
+  id: string
+  userId: string
+  firstName: string
+  lastName: string
+  email: string
+  designation: string | null
+  joiningDate: string | null
+  salary: number | null
+  status: "active" | "inactive"
+  onboardingCompleted: boolean
+}
+
+export interface InviteEmployeePayload {
+  email: string
+  firstName: string
+  lastName: string
+  designation: string
+  joiningDate: string
+  salary: number
+  password?: string
+}
+
+export async function getEmployees(status?: "active" | "inactive"): Promise<Employee[]> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: {
+      employees: Employee[]
+      total: number
+      limit: number
+      offset: number
+    }
+  }>("/employees", {
+    params: {
+      status,
+      limit: 100, // Fetch up to 100 employees for simplified client-side interaction
+    },
+  })
+  return res.data.data.employees
+}
+
+export async function inviteEmployee(payload: InviteEmployeePayload): Promise<void> {
+  await apiClient.post("/employees/invite", payload)
+}
+
+export interface CompleteOnboardingPayload {
+  employeeId: string
+  bankAccountNo: string
+  ifscCode: string
+  bankCustomerRefNo: string
+  dateOfBirth: string
+  phoneNumber: string
+  photoUrl?: string
+}
+
+export async function getEmployeeProfile(): Promise<any> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: any
+  }>("/employees/me")
+  return res.data.data
+}
+
+export async function completeOnboarding(payload: CompleteOnboardingPayload): Promise<void> {
+  await apiClient.post("/employees/onboard", payload)
+}
+
+export async function uploadFile(file: File): Promise<string> {
+  const formData = new FormData()
+  formData.append("file", file)
+
+  const res = await apiClient.post<{
+    success: boolean
+    data: {
+      fileUrl: string
+      filename: string
+    }
+  }>("/files/upload", formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  })
+
+  return res.data.data.fileUrl
+}

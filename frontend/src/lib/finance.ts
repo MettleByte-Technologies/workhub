@@ -1,0 +1,189 @@
+import apiClient from "./api-client"
+
+export interface BankConfig {
+  debitAccountNumber: string
+  transactionType: "NEFT" | "IMPS" | "IFTO" | "RTGS"
+  beneficiaryCode: string
+}
+
+export interface StandardDeduction {
+  id: string
+  companyId: string
+  description: string
+  amount: number
+  isActive: boolean
+}
+
+export interface EmployeeDeduction {
+  id: string
+  description: string
+  amount: number
+  isActive: boolean
+}
+
+// Bank Config API calls
+export async function getBankConfig(): Promise<BankConfig | null> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: { config: any | null }
+  }>("/finance/company-bank-config")
+  
+  const raw = res.data.data.config
+  if (!raw) return null
+  return {
+    debitAccountNumber: raw.debit_account_number,
+    transactionType: raw.transaction_type as "NEFT" | "IMPS" | "IFTO" | "RTGS",
+    beneficiaryCode: raw.beneficiary_code,
+  }
+}
+
+export async function upsertBankConfig(payload: BankConfig): Promise<void> {
+  await apiClient.post("/finance/company-bank-config", {
+    debitAccountNumber: payload.debitAccountNumber,
+    transactionType: payload.transactionType,
+    beneficiaryCode: payload.beneficiaryCode,
+  })
+}
+
+// Standard Deductions API calls
+export async function getStandardDeductions(): Promise<StandardDeduction[]> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: { deductions: any[] }
+  }>("/finance/standard-deductions")
+  
+  return res.data.data.deductions.map((d) => ({
+    id: d.id,
+    companyId: d.company_id,
+    description: d.description,
+    amount: parseFloat(d.amount),
+    isActive: d.is_active,
+  }))
+}
+
+export async function createStandardDeduction(payload: {
+  description: string
+  amount: number
+}): Promise<void> {
+  await apiClient.post("/finance/standard-deductions", payload)
+}
+
+export async function updateStandardDeduction(
+  id: string,
+  payload: { description: string; amount: number; isActive: boolean }
+): Promise<void> {
+  await apiClient.put(`/finance/standard-deductions/${id}`, payload)
+}
+
+export async function deleteStandardDeduction(id: string): Promise<void> {
+  await apiClient.delete(`/finance/standard-deductions/${id}`)
+}
+
+// Employee Deductions API calls
+export async function getEmployeeDeductions(employeeId: string): Promise<EmployeeDeduction[]> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: { deductions: any[] }
+  }>(`/finance/employee-deductions/employee/${employeeId}`)
+  
+  return res.data.data.deductions.map((d) => ({
+    id: d.id,
+    description: d.description,
+    amount: parseFloat(d.amount),
+    isActive: d.is_active,
+  }))
+}
+
+export async function addEmployeeDeduction(payload: {
+  employeeId: string
+  description: string
+  amount: number
+}): Promise<void> {
+  await apiClient.post("/finance/employee-deductions", payload)
+}
+
+export async function updateEmployeeDeduction(
+  id: string,
+  payload: { description: string; amount: number; isActive: boolean }
+): Promise<void> {
+  await apiClient.put(`/finance/employee-deductions/${id}`, payload)
+}
+
+export async function deleteEmployeeDeduction(id: string): Promise<void> {
+  await apiClient.delete(`/finance/employee-deductions/${id}`)
+}
+
+export interface PayrollReportResponse {
+  company: {
+    debitAccountNumber: string
+    transactionType: string
+    beneficiaryCode: string | null
+    valueDate: string
+  }
+  employees: Array<{
+    employeeId: string
+    beneficiaryName: string
+    beneficiaryAccountNo: string
+    ifscCode: string
+    beneficiaryEmail: string
+    customerRefNo: string
+    grossSalary: number
+    totalDeductions: number
+    unpaidLeaveDays: number
+    unpaidLeaveDeduction: number
+    netSalary: number
+  }>
+}
+
+export async function getPayrollReport(year: number, month: number): Promise<PayrollReportResponse> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: PayrollReportResponse
+  }>("/payroll", {
+    params: { year, month },
+  })
+  return res.data.data
+}
+
+export interface SalaryComponent {
+  id: string
+  name: string
+  category: "addition" | "deduction"
+  schedule: "every_month" | "annual"
+  releaseMonth: number | null
+  isActive: boolean
+}
+
+export async function getSalaryComponents(): Promise<SalaryComponent[]> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: SalaryComponent[]
+  }>("/salary-components")
+  return res.data.data
+}
+
+export async function createSalaryComponent(payload: {
+  name: string
+  category: "addition" | "deduction"
+  schedule: "every_month" | "annual"
+  releaseMonth: number | null
+}): Promise<void> {
+  await apiClient.post("/salary-components", payload)
+}
+
+export async function updateSalaryComponent(
+  id: string,
+  payload: {
+    name: string
+    category: "addition" | "deduction"
+    schedule: "every_month" | "annual"
+    releaseMonth: number | null
+    isActive: boolean
+  }
+): Promise<void> {
+  await apiClient.put(`/salary-components/${id}`, payload)
+}
+
+export async function deleteSalaryComponent(id: string): Promise<void> {
+  await apiClient.delete(`/salary-components/${id}`)
+}

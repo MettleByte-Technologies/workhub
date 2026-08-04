@@ -1,0 +1,540 @@
+import * as React from "react"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { toast } from "sonner"
+import {
+  IconPlus,
+  IconKey,
+  IconCopy,
+  IconCopyCheck,
+} from "@tabler/icons-react"
+
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+  FieldError,
+  FieldSet,
+} from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+
+import { getEmployees, inviteEmployee, type Employee } from "@/lib/employees"
+import { getSalaryComponents, type SalaryComponent } from "@/lib/finance"
+import { EmployeeTable } from "@/components/employee-table"
+import { inviteEmployeeSchema } from "@/features/employees/employees.schema"
+
+function generateTemporaryPassword() {
+  const lowercase = "abcdefghijklmnopqrstuvwxyz"
+  const uppercase = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  const numbers = "0123456789"
+  const symbols = "!@#$%^&*"
+  const allChars = lowercase + uppercase + numbers + symbols
+  
+  let password = ""
+  password += lowercase.charAt(Math.floor(Math.random() * lowercase.length))
+  password += uppercase.charAt(Math.floor(Math.random() * uppercase.length))
+  password += numbers.charAt(Math.floor(Math.random() * numbers.length))
+  password += symbols.charAt(Math.floor(Math.random() * symbols.length))
+  
+  for (let i = 0; i < 6; i++) {
+    password += allChars.charAt(Math.floor(Math.random() * allChars.length))
+  }
+  
+  return password.split("").sort(() => 0.5 - Math.random()).join("")
+}
+
+export default function EmployeesPage() {
+  const [employees, setEmployees] = React.useState<Employee[]>([])
+  const [isLoading, setIsLoading] = React.useState(true)
+  const [isInviteOpen, setIsInviteOpen] = React.useState(false)
+  const [tempPassword, setTempPassword] = React.useState("")
+  const [copied, setCopied] = React.useState(false)
+  const [currentFilter, setCurrentFilter] = React.useState("all")
+
+  // --- Salary Components allocation local states ---
+  const [availableComponents, setAvailableComponents] = React.useState<SalaryComponent[]>([])
+  const [allocatedComponents, setAllocatedComponents] = React.useState<Array<{
+    componentId: string
+    name: string
+    amount: number
+  }>>([])
+  const [selectedComponentId, setSelectedComponentId] = React.useState("")
+  const [componentAmount, setComponentAmount] = React.useState("")
+  const [allocationError, setAllocationError] = React.useState("")
+
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<any>({
+    resolver: zodResolver(inviteEmployeeSchema),
+    defaultValues: {
+      joiningDate: new Date().toISOString().split("T")[0],
+    },
+  })
+
+  const fetchEmployees = React.useCallback(async () => {
+    setIsLoading(true)
+    try {
+      const data = await getEmployees()
+      setEmployees(data)
+    } catch (error) {
+      console.error(error)
+      toast.error("Failed to load employees list")
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  const fetchSalaryComponents = React.useCallback(async () => {
+    try {
+      const list = await getSalaryComponents()
+      setAvailableComponents(list.filter((c) => c.isActive))
+    } catch (error) {
+      console.error("Failed to load salary components:", error)
+    }
+  }, [])
+
+  React.useEffect(() => {
+    fetchEmployees()
+    fetchSalaryComponents()
+  }, [fetchEmployees, fetchSalaryComponents])
+
+  const handleOpenInvite = () => {
+    const pw = generateTemporaryPassword()
+    setTempPassword(pw)
+    setCopied(false)
+    setAllocatedComponents([])
+    setSelectedComponentId("")
+    setComponentAmount("")
+    setAllocationError("")
+    reset({
+      email: "",
+      firstName: "",
+      lastName: "",
+      designation: "",
+      joiningDate: new Date().toISOString().split("T")[0],
+      salary: undefined,
+      password: pw,
+    })
+    setIsInviteOpen(true)
+  }
+
+  const handleRegeneratePassword = () => {
+    const pw = generateTemporaryPassword()
+    setTempPassword(pw)
+    setCopied(false)
+    setValue("password", pw, { shouldValidate: true })
+  }
+
+  const handleCopyPassword = () => {
+    navigator.clipboard.writeText(tempPassword)
+    setCopied(true)
+    toast.success("Password copied to clipboard")
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  const handleAddAllocatedComponent = () => {
+    setAllocationError("")
+    if (!selectedComponentId) {
+      setAllocationError("Please select a salary component.")
+      return
+    }
+    const amountVal = parseFloat(componentAmount)
+    if (isNaN(amountVal) || amountVal <= 0) {
+      setAllocationError("Please enter a valid amount greater than 0.")
+      return
+    }
+
+    // Prevent duplicates
+    const isDuplicate = allocatedComponents.some((c) => c.componentId === selectedComponentId)
+    if (isDuplicate) {
+      setAllocationError("This salary component is already added.")
+      return
+    }
+
+    const componentDetails = availableComponents.find((c) => c.id === selectedComponentId)
+    if (!componentDetails) return
+
+    setAllocatedComponents((prev) => [
+      ...prev,
+      {
+        componentId: selectedComponentId,
+        name: componentDetails.name,
+        amount: amountVal,
+      },
+    ])
+    setSelectedComponentId("")
+    setComponentAmount("")
+  }
+
+  const handleRemoveAllocatedComponent = (compId: string) => {
+    setAllocatedComponents((prev) => prev.filter((c) => c.componentId !== compId))
+  }
+
+  const onInviteSubmit = async (data: any) => {
+    try {
+      const payload = {
+        ...data,
+        components: allocatedComponents.map((c) => ({
+          componentId: c.componentId,
+          amount: c.amount,
+        })),
+      }
+      await inviteEmployee(payload)
+      toast.success("Employee invited successfully!")
+      setIsInviteOpen(false)
+      fetchEmployees()
+    } catch (error) {
+      console.error(error)
+      toast.error(error instanceof Error ? error.message : "Failed to invite employee")
+    }
+  }
+
+  // Count filters
+  const allCount = employees.length
+  const activeCount = employees.filter((e) => e.status === "active").length
+  const inactiveCount = employees.filter((e) => e.status === "inactive").length
+
+  // Filtered employees list
+  const filteredEmployees = React.useMemo(() => {
+    if (currentFilter === "active") {
+      return employees.filter((e) => e.status === "active")
+    }
+    if (currentFilter === "inactive") {
+      return employees.filter((e) => e.status === "inactive")
+    }
+    return employees
+  }, [employees, currentFilter])
+
+  return (
+    <div className="flex flex-1 flex-col">
+      {/* Tab/Page Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 lg:px-6 py-4 md:py-6">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">Employees</h2>
+          <p className="text-sm text-muted-foreground">
+            Invite, view, and manage employee accounts and details.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button onClick={handleOpenInvite} className="w-full md:w-auto">
+            <IconPlus />
+            <span>Invite Employee</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Tabs and Data Table */}
+      <Tabs
+        value={currentFilter}
+        onValueChange={setCurrentFilter}
+        className="w-full flex-col justify-start gap-6"
+      >
+        <div className="flex items-center justify-between px-4 lg:px-6">
+          <Select value={currentFilter} onValueChange={setCurrentFilter}>
+            <SelectTrigger
+              className="flex w-fit @4xl/main:hidden"
+              size="sm"
+            >
+              <SelectValue placeholder="Select a view" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="all">All Employees</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="inactive">Inactive</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+
+          <TabsList className="hidden **:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:bg-muted-foreground/30 **:data-[slot=badge]:px-1 @4xl/main:flex">
+            <TabsTrigger value="all">
+              All Employees <Badge variant="secondary">{allCount}</Badge>
+            </TabsTrigger>
+            <TabsTrigger value="active">
+              Active <Badge variant="secondary">{activeCount}</Badge>
+            </TabsTrigger>
+            <TabsTrigger value="inactive">
+              Inactive <Badge variant="secondary">{inactiveCount}</Badge>
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="all" className="flex flex-col gap-4">
+          {isLoading ? (
+            <div className="flex h-32 items-center justify-center text-muted-foreground">
+              Loading employees...
+            </div>
+          ) : (
+            <EmployeeTable data={filteredEmployees} />
+          )}
+        </TabsContent>
+        <TabsContent value="active" className="flex flex-col gap-4">
+          {isLoading ? (
+            <div className="flex h-32 items-center justify-center text-muted-foreground">
+              Loading employees...
+            </div>
+          ) : (
+            <EmployeeTable data={filteredEmployees} />
+          )}
+        </TabsContent>
+        <TabsContent value="inactive" className="flex flex-col gap-4">
+          {isLoading ? (
+            <div className="flex h-32 items-center justify-center text-muted-foreground">
+              Loading employees...
+            </div>
+          ) : (
+            <EmployeeTable data={filteredEmployees} />
+          )}
+        </TabsContent>
+      </Tabs>
+
+      {/* Invite Employee Modal */}
+      <Dialog open={isInviteOpen} onOpenChange={setIsInviteOpen}>
+        <DialogContent className="sm:max-w-xl">
+          <form onSubmit={handleSubmit(onInviteSubmit)}>
+            <DialogHeader>
+              <DialogTitle>Invite Employee</DialogTitle>
+              <DialogDescription>
+                Send an invitation to join WorkHub. The new employee will receive email credentials.
+              </DialogDescription>
+            </DialogHeader>
+
+            <FieldGroup className="py-4">
+              <FieldSet>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="invite-firstName">First Name</FieldLabel>
+                    <Input id="invite-firstName" required placeholder="John" {...register("firstName")} />
+                    {errors.firstName && <FieldError>{String(errors.firstName.message)}</FieldError>}
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="invite-lastName">Last Name</FieldLabel>
+                    <Input id="invite-lastName" required placeholder="Doe" {...register("lastName")} />
+                    {errors.lastName && <FieldError>{String(errors.lastName.message)}</FieldError>}
+                  </Field>
+                </div>
+
+                <Field>
+                  <FieldLabel htmlFor="invite-email">Email Address</FieldLabel>
+                  <Input
+                    id="invite-email"
+                    type="email"
+                    required
+                    placeholder="john.doe@company.com"
+                    {...register("email")}
+                  />
+                  {errors.email && <FieldError>{String(errors.email.message)}</FieldError>}
+                </Field>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="invite-designation">Designation</FieldLabel>
+                    <Input
+                      id="invite-designation"
+                      required
+                      placeholder="Software Engineer"
+                      {...register("designation")}
+                    />
+                    {errors.designation && <FieldError>{String(errors.designation.message)}</FieldError>}
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="invite-joiningDate">Joining Date</FieldLabel>
+                    <Input
+                      id="invite-joiningDate"
+                      type="date"
+                      required
+                      {...register("joiningDate")}
+                    />
+                    {errors.joiningDate && <FieldError>{String(errors.joiningDate.message)}</FieldError>}
+                  </Field>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="invite-salary">Salary (Annual)</FieldLabel>
+                    <Input
+                      id="invite-salary"
+                      type="number"
+                      min="0"
+                      required
+                      placeholder="60000"
+                      {...register("salary")}
+                    />
+                    {errors.salary && <FieldError>{String(errors.salary.message)}</FieldError>}
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="invite-password">Temporary Password</FieldLabel>
+                    <div className="relative flex items-center">
+                      <Input
+                        id="invite-password"
+                        type="text"
+                        readOnly
+                        className="pr-20 font-mono text-sm bg-muted/30"
+                        {...register("password")}
+                      />
+                      <div className="absolute right-1 flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={handleCopyPassword}
+                          title="Copy Password"
+                        >
+                          {copied ? (
+                            <IconCopyCheck className="size-3.5 text-green-600 dark:text-green-400" />
+                          ) : (
+                            <IconCopy className="size-3.5 text-muted-foreground" />
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={handleRegeneratePassword}
+                          title="Regenerate Password"
+                        >
+                          <IconKey className="size-3.5 text-muted-foreground" />
+                        </Button>
+                      </div>
+                    </div>
+                    {errors.password && <FieldError>{String(errors.password.message)}</FieldError>}
+                  </Field>
+                </div>
+
+                {/* --- Salary Components Allocation Section --- */}
+                <div className="border-t pt-4 mt-2 flex flex-col gap-4">
+                  <h4 className="text-sm font-semibold text-foreground">Allocate Salary Components</h4>
+                  
+                  <div className="grid gap-4 sm:grid-cols-3 items-end">
+                    <Field className="sm:col-span-2">
+                      <FieldLabel htmlFor="alloc-component">Select Component</FieldLabel>
+                      <Select value={selectedComponentId} onValueChange={setSelectedComponentId}>
+                        <SelectTrigger id="alloc-component">
+                          <SelectValue placeholder="Choose component..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {availableComponents.map((comp) => (
+                              <SelectItem key={comp.id} value={comp.id}>
+                                {comp.name} ({comp.category === 'addition' ? 'Earning' : 'Deduction'})
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    
+                    <Field>
+                      <FieldLabel htmlFor="alloc-amount">Amount (USD)</FieldLabel>
+                      <div className="flex gap-2">
+                        <Input
+                          id="alloc-amount"
+                          type="number"
+                          min="0"
+                          placeholder="200"
+                          value={componentAmount}
+                          onChange={(e) => setComponentAmount(e.target.value)}
+                        />
+                        <Button type="button" variant="secondary" onClick={handleAddAllocatedComponent}>
+                          Add
+                        </Button>
+                      </div>
+                    </Field>
+                  </div>
+                  
+                  {allocationError && <FieldError>{allocationError}</FieldError>}
+
+                  <div className="border rounded-md overflow-hidden bg-muted/10 max-h-40 overflow-y-auto">
+                    <Table>
+                      <TableHeader className="bg-muted">
+                        <TableRow>
+                          <TableHead className="py-2 text-xs font-semibold">Component</TableHead>
+                          <TableHead className="py-2 text-xs font-semibold text-right">Amount</TableHead>
+                          <TableHead className="py-2 text-xs font-semibold text-right">Action</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {allocatedComponents.length ? (
+                          allocatedComponents.map((item) => (
+                            <TableRow key={item.componentId}>
+                              <TableCell className="py-2 text-xs font-medium text-foreground">{item.name}</TableCell>
+                              <TableCell className="py-2 text-xs font-mono text-right font-semibold">
+                                {new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(item.amount)}
+                              </TableCell>
+                              <TableCell className="py-2 text-xs text-right">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  className="text-destructive hover:bg-destructive/10 h-7 px-2 py-1 text-xs"
+                                  onClick={() => handleRemoveAllocatedComponent(item.componentId)}
+                                >
+                                  Remove
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        ) : (
+                          <TableRow>
+                            <TableCell colSpan={3} className="py-4 text-center text-xs text-muted-foreground">
+                              No salary components allocated yet.
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              </FieldSet>
+            </FieldGroup>
+
+            <DialogFooter className="sm:justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsInviteOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Inviting..." : "Send Invitation"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
