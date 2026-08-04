@@ -22,6 +22,7 @@ export interface IEmployeeRepository {
     designation: string,
     joiningDate: string,
     salary: number,
+    components: Array<{ componentId: string; amount: number }> | null,
     createdBy: string
   ): Promise<{ userId: string; employeeId: string }>;
 
@@ -92,8 +93,13 @@ export class EmployeeRepository implements IEmployeeRepository {
     designation: string,
     joiningDate: string,
     salary: number,
+    components: Array<{ componentId: string; amount: number }> | null,
     createdBy: string
   ): Promise<{ userId: string; employeeId: string }> {
+    const dbComponents = components
+      ? JSON.stringify(components.map(c => ({ component_id: c.componentId, amount: c.amount })))
+      : null;
+
     const results = await callProcedure<InviteEmployeeResult>(
       'sp_invite_employee',
       [
@@ -105,6 +111,7 @@ export class EmployeeRepository implements IEmployeeRepository {
         designation,
         joiningDate,
         salary,
+        dbComponents,
         createdBy,
       ],
       { type: 'procedure', outParamsCount: 2 }

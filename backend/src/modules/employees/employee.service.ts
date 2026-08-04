@@ -65,6 +65,7 @@ export class EmployeeService implements IEmployeeService {
       data.designation,
       data.joiningDate,
       data.salary,
+      data.components || null,
       createdBy
     );
 

@@ -8,6 +8,8 @@ import authRoutes from './modules/auth/auth.routes';
 import employeeRoutes from './modules/employees/employee.routes';
 import fileRoutes from './modules/files/file.routes';
 import financeRoutes from './modules/finance/finance.routes';
+import payrollRoutes from './modules/payroll/payroll.routes';
+import salaryComponentRoutes from './modules/salary-component/salary-component.routes';
 import errorHandler from './shared/middleware/error-handler';
 import { NotFoundError } from './shared/utils/errors';
 import { sendSuccess } from './shared/utils/response';
@@ -41,6 +43,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/employees', employeeRoutes);
 app.use('/api/files', fileRoutes);
 app.use('/api/finance', financeRoutes);
+app.use('/api/payroll', payrollRoutes);
+app.use('/api/salary-components', salaryComponentRoutes);
 
 // Fallback for unmatched routes
 app.use((req: Request, _res: Response, next: NextFunction) => {
