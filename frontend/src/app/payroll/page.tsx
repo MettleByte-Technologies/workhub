@@ -18,6 +18,7 @@ import {
   type ColumnDef,
 } from "@tanstack/react-table"
 
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -71,6 +72,7 @@ import {
   getBankConfig,
   upsertBankConfig,
   getPayrollReport,
+  downloadPayrollExcel,
   getSalaryComponents,
   createSalaryComponent,
   updateSalaryComponent,
@@ -252,6 +254,11 @@ export default function PayrollPage() {
   const [reportData, setReportData] = React.useState<PayrollReportResponse | null>(null)
   const [isReportLoading, setIsReportLoading] = React.useState(false)
   const [reportError, setReportError] = React.useState<string | null>(null)
+  const [isDownloading, setIsDownloading] = React.useState(false)
+
+  // --- Bank Config View/Edit States ---
+  const [isBankEditMode, setIsBankEditMode] = React.useState(false)
+  const [loadedBankConfig, setLoadedBankConfig] = React.useState<any | null>(null)
 
   // --- Forms setup ---
   const bankForm = useForm<any>({
@@ -285,7 +292,12 @@ export default function PayrollPage() {
     try {
       const config = await getBankConfig()
       if (config) {
-        bankForm.reset(config)
+        setLoadedBankConfig(config)
+        bankForm.reset({
+          debitAccountNumber: config.debitAccountNumber,
+          transactionType: config.transactionType,
+          beneficiaryCode: config.beneficiaryCode || "",
+        })
       }
     } catch {
       toast.error("Failed to load bank configurations.")
@@ -303,6 +315,27 @@ export default function PayrollPage() {
       setIsComponentsLoading(false)
     }
   }, [])
+
+  const handleDownloadExcel = async () => {
+    setIsDownloading(true)
+    try {
+      const blob = await downloadPayrollExcel(selectedYear, selectedMonth)
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `payroll-${selectedYear}-${selectedMonth}.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      window.URL.revokeObjectURL(url)
+      toast.success("Excel downloaded successfully!")
+    } catch (err: any) {
+      console.error(err)
+      toast.error("Failed to download Excel file.")
+    } finally {
+      setIsDownloading(false)
+    }
+  }
 
   // Listen to browser navigation popstate events
   React.useEffect(() => {
@@ -343,12 +376,45 @@ export default function PayrollPage() {
 
   // --- Form Submissions ---
   const onBankSubmit = async (data: any) => {
+    const codeMap: Record<string, string> = {
+      NEFT: "N",
+      IMPS: "IMPS",
+      IFTO: "I",
+      RTGS: "R",
+    }
+    const payload = {
+      ...data,
+      transactionType: codeMap[data.transactionType] || data.transactionType,
+    }
     try {
-      await upsertBankConfig(data)
+      await upsertBankConfig(payload)
       toast.success("Bank configuration saved successfully!")
+      setLoadedBankConfig({
+        debitAccountNumber: data.debitAccountNumber,
+        transactionType: data.transactionType,
+        beneficiaryCode: data.beneficiaryCode || "",
+      })
+      setIsBankEditMode(false)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save bank config.")
     }
+  }
+
+  const handleCancelBankEdit = () => {
+    if (loadedBankConfig) {
+      bankForm.reset({
+        debitAccountNumber: loadedBankConfig.debitAccountNumber,
+        transactionType: loadedBankConfig.transactionType,
+        beneficiaryCode: loadedBankConfig.beneficiaryCode || "",
+      })
+    } else {
+      bankForm.reset({
+        debitAccountNumber: "",
+        transactionType: "NEFT",
+        beneficiaryCode: "",
+      })
+    }
+    setIsBankEditMode(false)
   }
 
   const onAddSalaryComponentSubmit = async (data: any) => {
@@ -422,16 +488,19 @@ export default function PayrollPage() {
           </TabsList>
         </div>
 
-        {/* 1. Company Bank Config Tab */}
         <TabsContent value="company" className="px-4 lg:px-6 py-4 max-w-xl">
-          <form onSubmit={bankForm.handleSubmit(onBankSubmit)} className="flex flex-col gap-6">
+          <form onSubmit={bankForm.handleSubmit(onBankSubmit)} noValidate className="flex flex-col gap-6">
             <FieldGroup>
               <FieldSet>
                 <Field>
                   <FieldLabel htmlFor="debitAccountNumber">Debit Account Number</FieldLabel>
                   <Input
                     id="debitAccountNumber"
-                    required
+                    readOnly={!isBankEditMode}
+                    className={cn(
+                      "transition-all duration-200",
+                      !isBankEditMode && "border-transparent bg-transparent shadow-none px-0 cursor-default focus-visible:ring-0 focus-visible:border-transparent"
+                    )}
                     placeholder="Enter debit account number"
                     {...bankForm.register("debitAccountNumber")}
                   />
@@ -446,8 +515,15 @@ export default function PayrollPage() {
                     name="transactionType"
                     control={bankForm.control}
                     render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="transactionType">
+                      <Select value={field.value} onValueChange={field.onChange} disabled={!isBankEditMode}>
+                        <SelectTrigger
+                          id="transactionType"
+                          className={cn(
+                            "transition-all duration-200 disabled:opacity-100 disabled:text-foreground disabled:cursor-default disabled:bg-transparent",
+                            !isBankEditMode && "border-transparent bg-transparent shadow-none px-0 [&_svg]:hidden"
+                          )}
+                          disabled={!isBankEditMode}
+                        >
                           <SelectValue placeholder="Select type" />
                         </SelectTrigger>
                         <SelectContent>
@@ -470,8 +546,12 @@ export default function PayrollPage() {
                   <FieldLabel htmlFor="beneficiaryCode">Beneficiary Code</FieldLabel>
                   <Input
                     id="beneficiaryCode"
-                    required
-                    placeholder="Enter beneficiary code"
+                    readOnly={!isBankEditMode}
+                    className={cn(
+                      "transition-all duration-200",
+                      !isBankEditMode && "border-transparent bg-transparent shadow-none px-0 cursor-default focus-visible:ring-0 focus-visible:border-transparent"
+                    )}
+                    placeholder="Enter beneficiary code (optional)"
                     {...bankForm.register("beneficiaryCode")}
                   />
                   {bankForm.formState.errors.beneficiaryCode && (
@@ -481,9 +561,26 @@ export default function PayrollPage() {
               </FieldSet>
 
               <Field>
-                <Button type="submit" disabled={bankForm.formState.isSubmitting} className="w-fit">
-                  {bankForm.formState.isSubmitting ? "Saving..." : "Save Bank Config"}
-                </Button>
+                {isBankEditMode ? (
+                  <div className="flex gap-2">
+                    <Button type="submit" disabled={bankForm.formState.isSubmitting} className="w-fit">
+                      {bankForm.formState.isSubmitting ? "Saving..." : "Save Config"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleCancelBankEdit}
+                      disabled={bankForm.formState.isSubmitting}
+                      className="w-fit"
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                ) : (
+                  <Button type="button" onClick={() => setIsBankEditMode(true)} className="w-fit">
+                    Edit Settings
+                  </Button>
+                )}
               </Field>
             </FieldGroup>
           </form>
@@ -963,9 +1060,9 @@ export default function PayrollPage() {
                     <div>
                       Total Net Payout:{" "}
                       <span className="font-semibold font-mono text-primary text-base">
-                        {new Intl.NumberFormat("en-US", {
+                        {new Intl.NumberFormat("en-IN", {
                           style: "currency",
-                          currency: "USD",
+                          currency: "INR",
                           maximumFractionDigits: 0,
                         }).format(
                           reportData.employees.reduce((acc, curr) => acc + curr.netSalary, 0)
@@ -990,7 +1087,7 @@ export default function PayrollPage() {
                       <TableHead className="whitespace-nowrap">Beneficiary A/c No.</TableHead>
                       <TableHead className="whitespace-nowrap">IFSC Code</TableHead>
                       <TableHead className="whitespace-nowrap">Bene Email ID</TableHead>
-                      <TableHead className="whitespace-nowrap">bene Mobile No</TableHead>
+                      <TableHead className="whitespace-nowrap">Beneficiary Mobile No</TableHead>
                       <TableHead className="whitespace-nowrap">Customer Ref No.</TableHead>
                       <TableHead className="whitespace-nowrap">Payment Narration</TableHead>
                     </TableRow>
@@ -1004,16 +1101,17 @@ export default function PayrollPage() {
                           <TableCell className="font-mono text-xs">{reportData.company.valueDate}</TableCell>
                           <TableCell className="font-mono text-xs">{reportData.company.debitAccountNumber}</TableCell>
                           <TableCell className="text-right font-mono text-xs font-semibold">
-                            {new Intl.NumberFormat("en-US", {
+                            {new Intl.NumberFormat("en-IN", {
                               style: "currency",
-                              currency: "USD",
+                              currency: "INR",
+                              maximumFractionDigits: 0,
                             }).format(emp.netSalary)}
                           </TableCell>
                           <TableCell className="text-xs font-medium">{emp.beneficiaryName}</TableCell>
                           <TableCell className="font-mono text-xs">{emp.beneficiaryAccountNo}</TableCell>
                           <TableCell className="font-mono text-xs">{emp.ifscCode}</TableCell>
                           <TableCell className="text-xs">{emp.beneficiaryEmail}</TableCell>
-                          <TableCell className="text-xs text-muted-foreground">-</TableCell>
+                          <TableCell className="font-mono text-xs">{emp.beneMobileNo || "-"}</TableCell>
                           <TableCell className="font-mono text-xs">{emp.customerRefNo}</TableCell>
                           <TableCell className="text-xs">
                             Salary Payout - {
@@ -1043,11 +1141,23 @@ export default function PayrollPage() {
                   Back to Period
                 </Button>
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" onClick={() => {
-                    toast.info("Download Excel workflow setup will be completed in the next phase.")
-                  }}>
-                    <IconDownload className="size-4 mr-2" />
-                    Download Excel
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDownloadExcel}
+                    disabled={isDownloading}
+                  >
+                    {isDownloading ? (
+                      <>
+                        <IconLoader className="animate-spin size-4 mr-2" />
+                        Downloading...
+                      </>
+                    ) : (
+                      <>
+                        <IconDownload className="size-4 mr-2" />
+                        Download Excel
+                      </>
+                    )}
                   </Button>
                   <Button size="sm" onClick={() => {
                     toast.success("Payroll run saved successfully!")

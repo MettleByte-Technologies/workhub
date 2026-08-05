@@ -6,7 +6,7 @@ import { authenticate } from '../../shared/middleware/authenticate';
 import { requireRole } from '../../shared/middleware/authorize';
 import { validateRequest } from '../../shared/middleware/validate-request';
 import { asyncHandler } from '../../shared/utils/async-handler';
-import { inviteEmployeeSchema, completeOnboardingSchema, getEmployeesQuerySchema } from './employee.schema';
+import { inviteEmployeeSchema, completeOnboardingSchema, getEmployeesQuerySchema, employeeIdParamSchema, updateEmployeeRequestSchema } from './employee.schema';
 
 const router = Router();
 
@@ -46,6 +46,35 @@ router.post(
   authenticate,
   validateRequest({ body: completeOnboardingSchema }),
   asyncHandler(employeeController.completeOnboarding)
+);
+
+// GET /api/employees/:id - Retrieve employee by ID (Admin or Employee owner)
+router.get(
+  '/:id',
+  authenticate,
+  validateRequest({ params: employeeIdParamSchema }),
+  asyncHandler(employeeController.getEmployeeById)
+);
+
+// PUT /api/employees/:id - Update employee (Admin only)
+router.put(
+  '/:id',
+  authenticate,
+  requireRole('admin'),
+  validateRequest({
+    params: employeeIdParamSchema,
+    body: updateEmployeeRequestSchema,
+  }),
+  asyncHandler(employeeController.updateEmployee)
+);
+
+// DELETE /api/employees/:id - Delete employee (Admin only)
+router.delete(
+  '/:id',
+  authenticate,
+  requireRole('admin'),
+  validateRequest({ params: employeeIdParamSchema }),
+  asyncHandler(employeeController.deleteEmployee)
 );
 
 export default router;

@@ -73,13 +73,26 @@ export class FinanceService implements IFinanceService {
       companyId,
       data.debitAccountNumber,
       data.transactionType,
-      data.beneficiaryCode,
+      data.beneficiaryCode ?? null,
       userId
     );
   }
 
   async getBankConfig(companyId: string): Promise<DbCompanyBankConfig | null> {
-    return await this.financeRepository.getBankConfig(companyId);
+    const config = await this.financeRepository.getBankConfig(companyId);
+    if (!config) return null;
+
+    const typeMap: Record<string, string> = {
+      'N': 'NEFT',
+      'IMPS': 'IMPS',
+      'I': 'IFTO',
+      'R': 'RTGS',
+    };
+
+    return {
+      ...config,
+      transaction_type: typeMap[config.transaction_type] || config.transaction_type,
+    };
   }
 
   // Standard Deductions CRUD
@@ -136,7 +149,7 @@ export class FinanceService implements IFinanceService {
     data: AddEmployeeDeductionInput
   ): Promise<string> {
     // Validate target employee belongs to admin's company
-    const employee = await this.employeeRepository.getEmployeeById(data.employeeId);
+    const employee = await this.employeeRepository.getEmployeeByIdBasic(data.employeeId);
     if (!employee || employee.company_id !== companyId) {
       throw new NotFoundError('Employee not found');
     }
@@ -160,7 +173,7 @@ export class FinanceService implements IFinanceService {
       throw new NotFoundError('Employee deduction not found');
     }
 
-    const employee = await this.employeeRepository.getEmployeeById(deduction.employee_id);
+    const employee = await this.employeeRepository.getEmployeeByIdBasic(deduction.employee_id);
     if (!employee || employee.company_id !== companyId) {
       throw new ForbiddenError('Access denied: Employee belongs to a different company');
     }
@@ -180,7 +193,7 @@ export class FinanceService implements IFinanceService {
       throw new NotFoundError('Employee deduction not found');
     }
 
-    const employee = await this.employeeRepository.getEmployeeById(deduction.employee_id);
+    const employee = await this.employeeRepository.getEmployeeByIdBasic(deduction.employee_id);
     if (!employee || employee.company_id !== companyId) {
       throw new ForbiddenError('Access denied: Employee belongs to a different company');
     }
@@ -194,7 +207,7 @@ export class FinanceService implements IFinanceService {
     userRole: string,
     reqUserId: string
   ): Promise<DbEmployeeDeduction[]> {
-    const employee = await this.employeeRepository.getEmployeeById(employeeId);
+    const employee = await this.employeeRepository.getEmployeeByIdBasic(employeeId);
     if (!employee || employee.company_id !== companyId) {
       throw new NotFoundError('Employee not found');
     }

@@ -1,8 +1,8 @@
 import bcrypt from 'bcrypt';
 import config from '../../config/index';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../shared/utils/errors';
-import type { IEmployeeRepository, DbEmployeeProfile } from './employee.repository';
-import type { InviteEmployeeInput, CompleteOnboardingInput } from './employee.schema';
+import type { IEmployeeRepository, DbEmployeeProfile, DbEmployeeDetail } from './employee.repository';
+import type { InviteEmployeeInput, CompleteOnboardingInput, UpdateEmployeeRequest } from './employee.schema';
 import { AuthRepository } from '../auth/auth.repository';
 import { sendInvitationEmail } from '../../shared/utils/email';
 
@@ -33,6 +33,28 @@ export interface IEmployeeService {
   }>;
 
   getEmployeeProfile(userId: string): Promise<DbEmployeeProfile>;
+
+  getEmployeeById(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string
+  ): Promise<DbEmployeeDetail>;
+
+  updateEmployee(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string,
+    data: UpdateEmployeeRequest
+  ): Promise<DbEmployeeDetail>;
+
+  deleteEmployee(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string
+  ): Promise<void>;
 }
 
 export class EmployeeService implements IEmployeeService {
@@ -86,7 +108,7 @@ export class EmployeeService implements IEmployeeService {
     userCompanyId: string,
     data: CompleteOnboardingInput
   ): Promise<void> {
-    const employee = await this.employeeRepository.getEmployeeById(data.employeeId);
+    const employee = await this.employeeRepository.getEmployeeByIdBasic(data.employeeId);
     if (!employee) {
       throw new NotFoundError('Employee not found');
     }
@@ -158,5 +180,104 @@ export class EmployeeService implements IEmployeeService {
       throw new NotFoundError('Employee profile not found or user is not an employee');
     }
     return profile;
+  }
+
+  async getEmployeeById(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string
+  ): Promise<DbEmployeeDetail> {
+    // Retrieve basic employee details for tenant & user checks
+    const basicEmployee = await this.employeeRepository.getEmployeeByIdBasic(employeeId);
+    if (!basicEmployee) {
+      throw new NotFoundError('Employee not found');
+    }
+
+    // Tenant check
+    if (basicEmployee.company_id !== companyId) {
+      throw new ForbiddenError('Access denied: Employee belongs to a different company');
+    }
+
+    // Role check: employees can only fetch their own data
+    if (role === 'employee' && basicEmployee.user_id !== reqUserId) {
+      throw new ForbiddenError('Access denied: Cannot view details of another employee');
+    }
+
+    const employee = await this.employeeRepository.getEmployeeById(employeeId);
+    if (!employee) {
+      throw new NotFoundError('Employee details not found');
+    }
+
+    return employee;
+  }
+
+  async updateEmployee(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string,
+    data: UpdateEmployeeRequest
+  ): Promise<DbEmployeeDetail> {
+    // Check if user is admin (only admins can edit/update employee fields)
+    if (role !== 'admin') {
+      throw new ForbiddenError('Access denied: Only administrators can update employee details');
+    }
+
+    // Retrieve basic employee details for tenant check
+    const basicEmployee = await this.employeeRepository.getEmployeeByIdBasic(employeeId);
+    if (!basicEmployee) {
+      throw new NotFoundError('Employee not found');
+    }
+
+    // Tenant check
+    if (basicEmployee.company_id !== companyId) {
+      throw new ForbiddenError('Access denied: Employee belongs to a different company');
+    }
+
+    // Perform update
+    await this.employeeRepository.updateEmployee(
+      employeeId,
+      data.firstName,
+      data.lastName,
+      data.designation,
+      data.joiningDate,
+      data.salary,
+      data.components || null,
+      reqUserId
+    );
+
+    // Retrieve and return updated employee details
+    const updatedEmployee = await this.employeeRepository.getEmployeeById(employeeId);
+    if (!updatedEmployee) {
+      throw new NotFoundError('Employee not found after update');
+    }
+
+    return updatedEmployee;
+  }
+
+  async deleteEmployee(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string
+  ): Promise<void> {
+    // Only admin can delete employees
+    if (role !== 'admin') {
+      throw new ForbiddenError('Access denied: Only administrators can delete employees');
+    }
+
+    // Retrieve basic employee details for tenant check
+    const basicEmployee = await this.employeeRepository.getEmployeeByIdBasic(employeeId);
+    if (!basicEmployee) {
+      throw new NotFoundError('Employee not found');
+    }
+
+    // Tenant check
+    if (basicEmployee.company_id !== companyId) {
+      throw new ForbiddenError('Access denied: Employee belongs to a different company');
+    }
+
+    await this.employeeRepository.deleteEmployee(employeeId, reqUserId);
   }
 }

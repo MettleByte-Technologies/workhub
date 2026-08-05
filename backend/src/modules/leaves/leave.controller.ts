@@ -1,0 +1,145 @@
+import type { Request, Response } from 'express';
+import { ILeaveService } from './leave.service';
+import { LeaveMapper } from './leave.mapper';
+import { sendSuccess } from '../../shared/utils/response';
+import { UnauthorizedError } from '../../shared/utils/errors';
+
+export class LeaveController {
+  constructor(private readonly service: ILeaveService) {}
+
+  createLeave = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId } = req.user;
+    const { fromDate, toDate, totalDays, reason } = req.body;
+
+    const id = await this.service.createLeave(
+      userId,
+      fromDate,
+      toDate,
+      totalDays,
+      reason ?? null
+    );
+
+    sendSuccess(res, { id }, 'Leave request submitted successfully', 201);
+  };
+
+  updateLeave = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId, role, companyId } = req.user;
+    const { id } = req.params;
+    const { fromDate, toDate, totalDays, reason } = req.body;
+
+    await this.service.updateLeave(
+      id,
+      userId,
+      role,
+      companyId,
+      fromDate,
+      toDate,
+      totalDays,
+      reason ?? null
+    );
+
+    sendSuccess(res, null, 'Leave request updated successfully');
+  };
+
+  approveLeave = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId, companyId } = req.user;
+    const { id } = req.params;
+
+    await this.service.approveLeave(id, userId, companyId);
+
+    sendSuccess(res, null, 'Leave request approved successfully');
+  };
+
+  rejectLeave = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId, companyId } = req.user;
+    const { id } = req.params;
+
+    await this.service.rejectLeave(id, userId, companyId);
+
+    sendSuccess(res, null, 'Leave request rejected successfully');
+  };
+
+  bulkUpdateStatus = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId, companyId } = req.user;
+    const { ids, status } = req.body;
+
+    await this.service.bulkUpdateStatus(ids, status, userId, companyId);
+
+    sendSuccess(
+      res,
+      null,
+      `Leave requests ${status === 'approved' ? 'approved' : 'rejected'} in bulk successfully`
+    );
+  };
+
+  deleteLeave = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId, role, companyId } = req.user;
+    const { id } = req.params;
+
+    await this.service.deleteLeave(id, userId, role, companyId);
+
+    sendSuccess(res, null, 'Leave request deleted successfully');
+  };
+
+  getLeaveById = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId, role, companyId } = req.user;
+    const { id } = req.params;
+
+    const row = await this.service.getLeaveById(id, userId, role, companyId);
+    const dto = LeaveMapper.toResponseDTO(row);
+
+    sendSuccess(res, dto, 'Leave request details retrieved successfully');
+  };
+
+  getLeaves = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId, role, companyId } = req.user;
+    const { status, employeeId, limit, offset } = req.query as any;
+
+    const result = await this.service.getLeaves(
+      userId,
+      role,
+      companyId,
+      employeeId || null,
+      status || null,
+      parseInt(limit, 10),
+      parseInt(offset, 10)
+    );
+
+    const formattedLeaves = LeaveMapper.toResponseDTOs(result.leaves);
+
+    sendSuccess(
+      res,
+      {
+        leaves: formattedLeaves,
+        total: result.total,
+        limit: result.limit,
+        offset: result.offset,
+      },
+      'Leave requests retrieved successfully'
+    );
+  };
+}

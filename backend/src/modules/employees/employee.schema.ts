@@ -18,12 +18,41 @@ export const inviteEmployeeSchema = z.object({
 
 export const completeOnboardingSchema = z.object({
   employeeId: z.string().uuid('Invalid employee ID'),
-  bankAccountNo: z.string().min(1, 'Bank account number is required'),
-  ifscCode: z.string().min(1, 'IFSC code is required'),
+  bankAccountNo: z
+    .string()
+    .min(1, 'Bank account number is required')
+    .max(35, 'Bank account number must be at most 35 characters')
+    .regex(/^[a-zA-Z0-9]+$/, 'Bank account number must be alphanumeric'),
+  ifscCode: z
+    .string()
+    .min(1, 'IFSC code is required')
+    .max(11, 'IFSC code must be at most 11 characters')
+    .regex(/^[a-zA-Z0-9]+$/, 'IFSC code must be alphanumeric'),
   bankCustomerRefNo: z.string().min(1, 'Bank customer reference number is required'),
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date of birth must be in YYYY-MM-DD format'),
-  phoneNumber: z.string().min(1, 'Phone number is required'),
-  photoUrl: z.string().url('Invalid photo URL').or(z.literal('')),
+  phoneNumber: z
+    .string()
+    .min(1, 'Phone number is required')
+    .regex(/^\+?[0-9\s\-()]{10,20}$/, 'Phone number must be a valid format (10-20 digits, spaces/hyphens/parentheses allowed)'),
+  photoUrl: z.string().url('Invalid photo URL').or(z.literal('')).optional().nullable(),
+  beneficiaryName: z
+    .string()
+    .min(1, 'Beneficiary name is required')
+    .max(35, 'Beneficiary name must be at most 35 characters')
+    .regex(/^[a-zA-Z0-9 ]+$/, 'Beneficiary name must be alphanumeric')
+    .optional(),
+  beneficiaryEmail: z
+    .string()
+    .email('Invalid email format')
+    .max(70, 'Beneficiary email must be at most 70 characters')
+    .optional()
+    .or(z.literal('')),
+  beneficiaryMobile: z
+    .string()
+    .max(12, 'Beneficiary mobile number must be at most 12 digits')
+    .regex(/^\d*$/, 'Beneficiary mobile number must contain only numeric digits')
+    .optional()
+    .or(z.literal('')),
 });
 
 export const getEmployeesQuerySchema = z.object({
@@ -35,3 +64,54 @@ export const getEmployeesQuerySchema = z.object({
 export type InviteEmployeeInput = z.infer<typeof inviteEmployeeSchema>;
 export type CompleteOnboardingInput = z.infer<typeof completeOnboardingSchema>;
 export type GetEmployeesQuery = z.infer<typeof getEmployeesQuerySchema>;
+
+export const updateEmployeeRequestSchema = z.object({
+  firstName: z.string().min(1, 'First name is required'),
+  lastName: z.string().min(1, 'Last name is required'),
+  designation: z.string().min(1, 'Designation is required'),
+  joiningDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid joining date format (YYYY-MM-DD)'),
+  salary: z.coerce.number().min(0, 'Salary must be a positive number'),
+  components: z.array(
+    z.object({
+      componentId: z.string().uuid('Invalid component ID'),
+      amount: z.coerce.number().min(0, 'Amount must be positive'),
+    })
+  ).optional().nullable(),
+});
+
+export const employeeIdParamSchema = z.object({
+  id: z.string().uuid('Invalid employee ID format'),
+});
+
+export const employeeResponseSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+  status: z.enum(['active', 'inactive', 'pending']),
+  firstName: z.string(),
+  lastName: z.string(),
+  designation: z.string().nullable(),
+  joiningDate: z.string().nullable(),
+  salary: z.number().nullable(),
+  bankAccountNo: z.string().nullable(),
+  ifscCode: z.string().nullable(),
+  bankCustomerRefNo: z.string().nullable(),
+  dateOfBirth: z.string().nullable(),
+  phoneNumber: z.string().nullable(),
+  photoUrl: z.string().nullable(),
+  onboardingCompleted: z.boolean(),
+  components: z.array(
+    z.object({
+      componentId: z.string().uuid(),
+      name: z.string(),
+      category: z.enum(['addition', 'deduction']),
+      schedule: z.enum(['every_month', 'annual']),
+      releaseMonth: z.number().nullable(),
+      amount: z.coerce.number(),
+    })
+  ),
+});
+
+export type UpdateEmployeeRequest = z.infer<typeof updateEmployeeRequestSchema>;
+export type EmployeeIdParam = z.infer<typeof employeeIdParamSchema>;
+export type EmployeeResponse = z.infer<typeof employeeResponseSchema>;
+

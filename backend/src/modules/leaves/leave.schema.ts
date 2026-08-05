@@ -1,0 +1,54 @@
+import { z } from 'zod';
+
+export const leaveStatusSchema = z.enum(['pending', 'approved', 'rejected']);
+
+export const createLeaveRequestSchema = z.object({
+  fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid from date format (YYYY-MM-DD)'),
+  toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid to date format (YYYY-MM-DD)'),
+  totalDays: z.coerce.number().positive('Total days must be greater than 0'),
+  reason: z.string().max(1000, 'Reason must be at most 1000 characters').optional().nullable(),
+});
+
+export const updateLeaveRequestSchema = z.object({
+  fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid from date format (YYYY-MM-DD)'),
+  toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid to date format (YYYY-MM-DD)'),
+  totalDays: z.coerce.number().positive('Total days must be greater than 0'),
+  reason: z.string().max(1000, 'Reason must be at most 1000 characters').optional().nullable(),
+});
+
+export const leaveIdParamSchema = z.object({
+  id: z.string().uuid('Invalid leave request ID format'),
+});
+
+export const getLeavesQuerySchema = z.object({
+  status: leaveStatusSchema.optional().nullable(),
+  employeeId: z.string().uuid('Invalid employee ID format').optional().nullable(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export const leaveResponseSchema = z.object({
+  id: z.string().uuid(),
+  employeeId: z.string().uuid(),
+  firstName: z.string(),
+  lastName: z.string(),
+  fromDate: z.string(),
+  toDate: z.string(),
+  totalDays: z.number(),
+  reason: z.string().nullable(),
+  status: leaveStatusSchema,
+  approvedBy: z.string().uuid().nullable(),
+  approvedAt: z.string().nullable(),
+});
+
+export const bulkUpdateLeavesSchema = z.object({
+  ids: z.array(z.string().uuid('Invalid leave request ID format')).min(1, 'At least one leave request ID is required'),
+  status: z.enum(['approved', 'rejected']),
+});
+
+export type CreateLeaveRequest = z.infer<typeof createLeaveRequestSchema>;
+export type UpdateLeaveRequest = z.infer<typeof updateLeaveRequestSchema>;
+export type LeaveIdParam = z.infer<typeof leaveIdParamSchema>;
+export type GetLeavesQuery = z.infer<typeof getLeavesQuerySchema>;
+export type LeaveResponse = z.infer<typeof leaveResponseSchema>;
+export type BulkUpdateLeaves = z.infer<typeof bulkUpdateLeavesSchema>;

@@ -11,10 +11,12 @@ export interface DbPayrollRecord {
   first_name: string;
   last_name: string;
   email: string;
+  phone: string;
   bank_account_no: string;
   ifsc_code: string;
   bank_customer_ref_no: string;
   gross_salary: number;
+  total_additions: number;
   total_deductions: number;
   unpaid_leave_days: number;
   unpaid_leave_deduction: number;

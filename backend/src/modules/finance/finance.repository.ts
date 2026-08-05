@@ -4,7 +4,7 @@ import { callProcedure } from '../../shared/db/call-procedure';
 export interface DbCompanyBankConfig {
   debit_account_number: string;
   transaction_type: string;
-  beneficiary_code: string;
+  beneficiary_code: string | null;
 }
 
 export interface DbStandardDeduction {
@@ -45,7 +45,7 @@ export interface IFinanceRepository {
     companyId: string,
     debitAccountNumber: string,
     transactionType: string,
-    beneficiaryCode: string,
+    beneficiaryCode: string | null,
     userId: string
   ): Promise<void>;
   getBankConfig(companyId: string): Promise<DbCompanyBankConfig | null>;
@@ -93,7 +93,7 @@ export class FinanceRepository implements IFinanceRepository {
     companyId: string,
     debitAccountNumber: string,
     transactionType: string,
-    beneficiaryCode: string,
+    beneficiaryCode: string | null,
     userId: string
   ): Promise<void> {
     await callProcedure(

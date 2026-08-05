@@ -53,142 +53,141 @@ import {
 } from "@tabler/icons-react"
 import type { Employee } from "@/lib/employees"
 
-const columns: ColumnDef<Employee>[] = [
-  {
-    id: "select",
-    header: ({ table }) => (
-      <div className="flex items-center justify-center">
-        <Checkbox
-          checked={
-            table.getIsAllPageRowsSelected() ||
-            (table.getIsSomePageRowsSelected() && "indeterminate")
-          }
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-          aria-label="Select all"
-        />
-      </div>
-    ),
-    cell: ({ row }) => (
-      <div className="flex items-center justify-center">
-        <Checkbox
-          checked={row.getIsSelected()}
-          onCheckedChange={(value) => row.toggleSelected(!!value)}
-          aria-label="Select row"
-        />
-      </div>
-    ),
-    enableSorting: false,
-    enableHiding: false,
-  },
-  {
-    accessorKey: "name",
-    header: "Name",
-    cell: ({ row }) => {
-      const { firstName, lastName } = row.original
-      return (
-        <span className="font-medium text-foreground">
-          {firstName} {lastName}
-        </span>
-      )
+export function EmployeeTable({ data, onEdit, onDelete }: { data: Employee[]; onEdit?: (employee: Employee) => void; onDelete?: (employee: Employee) => void }) {
+  const columns = React.useMemo<ColumnDef<Employee>[]>(() => [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            checked={
+              table.getIsAllPageRowsSelected() ||
+              (table.getIsSomePageRowsSelected() && "indeterminate")
+            }
+            onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+            aria-label="Select all"
+          />
+        </div>
+      ),
+      cell: ({ row }) => (
+        <div className="flex items-center justify-center">
+          <Checkbox
+            checked={row.getIsSelected()}
+            onCheckedChange={(value) => row.toggleSelected(!!value)}
+            aria-label="Select row"
+          />
+        </div>
+      ),
+      enableSorting: false,
+      enableHiding: false,
     },
-    enableHiding: false,
-  },
-  {
-    accessorKey: "email",
-    header: "Email",
-    cell: ({ row }) => row.original.email,
-  },
-  {
-    accessorKey: "designation",
-    header: "Designation",
-    cell: ({ row }) => {
-      const des = row.original.designation
-      return des ? (
-        <Badge variant="outline" className="px-1.5 text-muted-foreground">
-          {des}
-        </Badge>
-      ) : (
-        "-"
-      )
+    {
+      accessorKey: "name",
+      header: "Name",
+      cell: ({ row }) => {
+        const { firstName, lastName } = row.original
+        return (
+          <span className="font-medium text-foreground">
+            {firstName} {lastName}
+          </span>
+        )
+      },
+      enableHiding: false,
     },
-  },
-  {
-    accessorKey: "joiningDate",
-    header: "Joining Date",
-    cell: ({ row }) => {
-      const dateStr = row.original.joiningDate
-      if (!dateStr) return "-"
-      // Display simplified local date format
-      try {
-        const date = new Date(dateStr)
-        return date.toLocaleDateString("en-US", {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-        })
-      } catch {
-        return dateStr
-      }
+    {
+      accessorKey: "email",
+      header: "Email",
+      cell: ({ row }) => row.original.email,
     },
-  },
-  {
-    accessorKey: "salary",
-    header: () => <div className="text-right">Salary</div>,
-    cell: ({ row }) => {
-      const sal = row.original.salary
-      if (sal === null || sal === undefined) return <div className="text-right">-</div>
-      const formatted = new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: 0,
-      }).format(sal)
-      return <div className="text-right font-mono">{formatted}</div>
+    {
+      accessorKey: "designation",
+      header: "Designation",
+      cell: ({ row }) => {
+        const des = row.original.designation
+        return des ? (
+          <Badge variant="outline" className="px-1.5 text-muted-foreground">
+            {des}
+          </Badge>
+        ) : (
+          "-"
+        )
+      },
     },
-  },
-  {
-    accessorKey: "status",
-    header: "Status",
-    cell: ({ row }) => {
-      const status = row.original.status
-      const isActive = status === "active"
-      return (
-        <Badge variant="outline" className="px-1.5 text-muted-foreground">
-          {isActive ? (
-            <IconCircleCheckFilled className="fill-green-500 dark:fill-green-400" />
-          ) : (
-            <IconLoader className="animate-spin text-amber-500" />
-          )}
-          {isActive ? "Active" : "Inactive"}
-        </Badge>
-      )
+    {
+      accessorKey: "joiningDate",
+      header: "Joining Date",
+      cell: ({ row }) => {
+        const dateStr = row.original.joiningDate
+        if (!dateStr) return "-"
+        // Display simplified local date format
+        try {
+          const date = new Date(dateStr)
+          return date.toLocaleDateString("en-US", {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+          })
+        } catch {
+          return dateStr
+        }
+      },
     },
-  },
-  {
-    id: "actions",
-    cell: () => (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            className="flex size-8 text-muted-foreground data-[state=open]:bg-muted"
-            size="icon"
-          >
-            <IconDotsVertical />
-            <span className="sr-only">Open menu</span>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-32">
-          <DropdownMenuItem>View profile</DropdownMenuItem>
-          <DropdownMenuItem>Edit details</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive">Remove</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    ),
-  },
-]
-
-export function EmployeeTable({ data }: { data: Employee[] }) {
+    {
+      accessorKey: "salary",
+      header: () => <div className="text-right">Salary</div>,
+      cell: ({ row }) => {
+        const sal = row.original.salary
+        if (sal === null || sal === undefined) return <div className="text-right">-</div>
+        const formatted = new Intl.NumberFormat("en-IN", {
+          style: "currency",
+          currency: "INR",
+          maximumFractionDigits: 0,
+        }).format(sal)
+        return <div className="text-right font-mono">{formatted}</div>
+      },
+    },
+    {
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ row }) => {
+        const status = row.original.status
+        const isActive = status === "active"
+        return (
+          <Badge variant="outline" className="px-1.5 text-muted-foreground">
+            {isActive ? (
+              <IconCircleCheckFilled className="fill-green-500 dark:fill-green-400" />
+            ) : (
+              <IconLoader className="animate-spin text-amber-500" />
+            )}
+            {isActive ? "Active" : "Inactive"}
+          </Badge>
+        )
+      },
+    },
+    {
+      id: "actions",
+      cell: ({ row }) => (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              className="flex size-8 text-muted-foreground data-[state=open]:bg-muted"
+              size="icon"
+            >
+              <IconDotsVertical />
+              <span className="sr-only">Open menu</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-32">
+            <DropdownMenuItem>View profile</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onEdit?.(row.original)}>Edit details</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={() => onDelete?.(row.original)}>Remove</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ),
+    },
+  ], [onEdit, onDelete])
   const [rowSelection, setRowSelection] = React.useState({})
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])

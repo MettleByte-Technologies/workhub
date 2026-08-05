@@ -6,3 +6,27 @@ export const getPayrollSchema = z.object({
 });
 
 export type GetPayrollInput = z.infer<typeof getPayrollSchema>;
+
+export type PayrollPreviewResponse = {
+  company: {
+    debitAccountNumber: string;
+    transactionType: string;
+    beneficiaryCode: string | null;
+    valueDate: string; // DD-MM-YYYY
+  };
+  employees: Array<{
+    employeeId: string;
+    beneficiaryName: string;
+    beneficiaryAccountNo: string;
+    ifscCode: string;
+    beneficiaryEmail: string;
+    beneMobileNo: string | null; // Optional field for mobile number
+    customerRefNo: string;
+    grossSalary: number;
+    totalAdditions: number;
+    totalDeductions: number;
+    unpaidLeaveDays: number;
+    unpaidLeaveDeduction: number;
+    netSalary: number;
+  }>;
+}

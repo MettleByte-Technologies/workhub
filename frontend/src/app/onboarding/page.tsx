@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useForm } from "react-hook-form"
+import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import { getStoredUser } from "@/lib/auth-storage"
@@ -7,6 +7,7 @@ import { getEmployeeProfile, completeOnboarding, uploadFile } from "@/lib/employ
 import { completeOnboardingSchema, type CompleteOnboardingInput } from "@/features/employees/employees.schema"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DatePicker } from "@/components/date-picker"
 import {
   Field,
   FieldGroup,
@@ -19,7 +20,6 @@ import { IconInnerShadowTop } from "@tabler/icons-react"
 
 export default function OnboardingPage() {
   const [profile, setProfile] = React.useState<any>(null)
-  const [error, setError] = React.useState<string>()
   const [isLoading, setIsLoading] = React.useState(true)
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null)
@@ -27,6 +27,7 @@ export default function OnboardingPage() {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<CompleteOnboardingInput>({
     resolver: zodResolver(completeOnboardingSchema),
@@ -39,7 +40,7 @@ export default function OnboardingPage() {
         setProfile(data)
       } catch (err) {
         console.error(err)
-        setError("Failed to load employee details. Please contact your administrator.")
+        toast.error("Failed to load employee details. Please contact your administrator.")
       } finally {
         setIsLoading(false)
       }
@@ -62,8 +63,6 @@ export default function OnboardingPage() {
       return
     }
 
-    setError(undefined)
-
     try {
       let finalPhotoUrl = ""
       if (selectedFile) {
@@ -78,6 +77,9 @@ export default function OnboardingPage() {
         dateOfBirth: data.dateOfBirth,
         phoneNumber: data.phoneNumber,
         photoUrl: finalPhotoUrl || undefined,
+        beneficiaryName: data.beneficiaryName,
+        beneficiaryEmail: data.beneficiaryEmail || undefined,
+        beneficiaryMobile: data.beneficiaryMobile || undefined,
       })
 
       // Update onboarding status in local storage session
@@ -91,7 +93,7 @@ export default function OnboardingPage() {
       window.location.replace("/")
     } catch (err) {
       console.error(err)
-      setError(err instanceof Error ? err.message : "Failed to activate onboarding profile.")
+      toast.error(err instanceof Error ? err.message : "Failed to activate onboarding profile.")
     }
   }
 
@@ -107,7 +109,7 @@ export default function OnboardingPage() {
     <main className="flex min-h-svh items-center justify-center bg-background p-6">
       <div className="w-full max-w-xl">
         <div className="flex flex-col gap-6">
-          <form onSubmit={handleSubmit(onSubmit)}>
+          <form onSubmit={handleSubmit(onSubmit)} noValidate>
             <FieldGroup>
               <div className="flex flex-col items-center gap-2 text-center">
                 <div className="flex size-8 items-center justify-center rounded-md">
@@ -119,8 +121,6 @@ export default function OnboardingPage() {
                 </FieldDescription>
               </div>
 
-              {error && <FieldError>{error}</FieldError>}
-
               <FieldSet>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field>
@@ -128,21 +128,47 @@ export default function OnboardingPage() {
                     <Input
                       id="phoneNumber"
                       type="tel"
-                      required
                       placeholder="+1 (555) 019-2834"
                       {...register("phoneNumber")}
                     />
                     {errors.phoneNumber && <FieldError>{errors.phoneNumber.message}</FieldError>}
                   </Field>
+                  <Controller
+                    control={control}
+                    name="dateOfBirth"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="dateOfBirth"
+                        label="Date of Birth"
+                        placeholder="Select date of birth"
+                        value={field.value}
+                        onChange={(_date, dateStr) => field.onChange(dateStr)}
+                        error={errors.dateOfBirth?.message}
+                        required
+                        maxDate={new Date()}
+                      />
+                    )}
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="dateOfBirth">Date of Birth</FieldLabel>
+                    <FieldLabel htmlFor="beneficiaryName">Beneficiary Name</FieldLabel>
                     <Input
-                      id="dateOfBirth"
-                      type="date"
-                      required
-                      {...register("dateOfBirth")}
+                      id="beneficiaryName"
+                      placeholder="Enter beneficiary name"
+                      {...register("beneficiaryName")}
                     />
-                    {errors.dateOfBirth && <FieldError>{errors.dateOfBirth.message}</FieldError>}
+                    {errors.beneficiaryName && <FieldError>{errors.beneficiaryName.message}</FieldError>}
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="bankCustomerRefNo">Bank Customer Ref No</FieldLabel>
+                    <Input
+                      id="bankCustomerRefNo"
+                      placeholder="REF123456"
+                      {...register("bankCustomerRefNo")}
+                    />
+                    {errors.bankCustomerRefNo && <FieldError>{errors.bankCustomerRefNo.message}</FieldError>}
                   </Field>
                 </div>
 
@@ -151,7 +177,6 @@ export default function OnboardingPage() {
                     <FieldLabel htmlFor="bankAccountNo">Bank Account Number</FieldLabel>
                     <Input
                       id="bankAccountNo"
-                      required
                       placeholder="1234567890"
                       {...register("bankAccountNo")}
                     />
@@ -161,7 +186,6 @@ export default function OnboardingPage() {
                     <FieldLabel htmlFor="ifscCode">IFSC Code / Routing Number</FieldLabel>
                     <Input
                       id="ifscCode"
-                      required
                       placeholder="IFSC0001234"
                       {...register("ifscCode")}
                     />
@@ -171,15 +195,28 @@ export default function OnboardingPage() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="bankCustomerRefNo">Bank Customer Ref No</FieldLabel>
+                    <FieldLabel htmlFor="beneficiaryEmail">Beneficiary Email ID</FieldLabel>
                     <Input
-                      id="bankCustomerRefNo"
-                      required
-                      placeholder="REF123456"
-                      {...register("bankCustomerRefNo")}
+                      id="beneficiaryEmail"
+                      type="email"
+                      placeholder="john.doe@example.com (optional)"
+                      {...register("beneficiaryEmail")}
                     />
-                    {errors.bankCustomerRefNo && <FieldError>{errors.bankCustomerRefNo.message}</FieldError>}
+                    {errors.beneficiaryEmail && <FieldError>{errors.beneficiaryEmail.message}</FieldError>}
                   </Field>
+                  <Field>
+                    <FieldLabel htmlFor="beneficiaryMobile">Beneficiary Mobile Number</FieldLabel>
+                    <Input
+                      id="beneficiaryMobile"
+                      type="tel"
+                      placeholder="9876543210 (optional)"
+                      {...register("beneficiaryMobile")}
+                    />
+                    {errors.beneficiaryMobile && <FieldError>{errors.beneficiaryMobile.message}</FieldError>}
+                  </Field>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor="photo">Profile Photo</FieldLabel>
                     <Input

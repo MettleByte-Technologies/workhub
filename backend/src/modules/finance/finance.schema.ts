@@ -2,9 +2,22 @@ import { z } from 'zod';
 
 // Company Bank Config Validation Schema
 export const upsertBankConfigSchema = z.object({
-  debitAccountNumber: z.string().min(1, 'Debit account number is required'),
-  transactionType: z.string().min(1, 'Transaction type is required').max(10, 'Transaction type is too long'),
-  beneficiaryCode: z.string().min(1, 'Beneficiary code is required'),
+  debitAccountNumber: z
+    .string()
+    .length(12, 'Debit account number must be exactly 12 digits')
+    .regex(/^\d+$/, 'Debit account number must contain only numeric digits'),
+  transactionType: z
+    .string()
+    .min(1, 'Transaction type is required')
+    .max(4, 'Transaction type must be at most 4 characters')
+    .regex(/^[a-zA-Z0-9]+$/, 'Transaction type must be alphanumeric'),
+  beneficiaryCode: z
+    .string()
+    .max(20, 'Beneficiary code must be at most 20 characters')
+    .regex(/^[a-zA-Z0-9]*$/, 'Beneficiary code must be alphanumeric')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
 });
 
 // Company Standard Deduction Validation Schema

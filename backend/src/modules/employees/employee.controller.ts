@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { sendSuccess } from '../../shared/utils/response';
 import { UnauthorizedError } from '../../shared/utils/errors';
 import type { IEmployeeService } from './employee.service';
+import { EmployeeMapper } from './employee.mapper';
 
 export class EmployeeController {
   constructor(private readonly employeeService: IEmployeeService) {}
@@ -75,5 +76,59 @@ export class EmployeeController {
       'Employee profile retrieved successfully.',
       200
     );
+  };
+
+  getEmployeeById = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+
+    const { companyId, role, id: userId } = req.user;
+    const { id: employeeId } = req.params;
+
+    const employee = await this.employeeService.getEmployeeById(
+      employeeId,
+      companyId,
+      role,
+      userId
+    );
+
+    const data = EmployeeMapper.toResponseDTO(employee);
+
+    sendSuccess(res, data, 'Employee details retrieved successfully.', 200);
+  };
+
+  updateEmployee = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+
+    const { companyId, role, id: userId } = req.user;
+    const { id: employeeId } = req.params;
+
+    const employee = await this.employeeService.updateEmployee(
+      employeeId,
+      companyId,
+      role,
+      userId,
+      req.body
+    );
+
+    const data = EmployeeMapper.toResponseDTO(employee);
+
+    sendSuccess(res, data, 'Employee updated successfully.', 200);
+  };
+
+  deleteEmployee = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+
+    const { companyId, role, id: userId } = req.user;
+    const { id: employeeId } = req.params;
+
+    await this.employeeService.deleteEmployee(employeeId, companyId, role, userId);
+
+    sendSuccess(res, null, 'Employee deleted successfully.', 200);
   };
 }

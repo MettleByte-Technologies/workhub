@@ -1,9 +1,13 @@
 "use client"
 
 import * as React from "react"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { toast } from "sonner"
 
 import { signup } from "@/lib/auth"
 import { cn } from "@/lib/utils"
+import { signupFormSchema, type SignupFormInput } from "@/features/auth/auth.schema"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -21,45 +25,45 @@ export function SignupForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
-  const [error, setError] = React.useState<string>()
-  const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<SignupFormInput>({
+    resolver: zodResolver(signupFormSchema),
+    defaultValues: {
+      companyName: "",
+      companyEmail: "",
+      companyPhone: "",
+      companyAddress: "",
+      adminName: "",
+      adminEmail: "",
+      password: "",
+      confirmPassword: "",
+    },
+  })
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError(undefined)
-
-    const formData = new FormData(event.currentTarget)
-    const password = String(formData.get("password") ?? "")
-    const confirmPassword = String(formData.get("confirmPassword") ?? "")
-
-    if (password !== confirmPassword) {
-      setError("Passwords do not match")
-      return
-    }
-
-    setIsSubmitting(true)
-
+  async function onSubmit(data: SignupFormInput) {
     try {
       await signup({
-        companyName: String(formData.get("companyName") ?? ""),
-        companyEmail: String(formData.get("companyEmail") ?? ""),
-        companyPhone: String(formData.get("companyPhone") ?? ""),
-        companyAddress: String(formData.get("companyAddress") ?? ""),
-        adminName: String(formData.get("adminName") ?? ""),
-        adminEmail: String(formData.get("adminEmail") ?? ""),
-        password,
+        companyName: data.companyName,
+        companyEmail: data.companyEmail || undefined,
+        companyPhone: data.companyPhone || undefined,
+        companyAddress: data.companyAddress || undefined,
+        adminName: data.adminName,
+        adminEmail: data.adminEmail,
+        password: data.password,
       })
+      toast.success("Account created successfully!")
       window.location.href = "/"
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Unable to create account")
-    } finally {
-      setIsSubmitting(false)
+      toast.error(error instanceof Error ? error.message : "Unable to create account")
     }
   }
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <FieldGroup>
           <div className="flex flex-col items-center gap-2 text-center">
             <a href="/" className="flex flex-col items-center gap-2 font-medium">
@@ -73,27 +77,30 @@ export function SignupForm({
               Already have an account? <a href="/login">Login</a>
             </FieldDescription>
           </div>
-          {error && <FieldError>{error}</FieldError>}
           <FieldSet>
             <FieldLegend>Company Details</FieldLegend>
             <Field className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="companyName">Company Name</FieldLabel>
-                <Input id="companyName" name="companyName" required />
+                <Input id="companyName" {...register("companyName")} />
+                {errors.companyName && <FieldError>{errors.companyName.message}</FieldError>}
               </Field>
               <Field>
                 <FieldLabel htmlFor="companyEmail">Company Email</FieldLabel>
-                <Input id="companyEmail" name="companyEmail" type="email" />
+                <Input id="companyEmail" type="email" {...register("companyEmail")} />
+                {errors.companyEmail && <FieldError>{errors.companyEmail.message}</FieldError>}
               </Field>
             </Field>
             <Field className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="companyPhone">Company Phone</FieldLabel>
-                <Input id="companyPhone" name="companyPhone" type="tel" />
+                <Input id="companyPhone" type="tel" {...register("companyPhone")} />
+                {errors.companyPhone && <FieldError>{errors.companyPhone.message}</FieldError>}
               </Field>
               <Field>
                 <FieldLabel htmlFor="companyAddress">Company Address</FieldLabel>
-                <Input id="companyAddress" name="companyAddress" />
+                <Input id="companyAddress" {...register("companyAddress")} />
+                {errors.companyAddress && <FieldError>{errors.companyAddress.message}</FieldError>}
               </Field>
             </Field>
           </FieldSet>
@@ -102,26 +109,25 @@ export function SignupForm({
             <Field className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="adminName">Admin Name</FieldLabel>
-                <Input id="adminName" name="adminName" required />
+                <Input id="adminName" {...register("adminName")} />
+                {errors.adminName && <FieldError>{errors.adminName.message}</FieldError>}
               </Field>
               <Field>
                 <FieldLabel htmlFor="adminEmail">Admin Email</FieldLabel>
-                <Input id="adminEmail" name="adminEmail" type="email" required />
+                <Input id="adminEmail" type="email" {...register("adminEmail")} />
+                {errors.adminEmail && <FieldError>{errors.adminEmail.message}</FieldError>}
               </Field>
             </Field>
             <Field className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="password">Password</FieldLabel>
-                <Input id="password" name="password" type="password" required />
+                <Input id="password" type="password" {...register("password")} />
+                {errors.password && <FieldError>{errors.password.message}</FieldError>}
               </Field>
               <Field>
                 <FieldLabel htmlFor="confirmPassword">Confirm Password</FieldLabel>
-                <Input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type="password"
-                  required
-                />
+                <Input id="confirmPassword" type="password" {...register("confirmPassword")} />
+                {errors.confirmPassword && <FieldError>{errors.confirmPassword.message}</FieldError>}
               </Field>
             </Field>
           </FieldSet>

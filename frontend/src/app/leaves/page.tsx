@@ -1,0 +1,699 @@
+import * as React from "react"
+import { useForm, Controller } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { toast } from "sonner"
+import axios from "axios"
+import { format, differenceInDays, parseISO } from "date-fns"
+import { IconPlus, IconCalendarEvent } from "@tabler/icons-react"
+
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Label } from "@/components/ui/label"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+  FieldError,
+  FieldSet,
+} from "@/components/ui/field"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs"
+
+import { useAuth } from "@/hooks/use-auth"
+import {
+  getLeaves,
+  createLeave,
+  updateLeave,
+  deleteLeave,
+  approveLeave,
+  rejectLeave,
+  bulkUpdateLeaveStatus,
+  type Leave,
+} from "@/lib/leaves"
+import { getEmployees, type Employee } from "@/lib/employees"
+import { DatePicker } from "@/components/date-picker"
+import { DateRangePicker } from "@/components/date-range-picker"
+import { LeaveTable } from "@/components/leave-table"
+import { leaveFormSchema, type LeaveFormInput } from "@/features/leaves/leaves.schema"
+
+const getErrorMessage = (error: unknown, fallback: string): string => {
+  if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
+    return error.response.data.error.message
+  }
+  if (error instanceof Error) {
+    return error.message
+  }
+  return fallback
+}
+
+const calculateDays = (from: Date | null | undefined, to: Date | null | undefined): number => {
+  if (!from || !to) return 0
+  return Math.max(1, differenceInDays(to, from) + 1)
+}
+
+export default function LeavesPage() {
+  const auth = useAuth()
+  const isAdmin = auth.status === "authenticated" && auth.user.role === "admin"
+
+  const [leaves, setLeaves] = React.useState<Leave[]>([])
+  const [isLoading, setIsLoading] = React.useState(true)
+
+  // Filter states
+  const [currentFilter, setCurrentFilter] = React.useState<string>("all")
+  const [employees, setEmployees] = React.useState<Employee[]>([])
+  const [selectedEmployeeId, setSelectedEmployeeId] = React.useState<string>("all")
+
+  // Pagination states
+  const [limit] = React.useState(50)
+  const [offset] = React.useState(0)
+
+  // Selection states
+  const [rowSelection, setRowSelection] = React.useState<Record<string, boolean>>({})
+  const [isBulkApproveOpen, setIsBulkApproveOpen] = React.useState(false)
+  const [isBulkRejectOpen, setIsBulkRejectOpen] = React.useState(false)
+
+  const selectedIds = React.useMemo(() => {
+    return Object.keys(rowSelection).filter((key) => rowSelection[key])
+  }, [rowSelection])
+
+  // Clear selection on filter changes
+  React.useEffect(() => {
+    setRowSelection({})
+  }, [currentFilter, selectedEmployeeId])
+
+  // Dialog / Modal States
+  const [isApplyOpen, setIsApplyOpen] = React.useState(false)
+  const [editLeaveId, setEditLeaveId] = React.useState<string | null>(null)
+
+  // Confirm Actions States
+  const [leaveToDelete, setLeaveToDelete] = React.useState<Leave | null>(null)
+  const [leaveToApprove, setLeaveToApprove] = React.useState<Leave | null>(null)
+  const [leaveToReject, setLeaveToReject] = React.useState<Leave | null>(null)
+  const [isActionLoading, setIsActionLoading] = React.useState(false)
+
+  const {
+    handleSubmit,
+    control,
+    setValue,
+    watch,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<LeaveFormInput>({
+    resolver: zodResolver(leaveFormSchema),
+    defaultValues: {
+      type: "half",
+      singleDate: new Date().toISOString().split("T")[0],
+      dateRange: null,
+      reason: "",
+    },
+  })
+
+  const watchType = watch("type")
+  const watchDateRange = watch("dateRange")
+
+  const calculatedDaysDisplay = React.useMemo(() => {
+    if (watchType === "half") return 0.5
+    return calculateDays(watchDateRange?.from, watchDateRange?.to)
+  }, [watchType, watchDateRange])
+
+  const fetchLeaves = React.useCallback(async () => {
+    setIsLoading(true)
+    try {
+      const statusParam = currentFilter === "all" ? null : currentFilter
+      const employeeIdParam = selectedEmployeeId === "all" ? null : selectedEmployeeId
+      
+      const { leaves: list } = await getLeaves({
+        status: statusParam,
+        employeeId: employeeIdParam,
+        limit,
+        offset,
+      })
+      setLeaves(list)
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to load leave requests"))
+    } finally {
+      setIsLoading(false)
+    }
+  }, [currentFilter, selectedEmployeeId, limit, offset])
+
+  const fetchEmployeesList = React.useCallback(async () => {
+    if (!isAdmin) return
+    try {
+      const list = await getEmployees()
+      setEmployees(list)
+    } catch (error) {
+      console.error("Failed to load employees list:", error)
+    }
+  }, [isAdmin])
+
+  React.useEffect(() => {
+    fetchLeaves()
+  }, [fetchLeaves])
+
+  React.useEffect(() => {
+    fetchEmployeesList()
+  }, [fetchEmployeesList])
+
+  const handleOpenApply = () => {
+    setEditLeaveId(null)
+    reset({
+      type: "half",
+      singleDate: new Date().toISOString().split("T")[0],
+      dateRange: null,
+      reason: "",
+    })
+    setIsApplyOpen(true)
+  }
+
+  const handleOpenEdit = (leave: Leave) => {
+    setEditLeaveId(leave.id)
+    const isHalf = leave.totalDays === 0.5
+    reset({
+      type: isHalf ? "half" : "full",
+      singleDate: isHalf ? leave.fromDate : "",
+      dateRange: isHalf
+        ? null
+        : {
+            from: parseISO(leave.fromDate),
+            to: parseISO(leave.toDate),
+          },
+      reason: leave.reason || "",
+    })
+    setIsApplyOpen(true)
+  }
+
+  const onFormSubmit = async (data: LeaveFormInput) => {
+    try {
+      const isHalf = data.type === "half"
+      const fromDate = isHalf ? data.singleDate! : format(data.dateRange!.from!, "yyyy-MM-dd")
+      const toDate = isHalf ? data.singleDate! : format(data.dateRange!.to!, "yyyy-MM-dd")
+      const totalDays = isHalf ? 0.5 : calculateDays(data.dateRange!.from, data.dateRange!.to)
+
+      const payload = {
+        fromDate,
+        toDate,
+        totalDays,
+        reason: data.reason || null,
+      }
+
+      if (editLeaveId) {
+        await updateLeave(editLeaveId, payload)
+        toast.success("Leave request updated successfully!")
+      } else {
+        await createLeave(payload)
+        toast.success("Leave request submitted successfully!")
+      }
+      setIsApplyOpen(false)
+      fetchLeaves()
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to submit leave request"))
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!leaveToDelete) return
+    setIsActionLoading(true)
+    try {
+      await deleteLeave(leaveToDelete.id)
+      toast.success("Leave request deleted successfully!")
+      setLeaveToDelete(null)
+      fetchLeaves()
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to delete leave request"))
+    } finally {
+      setIsActionLoading(false)
+    }
+  }
+
+  const handleConfirmApprove = async () => {
+    if (!leaveToApprove) return
+    setIsActionLoading(true)
+    try {
+      await approveLeave(leaveToApprove.id)
+      toast.success("Leave request approved successfully!")
+      setLeaveToApprove(null)
+      fetchLeaves()
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to approve leave request"))
+    } finally {
+      setIsActionLoading(false)
+    }
+  }
+
+  const handleConfirmReject = async () => {
+    if (!leaveToReject) return
+    setIsActionLoading(true)
+    try {
+      await rejectLeave(leaveToReject.id)
+      toast.success("Leave request rejected successfully!")
+      setLeaveToReject(null)
+      fetchLeaves()
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to reject leave request"))
+    } finally {
+      setIsActionLoading(false)
+    }
+  }
+
+  const handleConfirmBulkApprove = async () => {
+    setIsActionLoading(true)
+    try {
+      await bulkUpdateLeaveStatus(selectedIds, "approved")
+      toast.success(`Successfully approved ${selectedIds.length} leave requests!`)
+      setRowSelection({})
+      setIsBulkApproveOpen(false)
+      fetchLeaves()
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to bulk approve leave requests"))
+    } finally {
+      setIsActionLoading(false)
+    }
+  }
+
+  const handleConfirmBulkReject = async () => {
+    setIsActionLoading(true)
+    try {
+      await bulkUpdateLeaveStatus(selectedIds, "rejected")
+      toast.success(`Successfully rejected ${selectedIds.length} leave requests!`)
+      setRowSelection({})
+      setIsBulkRejectOpen(false)
+      fetchLeaves()
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to bulk reject leave requests"))
+    } finally {
+      setIsActionLoading(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-1 flex-col">
+      {/* Header Panel */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 lg:px-6 py-4 md:py-6">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <IconCalendarEvent className="size-6 text-primary" />
+            <h2 className="text-2xl font-bold tracking-tight text-foreground">Leaves</h2>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {isAdmin
+              ? "Review, approve, and manage leave requests submitted by employees."
+              : "Apply for leaves, track your request status, and cancel pending applications."}
+          </p>
+        </div>
+        {!isAdmin && (
+          <div className="flex items-center gap-2">
+            <Button onClick={handleOpenApply} className="w-full md:w-auto">
+              <IconPlus className="size-4 mr-1" />
+              <span>Apply Leave</span>
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Tabs and Filters Bar */}
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-left gap-4 px-4 lg:px-6">
+          <Tabs
+            value={currentFilter}
+            onValueChange={setCurrentFilter}
+            className="w-full md:w-auto flex-col justify-start"
+          >
+            <TabsList>
+              <TabsTrigger value="all">All Requests</TabsTrigger>
+              <TabsTrigger value="pending">Pending</TabsTrigger>
+              <TabsTrigger value="approved">Approved</TabsTrigger>
+              <TabsTrigger value="rejected">Rejected</TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          {/* Admin Employee Filter Dropdown */}
+          {isAdmin && (
+            <div className="flex items-center gap-2 w-full md:w-64">              
+              <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
+                <SelectTrigger id="employee-filter" size="sm">
+                  <SelectValue placeholder="All Employees" />
+                </SelectTrigger>
+                <SelectContent side="bottom">
+                  <SelectItem value="all">All Employees</SelectItem>
+                  {employees.map((emp) => (
+                    <SelectItem key={emp.id} value={emp.id}>
+                      {emp.firstName} {emp.lastName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
+
+        {/* Leaves Table Grid */}
+        <div className="flex-1 pb-6">
+          {isLoading ? (
+            <div className="flex h-32 items-center justify-center text-muted-foreground gap-2">
+              <span className="animate-pulse">Loading leave requests...</span>
+            </div>
+          ) : (
+            <LeaveTable
+              data={leaves}
+              isAdmin={isAdmin}
+              onEdit={handleOpenEdit}
+              onDelete={setLeaveToDelete}
+              onApprove={setLeaveToApprove}
+              onReject={setLeaveToReject}
+              rowSelection={rowSelection}
+              onRowSelectionChange={setRowSelection}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Apply / Edit Leave Dialog (Employees only) */}
+      <Dialog open={isApplyOpen} onOpenChange={setIsApplyOpen}>
+        <DialogContent className="sm:max-w-md">
+          <form onSubmit={handleSubmit(onFormSubmit)} noValidate>
+            <DialogHeader>
+              <DialogTitle>{editLeaveId ? "Edit Leave Request" : "Apply for Leave"}</DialogTitle>
+              <DialogDescription>
+                {editLeaveId
+                  ? "Make updates to your pending leave request dates or details."
+                  : "Submit a new request for leave approval."}
+              </DialogDescription>
+            </DialogHeader>
+
+            <FieldGroup className="py-4">
+              <FieldSet>
+                {/* Leave Type Select */}
+                <Field>
+                  <FieldLabel htmlFor="leave-type">Leave Type</FieldLabel>
+                  <Controller
+                    control={control}
+                    name="type"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value}
+                        onValueChange={(val) => {
+                          setValue("type", val as "half" | "full")
+                          if (val === "half") {
+                            setValue("dateRange", null)
+                            setValue("singleDate", new Date().toISOString().split("T")[0])
+                          } else {
+                            setValue("singleDate", "")
+                            setValue("dateRange", null)
+                          }
+                        }}
+                      >
+                        <SelectTrigger id="leave-type">
+                          <SelectValue placeholder="Select type..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="half">Half Day</SelectItem>
+                          <SelectItem value="full">Full Day</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                </Field>
+
+                {/* Date pickers depending on selection */}
+                {watchType === "half" ? (
+                  <Controller
+                    control={control}
+                    name="singleDate"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="single-date"
+                        label="Date"
+                        placeholder="Pick a date"
+                        value={field.value}
+                        onChange={(_date, dateStr) => field.onChange(dateStr)}
+                        error={errors.singleDate?.message}
+                        required
+                      />
+                    )}
+                  />
+                ) : (
+                  <Field>
+                    <FieldLabel htmlFor="date-range">Date Range</FieldLabel>
+                    <Controller
+                      control={control}
+                      name="dateRange"
+                      render={({ field }) => (
+                        <DateRangePicker
+                          value={field.value as any}
+                          onChange={(range) => field.onChange(range)}
+                        />
+                      )}
+                    />
+                    {errors.dateRange && <FieldError>{errors.dateRange.message}</FieldError>}
+                  </Field>
+                )}
+
+                {/* Real-time Days Calculation Display */}
+                {calculatedDaysDisplay > 0 && (
+                  <div className="flex items-center justify-between text-sm py-1.5 px-3 rounded-md bg-muted/40 border">
+                    <span className="text-muted-foreground font-medium">Calculated Duration:</span>
+                    <Badge variant="secondary" className="font-semibold text-foreground">
+                      {calculatedDaysDisplay} {calculatedDaysDisplay === 1 ? "Day" : "Days"}
+                    </Badge>
+                  </div>
+                )}
+
+                {/* Reason Textarea */}
+                <Field>
+                  <FieldLabel htmlFor="reason">Reason for Leave</FieldLabel>
+                  <Controller
+                    control={control}
+                    name="reason"
+                    render={({ field }) => (
+                      <textarea
+                        id="reason"
+                        placeholder="Please describe the reason for your leave application..."
+                        rows={3}
+                        className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                      />
+                    )}
+                  />
+                  {errors.reason && <FieldError>{errors.reason.message}</FieldError>}
+                </Field>
+              </FieldSet>
+            </FieldGroup>
+
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsApplyOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Submitting..." : editLeaveId ? "Save Changes" : "Apply Leave"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Leave Confirmation (Employees only) */}
+      <Dialog open={!!leaveToDelete} onOpenChange={(open) => !open && setLeaveToDelete(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cancel Leave Request</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to cancel and delete this leave request? This request is currently pending and has not been processed. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setLeaveToDelete(null)}
+              disabled={isActionLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={isActionLoading}
+            >
+              {isActionLoading ? "Processing..." : "Delete Request"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Approve Confirmation Modal (Admins only) */}
+      <Dialog open={!!leaveToApprove} onOpenChange={(open) => !open && setLeaveToApprove(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Approve Leave Request</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to **approve** the leave request submitted by <strong>{leaveToApprove?.firstName} {leaveToApprove?.lastName}</strong> for {leaveToApprove?.totalDays} days?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setLeaveToApprove(null)}
+              disabled={isActionLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmApprove}
+              disabled={isActionLoading}
+              className="bg-green-600 hover:bg-green-700 text-white"
+            >
+              {isActionLoading ? "Processing..." : "Approve Leave"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reject Confirmation Modal (Admins only) */}
+      <Dialog open={!!leaveToReject} onOpenChange={(open) => !open && setLeaveToReject(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reject Leave Request</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to **reject** the leave request submitted by <strong>{leaveToReject?.firstName} {leaveToReject?.lastName}</strong>?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setLeaveToReject(null)}
+              disabled={isActionLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmReject}
+              disabled={isActionLoading}
+            >
+              {isActionLoading ? "Processing..." : "Reject Leave"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Floating Bulk Action Bar */}
+      {isAdmin && selectedIds.length > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center justify-between gap-6 px-6 py-3 rounded-full border bg-background/95 backdrop-blur-md shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-300">
+          <span className="text-sm font-medium text-foreground whitespace-nowrap">
+            <strong className="text-primary">{selectedIds.length}</strong> {selectedIds.length === 1 ? "request" : "requests"} selected
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setIsBulkRejectOpen(true)}
+              disabled={isActionLoading}
+              className="border-destructive/30 text-destructive hover:bg-destructive/10 h-8 rounded-full"
+            >
+              Reject Selected
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setIsBulkApproveOpen(true)}
+              disabled={isActionLoading}
+              className="bg-green-600 hover:bg-green-700 text-white h-8 rounded-full"
+            >
+              Approve Selected
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Approve Confirmation Modal */}
+      <Dialog open={isBulkApproveOpen} onOpenChange={(open) => !open && setIsBulkApproveOpen(false)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Bulk Approve Leave Requests</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to **approve** all the <strong>{selectedIds.length}</strong> selected leave requests? This action will immediately approve all selected applications.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsBulkApproveOpen(false)}
+              disabled={isActionLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmBulkApprove}
+              disabled={isActionLoading}
+              className="bg-green-600 hover:bg-green-700 text-white"
+            >
+              {isActionLoading ? "Processing..." : "Approve All"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Reject Confirmation Modal */}
+      <Dialog open={isBulkRejectOpen} onOpenChange={(open) => !open && setIsBulkRejectOpen(false)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Bulk Reject Leave Requests</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to **reject** all the <strong>{selectedIds.length}</strong> selected leave requests? This action will immediately reject all selected applications.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsBulkRejectOpen(false)}
+              disabled={isActionLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmBulkReject}
+              disabled={isActionLoading}
+            >
+              {isActionLoading ? "Processing..." : "Reject All"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

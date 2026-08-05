@@ -47,6 +47,7 @@ const employeeNavItems = [
   { title: "Tasks", url: "/tasks", icon: <IconChecklist /> },
   { title: "Work Logs", url: "/work-logs", icon: <IconFileText /> },
   { title: "Leaves", url: "/leaves", icon: <IconCalendarEvent /> },
+  { title: "Holidays", url: "/holidays", icon: <IconBeach /> },
   { title: "Settings", url: "/settings", icon: <IconSettings /> },
   { title: "Pay Slips", url: "/pay-slips", icon: <IconReceipt /> },
 ]

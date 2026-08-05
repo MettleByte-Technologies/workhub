@@ -1,0 +1,52 @@
+import type { ExcelColumn } from '../../shared/file-generation/excel-builder.service';
+import type { PayrollPreviewResponse } from './payroll.schema';
+
+export const payrollExcelColumns: ExcelColumn[] = [
+  { header: 'Transaction Type', key: 'transactionType', width: 16 },
+  { header: 'Beneficiary Code', key: 'beneficiaryCode', width: 18 },
+  { header: 'Value Date', key: 'valueDate', width: 14 },
+  { header: 'Debit A/C Number', key: 'debitAccountNumber', width: 18 },
+  { header: 'Transaction Amount', key: 'transactionAmount', width: 18 },
+  { header: 'Beneficiary Name', key: 'beneficiaryName', width: 24 },
+  { header: 'Beneficiary A/c No.', key: 'beneficiaryAccountNo', width: 20 },
+  { header: 'IFSC Code', key: 'ifscCode', width: 14 },
+  { header: 'Bene Email ID', key: 'beneficiaryEmail', width: 26 },
+  { header: 'Bene Mobile No', key: 'beneMobileNo', width: 18 },
+  { header: 'Customer Ref No.', key: 'customerRefNo', width: 20 },
+  { header: 'Payment Narration', key: 'paymentNarration', width: 28 },
+];
+
+export function mapPayrollToExcelRows(data: PayrollPreviewResponse) {
+  const codeMap: Record<string, string> = {
+    NEFT: 'N',
+    IMPS: 'IMPS',
+    IFTO: 'I',
+    RTGS: 'R',
+  };
+  const transCode = codeMap[data.company.transactionType] || data.company.transactionType;
+
+  const [yearStr, monthStr] = (data.company.valueDate || '').split('-');
+  const year = yearStr || new Date().getFullYear().toString();
+  const monthInt = Number(monthStr || '1');
+  const monthsShort = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  ];
+  const monthShort = monthsShort[monthInt - 1] || 'Aug';
+  const shortenedNarration = `Salary ${monthShort} ${year}`;
+
+  return data.employees.map((emp) => ({
+    transactionType: transCode,
+    beneficiaryCode: data.company.beneficiaryCode ?? '',
+    valueDate: data.company.valueDate,
+    debitAccountNumber: data.company.debitAccountNumber,
+    transactionAmount: emp.netSalary,
+    beneficiaryName: emp.beneficiaryName,
+    beneficiaryAccountNo: emp.beneficiaryAccountNo,
+    ifscCode: emp.ifscCode,
+    beneficiaryEmail: emp.beneficiaryEmail ?? '',
+    beneMobileNo: emp.beneMobileNo ?? '',
+    customerRefNo: emp.customerRefNo,
+    paymentNarration: shortenedNarration,
+  }));
+}

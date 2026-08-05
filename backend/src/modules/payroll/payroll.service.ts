@@ -14,8 +14,10 @@ export interface CompanyPayrollData {
     beneficiaryAccountNo: string;
     ifscCode: string;
     beneficiaryEmail: string;
+    beneMobileNo: string | null; // Optional field for mobile number
     customerRefNo: string;
     grossSalary: number;
+    totalAdditions: number;
     totalDeductions: number;
     unpaidLeaveDays: number;
     unpaidLeaveDeduction: number;
@@ -54,7 +56,15 @@ export class PayrollService implements IPayrollService {
     return {
       company: {
         debitAccountNumber: bankConfig.debit_account_number,
-        transactionType: bankConfig.transaction_type,
+        transactionType: (() => {
+          const typeMap: Record<string, string> = {
+            'N': 'NEFT',
+            'IMPS': 'IMPS',
+            'I': 'IFTO',
+            'R': 'RTGS',
+          };
+          return typeMap[bankConfig.transaction_type] || bankConfig.transaction_type;
+        })(),
         beneficiaryCode: bankConfig.beneficiary_code || null,
         valueDate,
       },
@@ -64,8 +74,10 @@ export class PayrollService implements IPayrollService {
         beneficiaryAccountNo: r.bank_account_no,
         ifscCode: r.ifsc_code,
         beneficiaryEmail: r.email,
+        beneMobileNo: r.phone || null,
         customerRefNo: r.bank_customer_ref_no,
         grossSalary: Number(r.gross_salary),
+        totalAdditions: Number(r.total_additions),
         totalDeductions: Number(r.total_deductions),
         unpaidLeaveDays: Number(r.unpaid_leave_days),
         unpaidLeaveDeduction: Number(r.unpaid_leave_deduction),

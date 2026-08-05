@@ -126,8 +126,10 @@ export interface PayrollReportResponse {
     beneficiaryAccountNo: string
     ifscCode: string
     beneficiaryEmail: string
+    beneMobileNo: string | null
     customerRefNo: string
     grossSalary: number
+    totalAdditions: number
     totalDeductions: number
     unpaidLeaveDays: number
     unpaidLeaveDeduction: number
@@ -143,6 +145,14 @@ export async function getPayrollReport(year: number, month: number): Promise<Pay
     params: { year, month },
   })
   return res.data.data
+}
+
+export async function downloadPayrollExcel(year: number, month: number): Promise<Blob> {
+  const res = await apiClient.get("/payroll/download", {
+    params: { year, month },
+    responseType: "blob",
+  })
+  return res.data
 }
 
 export interface SalaryComponent {

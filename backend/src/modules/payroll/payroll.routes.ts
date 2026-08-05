@@ -26,4 +26,10 @@ router.get(
   asyncHandler(payrollController.getCompanyPayroll)
 );
 
+router.get(
+  '/download',
+  validateRequest({ query: getPayrollSchema }),
+  asyncHandler(payrollController.downloadExcel)
+);
+
 export default router;

@@ -53,6 +53,9 @@ export interface CompleteOnboardingPayload {
   dateOfBirth: string
   phoneNumber: string
   photoUrl?: string
+  beneficiaryName?: string
+  beneficiaryEmail?: string
+  beneficiaryMobile?: string
 }
 
 export async function getEmployeeProfile(): Promise<any> {
@@ -85,3 +88,29 @@ export async function uploadFile(file: File): Promise<string> {
 
   return res.data.data.fileUrl
 }
+
+export async function getEmployeeById(id: string): Promise<any> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: any
+  }>(`/employees/${id}`)
+  return res.data.data
+}
+
+export async function updateEmployee(id: string, payload: any): Promise<any> {
+  const res = await apiClient.put<{
+    success: boolean
+    data: any
+  }>(`/employees/${id}`, payload)
+  return res.data.data
+}
+
+export async function deleteEmployee(id: string): Promise<any> {
+  const res = await apiClient.delete<{
+    success: boolean
+    data: any
+  }>(`/employees/${id}`)
+  return res.data.data
+}
+
+

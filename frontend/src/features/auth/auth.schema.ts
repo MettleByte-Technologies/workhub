@@ -49,3 +49,14 @@ export type AdminSignupRequest = z.infer<typeof adminSignupRequestSchema>
 export type LoginRequest = z.infer<typeof loginRequestSchema>
 export type AuthUser = z.infer<typeof userResponseSchema>
 export type AuthResponse = z.infer<typeof authResponseSchema>
+
+export const signupFormSchema = adminSignupRequestSchema
+  .extend({
+    confirmPassword: z.string().min(1, "Confirm password is required"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  })
+
+export type SignupFormInput = z.infer<typeof signupFormSchema>

@@ -11,6 +11,8 @@ import {
 
 import EmployeesPage from "@/app/employees/page"
 import PayrollPage from "@/app/payroll/page"
+import HolidaysPage from "@/app/holidays/page"
+import LeavesPage from "@/app/leaves/page"
 import { pathToTitle } from "@/lib/router"
 import data from "./data.json"
 
@@ -43,7 +45,9 @@ export default function DashboardPage({ currentPath = "/" }: { currentPath?: str
           )}
           {activeTab === "Employees" && <EmployeesPage />}
           {activeTab === "Payroll" && <PayrollPage />}
-          {activeTab !== "Dashboard" && activeTab !== "Employees" && activeTab !== "Payroll" && (
+          {activeTab === "Holidays" && <HolidaysPage />}
+          {activeTab === "Leaves" && <LeavesPage />}
+          {activeTab !== "Dashboard" && activeTab !== "Employees" && activeTab !== "Payroll" && activeTab !== "Holidays" && activeTab !== "Leaves" && (
             <div className="flex flex-1 items-center justify-center p-8">
               <div className="rounded-lg border border-dashed p-8 text-center max-w-sm flex flex-col items-center gap-2">
                 <h3 className="text-lg font-semibold text-foreground">{activeTab} tab</h3>

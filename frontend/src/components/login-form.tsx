@@ -1,9 +1,13 @@
 "use client"
 
 import * as React from "react"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { toast } from "sonner"
 
 import { login } from "@/lib/auth"
 import { cn } from "@/lib/utils"
+import { loginRequestSchema, type LoginRequest } from "@/features/auth/auth.schema"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -19,36 +23,34 @@ export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
-  const [error, setError] = React.useState<string>()
-  const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginRequest>({
+    resolver: zodResolver(loginRequestSchema),
+    defaultValues: {
+      email: "",
+      password: "",
+    },
+  })
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError(undefined)
-    setIsSubmitting(true)
-
-    const formData = new FormData(event.currentTarget)
-
+  async function onSubmit(data: LoginRequest) {
     try {
-      const user = await login({
-        email: String(formData.get("email") ?? ""),
-        password: String(formData.get("password") ?? ""),
-      })
+      const user = await login(data)
       if (user.role === "employee" && !user.onboardingCompleted) {
         window.location.href = "/onboarding"
       } else {
         window.location.href = "/"
       }
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Unable to log in")
-    } finally {
-      setIsSubmitting(false)
+      toast.error(error instanceof Error ? error.message : "Unable to log in")
     }
   }
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <FieldGroup>
           <div className="flex flex-col items-center gap-2 text-center">
             <a
@@ -65,20 +67,24 @@ export function LoginForm({
               Don&apos;t have an account? <a href="/signup">Sign up</a>
             </FieldDescription>
           </div>
-          {error && <FieldError>{error}</FieldError>}
           <Field>
             <FieldLabel htmlFor="email">Email</FieldLabel>
             <Input
               id="email"
-              name="email"
               type="email"
               placeholder="m@example.com"
-              required
+              {...register("email")}
             />
+            {errors.email && <FieldError>{errors.email.message}</FieldError>}
           </Field>
           <Field>
             <FieldLabel htmlFor="password">Password</FieldLabel>
-            <Input id="password" name="password" type="password" required />
+            <Input
+              id="password"
+              type="password"
+              {...register("password")}
+            />
+            {errors.password && <FieldError>{errors.password.message}</FieldError>}
           </Field>
           <Field>
             <Button type="submit" disabled={isSubmitting}>

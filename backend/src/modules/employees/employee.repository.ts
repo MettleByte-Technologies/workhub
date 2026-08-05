@@ -38,7 +38,19 @@ export interface IEmployeeRepository {
   ): Promise<void>;
 
   getEmployeeByUserId(userId: string): Promise<DbEmployee | null>;
-  getEmployeeById(employeeId: string): Promise<DbEmployee | null>;
+  getEmployeeByIdBasic(employeeId: string): Promise<DbEmployee | null>;
+  getEmployeeById(employeeId: string): Promise<DbEmployeeDetail | null>;
+  updateEmployee(
+    employeeId: string,
+    firstName: string,
+    lastName: string,
+    designation: string,
+    joiningDate: string,
+    salary: number,
+    components: Array<{ componentId: string; amount: number }> | null,
+    modifiedBy: string
+  ): Promise<void>;
+  deleteEmployee(employeeId: string, modifiedBy: string): Promise<void>;
   getCompanyName(companyId: string): Promise<string | null>;
   getEmployeesByCompany(
     companyId: string,
@@ -81,6 +93,32 @@ export interface DbEmployeeListItem {
   status: 'active' | 'inactive';
   onboarding_completed: boolean;
   total_count: string;
+}
+
+export interface DbEmployeeDetail {
+  employee_id: string;
+  email: string;
+  status: 'active' | 'inactive' | 'pending';
+  first_name: string;
+  last_name: string;
+  designation: string | null;
+  joining_date: Date | null;
+  salary: number | null;
+  bank_account_no: string | null;
+  ifsc_code: string | null;
+  bank_customer_ref_no: string | null;
+  date_of_birth: Date | null;
+  phone_number: string | null;
+  photo_url: string | null;
+  onboarding_completed: boolean;
+  components: Array<{
+    componentId: string;
+    name: string;
+    category: 'addition' | 'deduction';
+    schedule: 'every_month' | 'annual';
+    releaseMonth: number | null;
+    amount: number;
+  }>;
 }
 
 export class EmployeeRepository implements IEmployeeRepository {
@@ -162,12 +200,59 @@ export class EmployeeRepository implements IEmployeeRepository {
     return result.rows[0] || null;
   }
 
-  async getEmployeeById(employeeId: string): Promise<DbEmployee | null> {
+  async getEmployeeByIdBasic(employeeId: string): Promise<DbEmployee | null> {
     const result = await pool.query(
       'SELECT id, company_id, user_id FROM employee WHERE id = $1 AND is_deleted = false',
       [employeeId]
     );
     return result.rows[0] || null;
+  }
+
+  async getEmployeeById(employeeId: string): Promise<DbEmployeeDetail | null> {
+    const results = await callProcedure<DbEmployeeDetail>(
+      'sp_get_employee_by_id',
+      [employeeId],
+      { type: 'function' }
+    );
+    return results[0] || null;
+  }
+
+  async updateEmployee(
+    employeeId: string,
+    firstName: string,
+    lastName: string,
+    designation: string,
+    joiningDate: string,
+    salary: number,
+    components: Array<{ componentId: string; amount: number }> | null,
+    modifiedBy: string
+  ): Promise<void> {
+    const dbComponents = components
+      ? JSON.stringify(components.map(c => ({ component_id: c.componentId, amount: c.amount })))
+      : null;
+
+    await callProcedure(
+      'sp_update_employee',
+      [
+        employeeId,
+        firstName,
+        lastName,
+        designation,
+        joiningDate,
+        salary,
+        dbComponents,
+        modifiedBy,
+      ],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async deleteEmployee(employeeId: string, modifiedBy: string): Promise<void> {
+    await callProcedure(
+      'sp_delete_employee',
+      [employeeId, modifiedBy],
+      { type: 'procedure', outParamsCount: 0 }
+    );
   }
 
   async getCompanyName(companyId: string): Promise<string | null> {
