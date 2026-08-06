@@ -4,11 +4,10 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import axios from "axios"
 import { format, differenceInDays, parseISO } from "date-fns"
-import { IconPlus, IconCalendarEvent } from "@tabler/icons-react"
+import { IconPlus } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Label } from "@/components/ui/label"
 import {
   Dialog,
   DialogContent,
@@ -316,7 +315,6 @@ export default function LeavesPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 lg:px-6 py-4 md:py-6">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <IconCalendarEvent className="size-6 text-primary" />
             <h2 className="text-2xl font-bold tracking-tight text-foreground">Leaves</h2>
           </div>
           <p className="text-sm text-muted-foreground">

@@ -12,6 +12,8 @@ import payrollRoutes from './modules/payroll/payroll.routes';
 import salaryComponentRoutes from './modules/salary-component/salary-component.routes';
 import holidayRoutes from './modules/holidays/holiday.routes';
 import leaveRoutes from './modules/leaves/leave.routes';
+import attendanceRoutes from './modules/attendance/attendance.routes';
+import workLogRoutes from './modules/work-logs/work-log.routes';
 import errorHandler from './shared/middleware/error-handler';
 import { NotFoundError } from './shared/utils/errors';
 import { sendSuccess } from './shared/utils/response';
@@ -49,6 +51,8 @@ app.use('/api/payroll', payrollRoutes);
 app.use('/api/salary-components', salaryComponentRoutes);
 app.use('/api/holidays', holidayRoutes);
 app.use('/api/leaves', leaveRoutes);
+app.use('/api/attendance', attendanceRoutes);
+app.use('/api/work-logs', workLogRoutes);
 
 // Fallback for unmatched routes
 app.use((req: Request, _res: Response, next: NextFunction) => {
