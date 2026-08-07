@@ -7,7 +7,7 @@ export interface IWorkLogService {
   createWorkLog(userId: string, data: CreateWorkLogRequest): Promise<string>;
   updateWorkLog(id: string, userId: string, userRole: string, userCompanyId: string, data: UpdateWorkLogRequest): Promise<void>;
   deleteWorkLog(id: string, userId: string, userRole: string, userCompanyId: string): Promise<void>;
-  bulkUpdateStatus(ids: string[], action: 'approve' | 'reject', userId: string, userCompanyId: string): Promise<void>;
+  bulkUpdateStatus(ids: string[], action: 'approved' | 'rejected', userId: string, userCompanyId: string): Promise<void>;
   getWorkLogById(id: string, userCompanyId: string): Promise<DbWorkLogDetail>;
   getWorkLogs(
     userCompanyId: string,
@@ -110,7 +110,7 @@ export class WorkLogService implements IWorkLogService {
     await this.repository.deleteWorkLog(id, userId);
   }
 
-  async bulkUpdateStatus(ids: string[], action: 'approve' | 'reject', userId: string, userCompanyId: string): Promise<void> {
+  async bulkUpdateStatus(ids: string[], action: 'approved' | 'rejected', userId: string, userCompanyId: string): Promise<void> {
     for (const id of ids) {
       const basicLog = await this.repository.getWorkLogBasic(id);
       if (!basicLog) {

@@ -1,5 +1,5 @@
 import { DbWorkLogListItem, DbWorkLogDetail } from './work-log.repository';
-import { WorkLogResponse, WorkLogDetailResponse, CreateWorkLogRequest } from './work-log.schema';
+import { WorkLogResponse, WorkLogDetailResponse, CreateWorkLogRequest, UpdateWorkLogRequest } from './work-log.schema';
 
 const formatDate = (date: Date | string | null | undefined): string | null => {
   if (!date) return null;
@@ -67,11 +67,14 @@ export class WorkLogMapper {
     };
   }
 
-  static toDbProjectDetails(projects: CreateWorkLogRequest['projectDetails']): string | null {
+  static toDbProjectDetails(projects: CreateWorkLogRequest['projectDetails'] | UpdateWorkLogRequest['projectDetails']): string | null {
     if (!projects || projects.length === 0) return null;
     const formatted = projects.map((p) => ({
       project_id: p.projectId,
       project_summary: p.projectSummary,
+      start_time: p.startTime || null,
+      end_time: p.endTime || null,
+      hours: p.hours || null,
     }));
     return JSON.stringify(formatted);
   }

@@ -5,6 +5,9 @@ export const workLogStatusSchema = z.enum(['pending', 'approved', 'rejected']);
 export const workLogProjectDetailSchema = z.object({
   projectId: z.string().uuid('Invalid project ID'),
   projectSummary: z.string().min(1, 'Project summary is required').max(1000, 'Project summary must be at most 1000 characters'),
+  startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Invalid start time format (HH:MM)').optional().nullable(),
+  endTime: z.string().regex(/^\d{2}:\d{2}$/, 'Invalid end time format (HH:MM)').optional().nullable(),
+  hours: z.coerce.number().min(0, 'Hours must be non-negative').optional().nullable(),
 });
 
 export const createWorkLogRequestSchema = z.object({

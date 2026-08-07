@@ -194,15 +194,6 @@ export function WorkLogModal({
 
   // Dynamically calculate worked hours
   const workedHoursDisplay = React.useMemo(() => {
-    if (mode === "checkout" && checkoutResult) {
-      const entryDate = new Date(checkoutResult.entryTime)
-      const exitDate = new Date(checkoutResult.exitTime)
-      const diffMs = exitDate.getTime() - entryDate.getTime()
-      const cleanBreak = isNaN(breakMinutes) ? 0 : breakMinutes
-      const diffHours = (diffMs - cleanBreak * 60 * 1000) / (3600 * 1000)
-      return Math.max(0, parseFloat(diffHours.toFixed(2)))
-    }
-
     if (!dateVal || !entryTimeVal || !exitTimeVal) return 0
     try {
       const [entryH, entryM] = entryTimeVal.split(":").map(Number)
@@ -227,7 +218,7 @@ export function WorkLogModal({
     } catch {
       return 0
     }
-  }, [mode, checkoutResult, dateVal, entryTimeVal, exitTimeVal, breakMinutes])
+  }, [dateVal, entryTimeVal, exitTimeVal, breakMinutes])
 
   const handleProjectRowChange = (index: number, key: keyof ProjectRow, value: string) => {
     setProjectRows((prev) => {
@@ -363,16 +354,22 @@ export function WorkLogModal({
         ? projectRows.map((p) => ({
             projectId: p.projectId,
             projectSummary: p.projectSummary,
+            startTime: p.startTime || null,
+            endTime: p.endTime || null,
+            hours: p.totalHours ? parseFloat(p.totalHours) : null,
           }))
         : null
 
-      const finalEntryTime = mode === "checkout" && checkoutResult
-        ? checkoutResult.entryTime
-        : getIsoString(dateVal, entryTimeVal)
+      const finalEntryTime = getIsoString(dateVal, entryTimeVal)
+      let finalExitTime = getIsoString(dateVal, exitTimeVal)
 
-      const finalExitTime = mode === "checkout" && checkoutResult
-        ? checkoutResult.exitTime
-        : getIsoString(dateVal, exitTimeVal)
+      // Handle midnight crossing
+      const entryTimeMs = new Date(finalEntryTime).getTime()
+      const exitTimeMs = new Date(finalExitTime).getTime()
+      if (exitTimeMs < entryTimeMs) {
+        const nextDay = new Date(exitTimeMs + 24 * 60 * 60 * 1000)
+        finalExitTime = nextDay.toISOString()
+      }
 
       if (mode === "edit" && workLogId) {
         await updateWorkLog(workLogId, {
@@ -452,8 +449,8 @@ export function WorkLogModal({
                       setEntryTimeVal(e.target.value)
                       setErrors((prev) => ({ ...prev, entryTimeVal: undefined }))
                     }}
-                    readOnly={isViewMode || isCheckOutMode}
-                    className={isViewMode || isCheckOutMode ? "bg-muted cursor-not-allowed" : ""}
+                    readOnly={isViewMode}
+                    className={isViewMode ? "bg-muted cursor-not-allowed" : ""}
                   />
                   {errors.entryTimeVal && <FieldError>{errors.entryTimeVal}</FieldError>}
                 </Field>
@@ -467,8 +464,8 @@ export function WorkLogModal({
                       setExitTimeVal(e.target.value)
                       setErrors((prev) => ({ ...prev, exitTimeVal: undefined }))
                     }}
-                    readOnly={isViewMode || isCheckOutMode}
-                    className={isViewMode || isCheckOutMode ? "bg-muted cursor-not-allowed" : ""}
+                    readOnly={isViewMode}
+                    className={isViewMode ? "bg-muted cursor-not-allowed" : ""}
                   />
                   {errors.exitTimeVal && <FieldError>{errors.exitTimeVal}</FieldError>}
                 </Field>

@@ -14,6 +14,8 @@ import holidayRoutes from './modules/holidays/holiday.routes';
 import leaveRoutes from './modules/leaves/leave.routes';
 import attendanceRoutes from './modules/attendance/attendance.routes';
 import workLogRoutes from './modules/work-logs/work-log.routes';
+import projectRoutes from './modules/projects/project.routes';
+import taskRoutes from './modules/tasks/task.routes';
 import errorHandler from './shared/middleware/error-handler';
 import { NotFoundError } from './shared/utils/errors';
 import { sendSuccess } from './shared/utils/response';
@@ -53,6 +55,8 @@ app.use('/api/holidays', holidayRoutes);
 app.use('/api/leaves', leaveRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/work-logs', workLogRoutes);
+app.use('/api/projects', projectRoutes);
+app.use('/api/tasks', taskRoutes);
 
 // Fallback for unmatched routes
 app.use((req: Request, _res: Response, next: NextFunction) => {

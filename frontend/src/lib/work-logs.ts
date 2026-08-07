@@ -41,6 +41,9 @@ export interface CreateWorkLogPayload {
   projectDetails?: {
     projectId: string
     projectSummary: string
+    startTime?: string | null
+    endTime?: string | null
+    hours?: number | null
   }[] | null
 }
 
@@ -52,6 +55,9 @@ export interface UpdateWorkLogPayload {
   projectDetails?: {
     projectId: string
     projectSummary: string
+    startTime?: string | null
+    endTime?: string | null
+    hours?: number | null
   }[] | null
 }
 

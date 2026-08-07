@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Payslip</title>
+<style>
+  :root{
+    --text-dark: #222;
+    --border: #333;
+  }
+
+  * { box-sizing: border-box; }
+
+  body{
+    margin:0;
+    padding:0;
+    background:#fff;
+    font-family: Arial, Helvetica, sans-serif;
+    color: var(--text-dark);
+  }
+
+  .page{
+    width: 850px;
+    min-height: 1100px;
+    margin: 0 auto;
+    background:#fff;
+    padding: 40px 50px;
+  }
+
+  .company-header{
+    text-align: center;
+    margin-bottom: 25px;
+  }
+
+  .company-header .company-name{
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 1px;
+  }
+
+  .company-header .company-sub{
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: #555;
+    margin-top: 2px;
+  }
+
+  .payslip-title{
+    text-align: center;
+    font-size: 14px;
+    font-weight: bold;
+    text-decoration: underline;
+    margin-bottom: 20px;
+  }
+
+  table{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+
+  .info-table td{
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+  }
+
+  .info-table td.label{
+    width: 15%;
+    font-weight: bold;
+  }
+
+  .info-table td.value{
+    width: 35%;
+  }
+
+  .earnings-table{
+    margin-top: 22px;
+  }
+
+  .earnings-table th{
+    border: 1px solid var(--border);
+    background: #d9d9d9;
+    padding: 6px 10px;
+    text-align: left;
+    font-weight: bold;
+  }
+
+  .earnings-table td{
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    text-align: right;
+  }
+
+  .earnings-table td.label{
+    text-align: left;
+  }
+
+  .earnings-table tr.total-row td{
+    font-weight: bold;
+    background: #f0f0f0;
+  }
+
+  .net-pay-row td{
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    font-weight: bold;
+    font-size: 13px;
+  }
+
+  .words-row td{
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+
+  .footer-note{
+    margin-top: 30px;
+    font-size: 11px;
+    padding-left: 5px;
+    color: #666;
+  }
+
+  .amount{
+    text-align: right;
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <div class="company-header">
+    <div class="company-name">COMPANY_NAME_PLACEHOLDER</div>
+    <div class="company-sub">COMPANY_ADDRESS_PLACEHOLDER</div>
+  </div>
+
+  <div class="payslip-title">Payslip for MONTH_PLACEHOLDER, YEAR_PLACEHOLDER</div>
+
+  <table class="info-table">
+    <tr>
+      <td class="label">Employee ID</td>
+      <td class="value">EMP_ID_PLACEHOLDER</td>
+      <td class="label">Employee Name</td>
+      <td class="value">EMP_NAME_PLACEHOLDER</td>
+    </tr>
+    <tr>
+      <td class="label">Designation</td>
+      <td class="value">DESIGNATION_PLACEHOLDER</td>
+      <td class="label">Date of Joining</td>
+      <td class="value">JOINING_DATE_PLACEHOLDER</td>
+    </tr>
+    <tr>
+      <td class="label">Bank Account</td>
+      <td class="value">BANK_ACCOUNT_PLACEHOLDER</td>
+      <td class="label">IFSC Code</td>
+      <td class="value">IFSC_PLACEHOLDER</td>
+    </tr>
+  </table>
+
+  <table class="earnings-table">
+    <tr>
+      <th style="width:50%;">EARNINGS</th>
+      <th style="width:25%;">AMOUNT</th>
+      <th style="width:25%;">DEDUCTIONS</th>
+      <th style="width:25%;">AMOUNT</th>
+    </tr>
+    <tr>
+      <td class="label">Gross Salary</td>
+      <td class="amount">GROSS_SALARY_PLACEHOLDER</td>
+      <td class="label">Total Deductions</td>
+      <td class="amount">TOTAL_DEDUCTIONS_PLACEHOLDER</td>
+    </tr>
+    <tr>
+      <td class="label">Additions</td>
+      <td class="amount">TOTAL_ADDITIONS_PLACEHOLDER</td>
+      <td class="label">Unpaid Leave Deduction</td>
+      <td class="amount">UNPAID_LEAVE_DEDUCTION_PLACEHOLDER</td>
+    </tr>
+    <tr class="total-row">
+      <td class="label">Total Earnings</td>
+      <td class="amount">TOTAL_EARNINGS_PLACEHOLDER</td>
+      <td class="label">Total Deductions</td>
+      <td class="amount">GRAND_TOTAL_DEDUCTIONS_PLACEHOLDER</td>
+    </tr>
+    <tr class="net-pay-row">
+      <td class="label">NET PAY</td>
+      <td class="amount" style="font-size: 14px;">NET_PAY_PLACEHOLDER</td>
+      <td></td>
+      <td></td>
+    </tr>
+    <tr class="words-row">
+      <td class="label">In Words</td>
+      <td colspan="3">NET_PAY_IN_WORDS_PLACEHOLDER</td>
+    </tr>
+  </table>
+
+  <div class="footer-note">This is a computer generated payslip and does not require any signature.</div>
+
+</div>
+
+</body>
+</html>
