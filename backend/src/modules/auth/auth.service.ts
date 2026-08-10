@@ -1,9 +1,9 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import config from '../../config/index';
-import { ConflictError, UnauthorizedError, ForbiddenError } from '../../shared/utils/errors';
-import type { IAuthRepository } from './auth.repository';
-import type { AdminSignupRequest, LoginRequest, UserResponse } from './auth.schema';
+import { ConflictError, UnauthorizedError, ForbiddenError, NotFoundError, BadRequestError } from '../../shared/utils/errors';
+import type { IAuthRepository, DbCompany } from './auth.repository';
+import type { AdminSignupRequest, LoginRequest, UserResponse, ChangePasswordRequest, UpdateCompanyRequest, UserProfileResponse } from './auth.schema';
 
 export interface AuthServiceResult {
   user: UserResponse;
@@ -15,6 +15,14 @@ export interface IAuthService {
   signupAdmin(data: AdminSignupRequest): Promise<AuthServiceResult>;
   login(data: LoginRequest): Promise<AuthServiceResult>;
   refreshAccessToken(refreshToken: string): Promise<AuthServiceResult>;
+  changePassword(userId: string, data: ChangePasswordRequest): Promise<void>;
+  getCompany(companyId: string): Promise<DbCompany>;
+  updateCompany(
+    companyId: string,
+    data: UpdateCompanyRequest,
+    userId: string
+  ): Promise<DbCompany>;
+  getCurrentUserProfile(userId: string): Promise<UserProfileResponse>;
 }
 
 export class AuthService implements IAuthService {
@@ -38,6 +46,8 @@ export class AuthService implements IAuthService {
       data.companyPhone || null,
       data.companyAddress || null,
       data.adminEmail,
+      data.adminFirstName,
+      data.adminLastName,
       passwordHash
     );
 
@@ -182,5 +192,77 @@ export class AuthService implements IAuthService {
     );
 
     return { accessToken, refreshToken };
+  }
+
+  async changePassword(userId: string, data: ChangePasswordRequest): Promise<void> {
+    const user = await this.authRepository.getUserById(userId);
+    if (!user) {
+      throw new NotFoundError('User not found');
+    }
+
+    const isPasswordValid = await bcrypt.compare(data.currentPassword, user.password_hash);
+    if (!isPasswordValid) {
+      throw new BadRequestError('Current password is incorrect');
+    }
+
+    // Hash the new password
+    const saltRounds = config.bcrypt.saltRounds;
+    const passwordHash = await bcrypt.hash(data.newPassword, saltRounds);
+
+    await this.authRepository.updatePassword(userId, passwordHash, userId);
+  }
+
+  async getCompany(companyId: string): Promise<DbCompany> {
+    const company = await this.authRepository.getCompany(companyId);
+    if (!company) {
+      throw new NotFoundError('Company not found');
+    }
+    return company;
+  }
+
+  async updateCompany(
+    companyId: string,
+    data: UpdateCompanyRequest,
+    userId: string
+  ): Promise<DbCompany> {
+    const company = await this.authRepository.getCompany(companyId);
+    if (!company) {
+      throw new NotFoundError('Company not found');
+    }
+
+    await this.authRepository.updateCompany(
+      companyId,
+      data.name,
+      data.email || null,
+      data.phone || null,
+      data.address || null,
+      userId
+    );
+
+    const updatedCompany = await this.authRepository.getCompany(companyId);
+    if (!updatedCompany) {
+      throw new NotFoundError('Company not found after update');
+    }
+
+    return updatedCompany;
+  }
+
+  async getCurrentUserProfile(userId: string): Promise<UserProfileResponse> {
+    const profile = await this.authRepository.getCurrentUserProfile(userId);
+    if (!profile) {
+      throw new NotFoundError('User profile not found');
+    }
+    return {
+      userId: profile.user_id,
+      companyId: profile.company_id,
+      email: profile.email,
+      role: profile.role,
+      status: profile.status,
+      employeeId: profile.employee_id,
+      firstName: profile.first_name,
+      lastName: profile.last_name,
+      photoUrl: profile.photo_url,
+      onboardingCompleted: profile.onboarding_completed,
+    };
   }
 }

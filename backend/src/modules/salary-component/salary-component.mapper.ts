@@ -10,6 +10,7 @@ export class SalaryComponentMapper {
       schedule: row.schedule,
       releaseMonth: row.release_month,
       isActive: row.is_active,
+      isInformational: row.is_informational,
     };
   }
 

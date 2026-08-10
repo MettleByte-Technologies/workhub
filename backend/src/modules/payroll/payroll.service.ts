@@ -1,5 +1,9 @@
-import { IPayrollRepository, DbPayrollRecord } from './payroll.repository';
+import { IPayrollRepository, DbPayrollRecord, DbPayslipBatchEmployee } from './payroll.repository';
 import { NotFoundError } from '../../shared/utils/errors';
+import { PdfService } from '../../shared/file-generation/pdf.service';
+import { sendEmailWithAttachment } from '../../shared/utils/email';
+import fs from 'fs/promises';
+import path from 'path';
 
 export interface CompanyPayrollData {
   company: {
@@ -14,7 +18,7 @@ export interface CompanyPayrollData {
     beneficiaryAccountNo: string;
     ifscCode: string;
     beneficiaryEmail: string;
-    beneMobileNo: string | null; // Optional field for mobile number
+    beneMobileNo: string | null;
     customerRefNo: string;
     grossSalary: number;
     totalAdditions: number;
@@ -28,9 +32,27 @@ export interface CompanyPayrollData {
 export interface IPayrollService {
   getCompanyPayroll(companyId: string, year: number, month: number): Promise<DbPayrollRecord[]>;
   getCompanyPayrollReport(companyId: string, year: number, month: number): Promise<CompanyPayrollData>;
+  processMonthlyPayslipsBatch(companyId: string, year: number, month: number): Promise<void>;
 }
 
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
 export class PayrollService implements IPayrollService {
+  private readonly pdfService = new PdfService();
+
   constructor(private readonly payrollRepository: IPayrollRepository) {}
 
   async getCompanyPayroll(companyId: string, year: number, month: number): Promise<DbPayrollRecord[]> {
@@ -85,4 +107,268 @@ export class PayrollService implements IPayrollService {
       })),
     };
   }
+
+  /**
+   * Generates and dispatches payslip PDFs for all active employees of a company for a given month/year.
+   * Runs asynchronously in the background.
+   */
+  async processMonthlyPayslipsBatch(companyId: string, year: number, month: number): Promise<void> {
+    console.log(
+      `[PayrollService] Starting background batch payslip processing for Company: ${companyId}, Period: ${month}/${year}`
+    );
+
+    try {
+      // 1. Fetch Company details
+      const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
+      const companyName = companyDetails?.name || 'WorkHub';
+
+      // 2. Fetch Employee Payroll batch records
+      const employees = await this.payrollRepository.getPayrollSlipsBatch(companyId, year, month);
+      if (employees.length === 0) {
+        console.log(`[PayrollService] No employee payroll records found for Period: ${month}/${year}`);
+        return;
+      }
+
+      // 3. Read HTML template
+      const templatePath = path.join(process.cwd(), 'src/shared/templates/payslip-template.html');
+      const rawTemplate = await fs.readFile(templatePath, 'utf8');
+
+      // 4. Pre-compute period and payment date
+      const payPeriod = `${MONTH_NAMES[month - 1]} ${year}`;
+      const lastDay = new Date(year, month, 0).getDate();
+      const paymentDate = `${String(lastDay).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+
+      // 5. Launch shared Puppeteer browser
+      const browser = await this.pdfService.launchBrowser();
+
+      let successCount = 0;
+      let failCount = 0;
+      const failures: Array<{ employeeId: string; name: string; error: string }> = [];
+
+      try {
+        for (const employee of employees) {
+          const fullName = `${employee.firstName} ${employee.lastName}`.trim();
+          try {
+            console.log(`[PayrollService] Generating payslip for ${fullName} (${employee.employeeId})`);
+
+            // Generate compiled HTML template
+            const compiledHtml = this.compileTemplate(
+              rawTemplate,
+              employee,
+              companyName,
+              payPeriod,
+              paymentDate,
+              year,
+              month
+            );
+
+            // Generate PDF Buffer
+            const pdfBuffer = await this.pdfService.generateFromHtml(browser, compiledHtml);
+
+            // Send Email with PDF attachment
+            const subject = `Salary Slip - ${payPeriod}`;
+            const emailText = `Dear ${fullName},\n\nPlease find attached your salary slip for the month of ${payPeriod}.\n\nBest regards,\nPayroll Department`;
+            const filename = `Salary_Slip_${MONTH_NAMES[month - 1]}_${year}.pdf`;
+
+            await sendEmailWithAttachment(
+              employee.email,
+              subject,
+              `<p>Dear ${fullName},</p><p>Please find attached your salary slip for the month of <strong>${payPeriod}</strong>.</p><p>Best regards,<br/>Payroll Department</p>`,
+              emailText,
+              [{ filename, content: pdfBuffer, contentType: 'application/pdf' }]
+            );
+
+            successCount++;
+          } catch (error) {
+            console.error(`[PayrollService] Failed to process payslip for ${fullName}:`, error);
+            failCount++;
+            failures.push({
+              employeeId: employee.employeeId,
+              name: fullName,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }
+        }
+      } finally {
+        // Ensure browser is always closed
+        await browser.close();
+        console.log('[PayrollService] Puppeteer browser instance closed.');
+      }
+
+      console.log(`[PayrollService] Batch complete. Success: ${successCount}, Failures: ${failCount}`);
+      if (failures.length > 0) {
+        console.log('[PayrollService] Failed employees list:', JSON.stringify(failures, null, 2));
+      }
+    } catch (batchError) {
+      console.error('[PayrollService] Fatal error in batch payslip runner:', batchError);
+    }
+  }
+
+  private compileTemplate(
+    template: string,
+    employee: DbPayslipBatchEmployee,
+    companyName: string,
+    payPeriod: string,
+    paymentDate: string,
+    year: number,
+    month: number
+  ): string {
+    let html = template;
+
+    // Calculate rates and amounts totals
+    let totalEarningsRate = 0;
+    let totalEarningsAmount = 0;
+    employee.earnings.forEach((e) => {
+      totalEarningsRate += e.rate ? Number(e.rate) : 0;
+      if (e.amount !== null && !e.isInformational) {
+        totalEarningsAmount += Number(e.amount);
+      }
+    });
+
+    // 1. Calculate dynamic rows for Earnings
+    const earningsHtmlRows = employee.earnings
+      .map((e) => {
+        const isInfo = e.isInformational === true;
+        const rateText =
+          e.rate !== null && e.rate !== undefined ? `${Number(e.rate).toLocaleString('en-IN')}` : '-';
+        const amountText = e.amount === null || isInfo ? '-' : `${Number(e.amount).toLocaleString('en-IN')}`;
+
+        return `<tr>
+        <td>${e.label}</td>
+        <td class="right">${rateText}</td>
+        <td class="right">${amountText}</td>
+      </tr>`;
+      })
+      .join('\n') +
+      `\n<tr class="total-row">
+        <td><strong>Total</strong></td>
+        <td class="right"><strong>₹${totalEarningsRate.toLocaleString('en-IN')}</strong></td>
+        <td class="right"><strong>₹${totalEarningsAmount.toLocaleString('en-IN')}</strong></td>
+      </tr>`;
+
+    let totalDeductionsAmount = 0;
+    employee.deductions.forEach((d) => {
+      totalDeductionsAmount += Number(d.amount);
+    });
+
+    // 2. Calculate dynamic rows for Deductions
+    const deductionsHtmlRows = employee.deductions
+      .map((d) => {
+        const amountText = `${Number(d.amount).toLocaleString('en-IN')}`;
+        return `<tr>
+        <td>${d.label}</td>
+        <td class="right">${amountText}</td>
+      </tr>`;
+      })
+      .join('\n') +
+      `\n<tr class="total-row">
+        <td><strong>Total</strong></td>
+        <td class="right"><strong>₹${totalDeductionsAmount.toLocaleString('en-IN')}</strong></td>
+      </tr>`;
+
+    // 3. Final calculations
+    const netPay = Math.max(0, totalEarningsAmount - totalDeductionsAmount);
+    const netPayInWords = convertNumberToWords(netPay);
+
+    // Calculate paid days and bank details
+    const totalDays = new Date(year, month, 0).getDate();
+    const paidDays = Math.max(0, totalDays - employee.unpaidLeaveDays);
+    const bankDetails = employee.bankAccount
+      ? `A/C: ${employee.bankAccount}${employee.ifscCode ? ` (IFSC: ${employee.ifscCode})` : ''}`
+      : '-';
+
+    // 4. Interpolate text replacements
+    html = html.replace(/\{\{companyName\}\}/g, companyName);
+    html = html.replace(/\{\{payPeriod\}\}/g, payPeriod);
+    html = html.replace(/\{\{empName\}\}/g, `${employee.firstName} ${employee.lastName}`);
+    html = html.replace(/\{\{empId\}\}/g, employee.employeeId);
+    html = html.replace(/\{\{department\}\}/g, 'Operations'); // Department fallback
+    html = html.replace(/\{\{designation\}\}/g, employee.designation);
+    html = html.replace(/\{\{paymentDate\}\}/g, paymentDate);
+    html = html.replace(/\{\{netPay\}\}/g, netPay.toLocaleString('en-IN'));
+    html = html.replace(/\{\{netPayInWords\}\}/g, netPayInWords);
+    html = html.replace(/\{\{bank\}\}/g, bankDetails);
+    html = html.replace(/\{\{paidDays\}\}/g, String(paidDays));
+    html = html.replace(/\{\{unpaidLeaves\}\}/g, String(employee.unpaidLeaveDays));
+
+    // 5. Interpolate table bodies using precise element IDs
+    html = html.replace(
+      /<tbody id="earnings-rows">[\s\S]*?<\/tbody>/,
+      `<tbody id="earnings-rows">\n${earningsHtmlRows}\n</tbody>`
+    );
+    html = html.replace(
+      /<tbody id="deductions-rows">[\s\S]*?<\/tbody>/,
+      `<tbody id="deductions-rows">\n${deductionsHtmlRows}\n</tbody>`
+    );
+
+    return html;
+  }
+}
+
+// Indian numbering system number to words converter
+function convertNumberToWords(num: number): string {
+  if (num === 0) return 'Zero Rupees Only';
+
+  const singleDigits = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+  const doubleDigits = [
+    'Ten',
+    'Eleven',
+    'Twelve',
+    'Thirteen',
+    'Fourteen',
+    'Fifteen',
+    'Sixteen',
+    'Seventeen',
+    'Eighteen',
+    'Nineteen',
+  ];
+  const tensMultiple = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  const convertLessThanOneThousand = (n: number): string => {
+    let temp = '';
+    if (n >= 100) {
+      temp += singleDigits[Math.floor(n / 100)] + ' Hundred ';
+      n %= 100;
+    }
+    if (n >= 10 && n < 20) {
+      temp += doubleDigits[n - 10] + ' ';
+    } else if (n >= 20) {
+      temp += tensMultiple[Math.floor(n / 10)] + ' ' + singleDigits[n % 10] + ' ';
+    } else if (n > 0) {
+      temp += singleDigits[n] + ' ';
+    }
+    return temp.trim();
+  };
+
+  let word = '';
+  let tempNum = Math.floor(num);
+
+  // Crore
+  const crore = Math.floor(tempNum / 10000000);
+  if (crore > 0) {
+    word += convertLessThanOneThousand(crore) + ' Crore ';
+    tempNum %= 10000000;
+  }
+
+  // Lakh
+  const lakh = Math.floor(tempNum / 100000);
+  if (lakh > 0) {
+    word += convertLessThanOneThousand(lakh) + ' Lakh ';
+    tempNum %= 100000;
+  }
+
+  // Thousand
+  const thousand = Math.floor(tempNum / 1000);
+  if (thousand > 0) {
+    word += convertLessThanOneThousand(thousand) + ' Thousand ';
+    tempNum %= 1000;
+  }
+
+  // Hundred and below
+  if (tempNum > 0) {
+    word += convertLessThanOneThousand(tempNum);
+  }
+
+  const result = word.trim();
+  return result ? `Rupees ${result} Only` : 'Zero Rupees Only';
 }

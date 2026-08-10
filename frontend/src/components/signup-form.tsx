@@ -36,7 +36,8 @@ export function SignupForm({
       companyEmail: "",
       companyPhone: "",
       companyAddress: "",
-      adminName: "",
+      adminFirstName: "",
+      adminLastName: "",
       adminEmail: "",
       password: "",
       confirmPassword: "",
@@ -50,7 +51,8 @@ export function SignupForm({
         companyEmail: data.companyEmail || undefined,
         companyPhone: data.companyPhone || undefined,
         companyAddress: data.companyAddress || undefined,
-        adminName: data.adminName,
+        adminFirstName: data.adminFirstName,
+        adminLastName: data.adminLastName,
         adminEmail: data.adminEmail,
         password: data.password,
       })
@@ -108,10 +110,17 @@ export function SignupForm({
             <FieldLegend>Admin User Details</FieldLegend>
             <Field className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="adminName">Admin Name</FieldLabel>
-                <Input id="adminName" {...register("adminName")} />
-                {errors.adminName && <FieldError>{errors.adminName.message}</FieldError>}
+                <FieldLabel htmlFor="adminFirstName">First Name</FieldLabel>
+                <Input id="adminFirstName" {...register("adminFirstName")} />
+                {errors.adminFirstName && <FieldError>{errors.adminFirstName.message}</FieldError>}
               </Field>
+              <Field>
+                <FieldLabel htmlFor="adminLastName">Last Name</FieldLabel>
+                <Input id="adminLastName" {...register("adminLastName")} />
+                {errors.adminLastName && <FieldError>{errors.adminLastName.message}</FieldError>}
+              </Field>
+            </Field>
+            <Field className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="adminEmail">Admin Email</FieldLabel>
                 <Input id="adminEmail" type="email" {...register("adminEmail")} />

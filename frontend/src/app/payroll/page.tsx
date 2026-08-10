@@ -10,6 +10,7 @@ import {
   IconDownload,
   IconArrowLeft,
   IconChecks,
+  IconSend,
 } from "@tabler/icons-react"
 import {
   flexRender,
@@ -22,6 +23,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Select,
   SelectContent,
@@ -65,6 +67,7 @@ import {
   FieldLabel,
   FieldError,
   FieldSet,
+  FieldDescription,
 } from "@/components/ui/field"
 
 import { navigate } from "@/lib/router"
@@ -73,6 +76,7 @@ import {
   upsertBankConfig,
   getPayrollReport,
   downloadPayrollExcel,
+  sendPayrollSlips,
   getSalaryComponents,
   createSalaryComponent,
   updateSalaryComponent,
@@ -137,16 +141,19 @@ function SalaryComponentsTable({ data, onEdit, onDelete }: SalaryComponentsTable
       {
         accessorKey: "isActive",
         header: "Status",
-        cell: (info) => (
-          <Badge variant={info.getValue() ? "default" : "outline"} className="px-1.5 text-muted-foreground">
-            {info.getValue() ? (
-              <IconCircleCheckFilled className="fill-green-500 dark:fill-green-400 mr-1 size-4 inline" />
-            ) : (
-              <IconLoader className="text-muted-foreground mr-1 size-4 inline" />
-            )}
-            {info.getValue() ? "Active" : "Inactive"}
-          </Badge>
-        ),
+        cell: (info) => {
+          const isActive = !!info.getValue()
+          return (
+            <Badge variant="outline" className="px-1.5 text-muted-foreground">
+              {isActive ? (
+                <IconCircleCheckFilled className="fill-green-500 dark:fill-green-400" />
+              ) : (
+                <IconLoader className="animate-spin text-amber-500" />
+              )}
+              {isActive ? "Active" : "Inactive"}
+            </Badge>
+          )
+        },
       },
       {
         id: "actions",
@@ -255,6 +262,7 @@ export default function PayrollPage() {
   const [isReportLoading, setIsReportLoading] = React.useState(false)
   const [reportError, setReportError] = React.useState<string | null>(null)
   const [isDownloading, setIsDownloading] = React.useState(false)
+  const [isSendingSlips, setIsSendingSlips] = React.useState(false)
 
   // --- Bank Config View/Edit States ---
   const [isBankEditMode, setIsBankEditMode] = React.useState(false)
@@ -277,6 +285,7 @@ export default function PayrollPage() {
       category: "addition",
       schedule: "every_month",
       releaseMonth: null,
+      isInformational: false,
     },
   })
 
@@ -334,6 +343,21 @@ export default function PayrollPage() {
       toast.error("Failed to download Excel file.")
     } finally {
       setIsDownloading(false)
+    }
+  }
+
+  const handleSendSlips = async () => {
+    setIsSendingSlips(true)
+    try {
+      await sendPayrollSlips(selectedYear, selectedMonth)
+      toast.success(
+        "Salary slips batch generation and dispatch initiated successfully in the background!"
+      )
+    } catch (err: any) {
+      console.error(err)
+      toast.error(err?.response?.data?.message || "Failed to initiate sending salary slips.")
+    } finally {
+      setIsSendingSlips(false)
     }
   }
 
@@ -424,6 +448,7 @@ export default function PayrollPage() {
         category: data.category,
         schedule: data.schedule,
         releaseMonth: data.schedule === "annual" ? Number(data.releaseMonth) : null,
+        isInformational: data.isInformational,
       }
       await createSalaryComponent(payload)
       toast.success("Salary component created successfully!")
@@ -444,6 +469,7 @@ export default function PayrollPage() {
         schedule: data.schedule,
         releaseMonth: data.schedule === "annual" ? Number(data.releaseMonth) : null,
         isActive: data.isActive,
+        isInformational: data.isInformational,
       }
       await updateSalaryComponent(selectedComponent.id, payload)
       toast.success("Salary component updated successfully!")
@@ -602,6 +628,7 @@ export default function PayrollPage() {
                   category: "addition",
                   schedule: "every_month",
                   releaseMonth: null,
+                  isInformational: false,
                 })
                 setIsAddOpen(true)
               }}
@@ -627,6 +654,7 @@ export default function PayrollPage() {
                   schedule: comp.schedule,
                   releaseMonth: comp.releaseMonth,
                   isActive: comp.isActive,
+                  isInformational: comp.isInformational,
                 })
                 setIsEditOpen(true)
               }}
@@ -763,6 +791,26 @@ export default function PayrollPage() {
                     )}
                   </Field>
                 )}
+
+                <Field orientation="horizontal" className="items-center justify-between">
+                  <div className="space-y-0.5">
+                    <FieldLabel htmlFor="comp-informational">Informational Component</FieldLabel>
+                    <FieldDescription>
+                      Used for tracking payouts/deductions that don't affect net pay.
+                    </FieldDescription>
+                  </div>
+                  <Controller
+                    name="isInformational"
+                    control={addComponentForm.control}
+                    render={({ field }) => (
+                      <Checkbox
+                        id="comp-informational"
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    )}
+                  />
+                </Field>
               </FieldSet>
             </FieldGroup>
 
@@ -885,6 +933,26 @@ export default function PayrollPage() {
                     )}
                   </Field>
                 )}
+
+                <Field orientation="horizontal" className="items-center justify-between">
+                  <div className="space-y-0.5">
+                    <FieldLabel htmlFor="comp-edit-informational">Informational Component</FieldLabel>
+                    <FieldDescription>
+                      Used for tracking payouts/deductions that don't affect net pay.
+                    </FieldDescription>
+                  </div>
+                  <Controller
+                    name="isInformational"
+                    control={editComponentForm.control}
+                    render={({ field }) => (
+                      <Checkbox
+                        id="comp-edit-informational"
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    )}
+                  />
+                </Field>
 
                 <Field>
                   <FieldLabel htmlFor="comp-edit-status">Status</FieldLabel>
@@ -1083,6 +1151,9 @@ export default function PayrollPage() {
                       <TableHead className="whitespace-nowrap">Value Date</TableHead>
                       <TableHead className="whitespace-nowrap">Debit A/C Number</TableHead>
                       <TableHead className="text-right whitespace-nowrap">Transaction Amount</TableHead>
+                      <TableHead className="text-right whitespace-nowrap">Gross Salary</TableHead>
+                      <TableHead className="text-center whitespace-nowrap">Total Leaves (LWP)</TableHead>
+                      <TableHead className="text-right whitespace-nowrap">Total Deductions</TableHead>
                       <TableHead className="whitespace-nowrap">Beneficiary Name</TableHead>
                       <TableHead className="whitespace-nowrap">Beneficiary A/c No.</TableHead>
                       <TableHead className="whitespace-nowrap">IFSC Code</TableHead>
@@ -1107,6 +1178,23 @@ export default function PayrollPage() {
                               maximumFractionDigits: 0,
                             }).format(emp.netSalary)}
                           </TableCell>
+                          <TableCell className="text-right font-mono text-xs text-muted-foreground">
+                            {new Intl.NumberFormat("en-IN", {
+                              style: "currency",
+                              currency: "INR",
+                              maximumFractionDigits: 0,
+                            }).format(emp.grossSalary)}
+                          </TableCell>
+                          <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                            {emp.unpaidLeaveDays}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs text-muted-foreground">
+                            {new Intl.NumberFormat("en-IN", {
+                              style: "currency",
+                              currency: "INR",
+                              maximumFractionDigits: 0,
+                            }).format(emp.totalDeductions)}
+                          </TableCell>
                           <TableCell className="text-xs font-medium">{emp.beneficiaryName}</TableCell>
                           <TableCell className="font-mono text-xs">{emp.beneficiaryAccountNo}</TableCell>
                           <TableCell className="font-mono text-xs">{emp.ifscCode}</TableCell>
@@ -1125,7 +1213,7 @@ export default function PayrollPage() {
                       ))
                     ) : (
                       <TableRow>
-                        <TableCell colSpan={12} className="h-24 text-center text-muted-foreground text-sm">
+                        <TableCell colSpan={15} className="h-24 text-center text-muted-foreground text-sm">
                           No employee salary payouts calculated for this period.
                         </TableCell>
                       </TableRow>
@@ -1156,6 +1244,24 @@ export default function PayrollPage() {
                       <>
                         <IconDownload className="size-4 mr-2" />
                         Download Excel
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSendSlips}
+                    disabled={isSendingSlips}
+                  >
+                    {isSendingSlips ? (
+                      <>
+                        <IconLoader className="animate-spin size-4 mr-2" />
+                        Sending Slips...
+                      </>
+                    ) : (
+                      <>
+                        <IconSend className="size-4 mr-2" />
+                        Send Salary Slips
                       </>
                     )}
                   </Button>

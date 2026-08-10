@@ -22,7 +22,7 @@ export class SalaryComponentController {
       throw new UnauthorizedError('User context is missing');
     }
     const { companyId, id: userId } = req.user;
-    const { name, category, schedule, releaseMonth } = req.body;
+    const { name, category, schedule, releaseMonth, isInformational } = req.body;
 
     const id = await this.service.createSalaryComponent(
       companyId,
@@ -30,6 +30,7 @@ export class SalaryComponentController {
       category,
       schedule,
       releaseMonth ?? null,
+      isInformational,
       userId
     );
     sendSuccess(res, { id }, 'Salary component created successfully', 201);
@@ -41,7 +42,7 @@ export class SalaryComponentController {
     }
     const { id: userId } = req.user;
     const { id } = req.params;
-    const { name, category, schedule, releaseMonth, isActive } = req.body;
+    const { name, category, schedule, releaseMonth, isActive, isInformational } = req.body;
 
     await this.service.updateSalaryComponent(
       id,
@@ -50,6 +51,7 @@ export class SalaryComponentController {
       schedule,
       releaseMonth ?? null,
       isActive,
+      isInformational,
       userId
     );
     sendSuccess(res, null, 'Salary component updated successfully');

@@ -32,4 +32,11 @@ router.get(
   asyncHandler(payrollController.downloadExcel)
 );
 
+// POST /api/payroll/send-slips
+router.post(
+  '/send-slips',
+  validateRequest({ body: getPayrollSchema }),
+  asyncHandler(payrollController.sendPayrollSlips)
+);
+
 export default router;

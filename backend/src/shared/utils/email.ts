@@ -92,3 +92,56 @@ function logMockEmail(to: string, subject: string, text: string) {
   console.log(text.trim());
   console.log('======================================================\n');
 }
+
+/**
+ * Sends an email with one or more attachments.
+ * Uses SMTP if configured; otherwise logs a mock email representation to the console.
+ */
+export async function sendEmailWithAttachment(
+  toEmail: string,
+  subject: string,
+  htmlContent: string,
+  textContent: string,
+  attachments: Array<{ filename: string; content: Buffer; contentType: string }>
+): Promise<void> {
+  if (transporter) {
+    try {
+      await transporter.sendMail({
+        from: config.mail.from,
+        to: toEmail,
+        subject: subject,
+        text: textContent,
+        html: htmlContent,
+        attachments: attachments.map((att) => ({
+          filename: att.filename,
+          content: att.content,
+          contentType: att.contentType,
+        })),
+      });
+      console.log(`✉️ Email with attachment sent successfully to: ${toEmail}`);
+    } catch (error) {
+      console.error('❌ Failed to send email via SMTP:', error);
+      logMockEmailWithAttachment(toEmail, subject, textContent, attachments);
+    }
+  } else {
+    logMockEmailWithAttachment(toEmail, subject, textContent, attachments);
+  }
+}
+
+function logMockEmailWithAttachment(
+  to: string,
+  subject: string,
+  text: string,
+  attachments: Array<{ filename: string }>
+) {
+  console.log('\n======================================================');
+  console.log('📬  MOCK EMAIL SENT WITH ATTACHMENT (SMTP not configured)');
+  console.log(`To:          ${to}`);
+  console.log(`From:        ${config.mail.from}`);
+  console.log(`Subject:     ${subject}`);
+  console.log(`Attachments: ${attachments.map((a) => a.filename).join(', ')}`);
+  console.log('------------------------------------------------------');
+  console.log(text.trim());
+  console.log('======================================================\n');
+}
+

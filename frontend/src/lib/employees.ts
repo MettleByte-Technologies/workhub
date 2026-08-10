@@ -62,7 +62,7 @@ export async function getEmployeeProfile(): Promise<any> {
   const res = await apiClient.get<{
     success: boolean
     data: any
-  }>("/employees/me")
+  }>("/employees/profile")
   return res.data.data
 }
 
@@ -102,6 +102,14 @@ export async function updateEmployee(id: string, payload: any): Promise<any> {
     success: boolean
     data: any
   }>(`/employees/${id}`, payload)
+  return res.data.data
+}
+
+export async function updateEmployeeProfile(payload: any): Promise<any> {
+  const res = await apiClient.put<{
+    success: boolean
+    data: any
+  }>('/employees/profile', payload)
   return res.data.data
 }
 

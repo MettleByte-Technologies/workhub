@@ -32,7 +32,7 @@ import {
   bulkUpdateWorkLogs,
   type WorkLog,
 } from "@/lib/work-logs"
-import { getEmployees, type Employee, getEmployeeProfile } from "@/lib/employees"
+import { getEmployees, type Employee } from "@/lib/employees"
 import { WorkLogTable } from "@/components/work-log-table"
 import { WorkLogModal } from "@/components/work-log-modal"
 
@@ -106,8 +106,7 @@ export default function WorkLogsPage() {
     try {
       let empIdParam: string | null = null
       if (!isAdmin) {
-        const profile = await getEmployeeProfile()
-        empIdParam = profile.id
+        empIdParam = auth.profile?.employeeId || null
       } else {
         empIdParam = selectedEmployeeId === "all" ? null : selectedEmployeeId
       }
@@ -127,7 +126,7 @@ export default function WorkLogsPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [isAdmin, selectedEmployeeId, fromDate, toDate, statusFilter])
+  }, [isAdmin, selectedEmployeeId, fromDate, toDate, statusFilter, auth.profile])
 
   const fetchEmployeesList = React.useCallback(async () => {
     if (!isAdmin) return

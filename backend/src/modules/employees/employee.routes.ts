@@ -6,7 +6,7 @@ import { authenticate } from '../../shared/middleware/authenticate';
 import { requireRole } from '../../shared/middleware/authorize';
 import { validateRequest } from '../../shared/middleware/validate-request';
 import { asyncHandler } from '../../shared/utils/async-handler';
-import { inviteEmployeeSchema, completeOnboardingSchema, getEmployeesQuerySchema, employeeIdParamSchema, updateEmployeeRequestSchema } from './employee.schema';
+import { inviteEmployeeSchema, completeOnboardingSchema, getEmployeesQuerySchema, employeeIdParamSchema, updateEmployeeRequestSchema, updateProfileRequestSchema } from './employee.schema';
 
 const router = Router();
 
@@ -15,18 +15,25 @@ const employeeRepository = new EmployeeRepository();
 const employeeService = new EmployeeService(employeeRepository);
 const employeeController = new EmployeeController(employeeService);
 
-// GET /api/employees/me - Retrieve current employee's profile
+// GET /api/employees/profile - Retrieve current employee's detailed profile
 router.get(
-  '/me',
+  '/profile',
   authenticate,
   asyncHandler(employeeController.getEmployeeProfile)
 );
 
-// GET /api/employees - Get all employees of the company (Admin only)
+// PUT /api/employees/profile - Update current employee's detailed profile
+router.put(
+  '/profile',
+  authenticate,
+  validateRequest({ body: updateProfileRequestSchema }),
+  asyncHandler(employeeController.updateEmployeeProfile)
+);
+
+// GET /api/employees - Get all employees of the company (Admin & Employee)
 router.get(
   '/',
   authenticate,
-  requireRole('admin'),
   validateRequest({ query: getEmployeesQuerySchema }),
   asyncHandler(employeeController.getEmployees)
 );

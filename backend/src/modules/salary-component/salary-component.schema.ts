@@ -10,6 +10,7 @@ export const salaryComponentSchema = z.object({
   schedule: componentScheduleSchema,
   releaseMonth: z.number().int().min(1).max(12).nullable(),
   isActive: z.boolean(),
+  isInformational: z.boolean(),
 });
 
 export const createSalaryComponentRequestSchema = z.object({
@@ -17,6 +18,7 @@ export const createSalaryComponentRequestSchema = z.object({
   category: componentCategorySchema,
   schedule: componentScheduleSchema,
   releaseMonth: z.coerce.number().int().min(1).max(12).optional().nullable(),
+  isInformational: z.boolean(),
 });
 
 export const updateSalaryComponentRequestSchema = z.object({
@@ -25,6 +27,7 @@ export const updateSalaryComponentRequestSchema = z.object({
   schedule: componentScheduleSchema,
   releaseMonth: z.coerce.number().int().min(1).max(12).optional().nullable(),
   isActive: z.boolean(),
+  isInformational: z.boolean(),
 });
 
 export const salaryComponentIdParamSchema = z.object({

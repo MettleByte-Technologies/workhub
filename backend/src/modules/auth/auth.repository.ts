@@ -10,6 +10,27 @@ export interface DbUser {
   status: 'active' | 'inactive';
 }
 
+export interface DbCompany {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+}
+
+export interface DbUserProfile {
+  user_id: string;
+  company_id: string;
+  email: string;
+  role: 'admin' | 'employee';
+  status: 'active' | 'inactive';
+  employee_id: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  photo_url: string | null;
+  onboarding_completed: boolean;
+}
+
 export interface SignupAdminResult {
   p_company_id: string;
   p_user_id: string;
@@ -22,11 +43,28 @@ export interface IAuthRepository {
     companyPhone: string | null,
     companyAddress: string | null,
     adminEmail: string,
+    adminFirstName: string,
+    adminLastName: string,
     passwordHash: string
   ): Promise<{ companyId: string; userId: string }>;
   getUserByEmail(email: string): Promise<DbUser | null>;
   getUserById(id: string): Promise<DbUser | null>;
   getOnboardingStatus(userId: string): Promise<boolean>;
+  updatePassword(
+    userId: string,
+    newPasswordHash: string,
+    modifiedBy: string
+  ): Promise<void>;
+  getCompany(companyId: string): Promise<DbCompany | null>;
+  updateCompany(
+    companyId: string,
+    name: string,
+    email: string | null,
+    phone: string | null,
+    address: string | null,
+    modifiedBy: string
+  ): Promise<void>;
+  getCurrentUserProfile(userId: string): Promise<DbUserProfile | null>;
 }
 
 export class AuthRepository implements IAuthRepository {
@@ -36,6 +74,8 @@ export class AuthRepository implements IAuthRepository {
     companyPhone: string | null,
     companyAddress: string | null,
     adminEmail: string,
+    adminFirstName: string,
+    adminLastName: string,
     passwordHash: string
   ): Promise<{ companyId: string; userId: string }> {
     const results = await callProcedure<SignupAdminResult>(
@@ -46,6 +86,8 @@ export class AuthRepository implements IAuthRepository {
         companyPhone || null,
         companyAddress || null,
         adminEmail,
+        adminFirstName,
+        adminLastName,
         passwordHash,
       ],
       { type: 'procedure', outParamsCount: 2 }
@@ -89,5 +131,50 @@ export class AuthRepository implements IAuthRepository {
       [userId]
     );
     return result.rows[0]?.onboarding_completed ?? false;
+  }
+
+  async updatePassword(
+    userId: string,
+    newPasswordHash: string,
+    modifiedBy: string
+  ): Promise<void> {
+    await callProcedure(
+      'sp_update_password',
+      [userId, newPasswordHash, modifiedBy],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async getCompany(companyId: string): Promise<DbCompany | null> {
+    const results = await callProcedure<DbCompany>(
+      'sp_get_company',
+      [companyId],
+      { type: 'function' }
+    );
+    return results[0] || null;
+  }
+
+  async updateCompany(
+    companyId: string,
+    name: string,
+    email: string | null,
+    phone: string | null,
+    address: string | null,
+    modifiedBy: string
+  ): Promise<void> {
+    await callProcedure(
+      'sp_update_company',
+      [companyId, name, email || null, phone || null, address || null, modifiedBy],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async getCurrentUserProfile(userId: string): Promise<DbUserProfile | null> {
+    const results = await callProcedure<DbUserProfile>(
+      'sp_get_current_user_profile',
+      [userId],
+      { type: 'function' }
+    );
+    return results[0] || null;
   }
 }

@@ -155,6 +155,10 @@ export async function downloadPayrollExcel(year: number, month: number): Promise
   return res.data
 }
 
+export async function sendPayrollSlips(year: number, month: number): Promise<void> {
+  await apiClient.post("/payroll/send-slips", { year, month })
+}
+
 export interface SalaryComponent {
   id: string
   name: string
@@ -162,6 +166,7 @@ export interface SalaryComponent {
   schedule: "every_month" | "annual"
   releaseMonth: number | null
   isActive: boolean
+  isInformational: boolean
 }
 
 export async function getSalaryComponents(): Promise<SalaryComponent[]> {
@@ -177,6 +182,7 @@ export async function createSalaryComponent(payload: {
   category: "addition" | "deduction"
   schedule: "every_month" | "annual"
   releaseMonth: number | null
+  isInformational: boolean
 }): Promise<void> {
   await apiClient.post("/salary-components", payload)
 }
@@ -189,6 +195,7 @@ export async function updateSalaryComponent(
     schedule: "every_month" | "annual"
     releaseMonth: number | null
     isActive: boolean
+    isInformational: boolean
   }
 ): Promise<void> {
   await apiClient.put(`/salary-components/${id}`, payload)

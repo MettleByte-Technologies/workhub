@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt';
 import config from '../../config/index';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../shared/utils/errors';
 import type { IEmployeeRepository, DbEmployeeProfile, DbEmployeeDetail } from './employee.repository';
-import type { InviteEmployeeInput, CompleteOnboardingInput, UpdateEmployeeRequest } from './employee.schema';
+import type { InviteEmployeeInput, CompleteOnboardingInput, UpdateEmployeeRequest, UpdateProfileRequest } from './employee.schema';
 import { AuthRepository } from '../auth/auth.repository';
 import { sendInvitationEmail } from '../../shared/utils/email';
 
@@ -32,7 +32,12 @@ export interface IEmployeeService {
     offset: number;
   }>;
 
-  getEmployeeProfile(userId: string): Promise<DbEmployeeProfile>;
+  getEmployeeProfile(userId: string, companyId?: string, role?: string): Promise<DbEmployeeProfile>;
+
+  updateEmployeeProfile(
+    userId: string,
+    data: UpdateProfileRequest
+  ): Promise<DbEmployeeProfile>;
 
   getEmployeeById(
     employeeId: string,
@@ -134,6 +139,9 @@ export class EmployeeService implements IEmployeeService {
       data.dateOfBirth,
       data.phoneNumber,
       data.photoUrl || null,
+      data.beneficiaryName || null,
+      data.beneficiaryEmail || null,
+      data.beneficiaryMobile || null,
       modifiedBy
     );
   }
@@ -174,12 +182,49 @@ export class EmployeeService implements IEmployeeService {
     return { employees, total, limit, offset };
   }
 
-  async getEmployeeProfile(userId: string): Promise<DbEmployeeProfile> {
-    const profile = await this.employeeRepository.getEmployeeProfile(userId);
+  async getEmployeeProfile(userId: string, companyId?: string, role?: string): Promise<DbEmployeeProfile> {
+    let profile = await this.employeeRepository.getEmployeeProfile(userId);
+    if (!profile && role === 'admin' && companyId) {
+      await this.employeeRepository.createAdminEmployeeProfile(userId, companyId);
+      profile = await this.employeeRepository.getEmployeeProfile(userId);
+    }
     if (!profile) {
       throw new NotFoundError('Employee profile not found or user is not an employee');
     }
     return profile;
+  }
+
+  async updateEmployeeProfile(
+    userId: string,
+    data: UpdateProfileRequest
+  ): Promise<DbEmployeeProfile> {
+    const employee = await this.employeeRepository.getEmployeeByUserId(userId);
+    if (!employee) {
+      throw new NotFoundError('Employee not found or user is not an employee');
+    }
+
+    await this.employeeRepository.updateEmployeeProfile(
+      employee.id,
+      data.firstName,
+      data.lastName,
+      data.dateOfBirth || null,
+      data.phoneNumber || null,
+      data.photoUrl || null,
+      data.beneficiaryName || null,
+      data.bankCustomerRefNo || null,
+      data.bankAccountNo || null,
+      data.ifscCode || null,
+      data.beneficiaryEmail || null,
+      data.beneficiaryMobile || null,
+      userId
+    );
+
+    const updatedProfile = await this.employeeRepository.getEmployeeProfile(userId);
+    if (!updatedProfile) {
+      throw new NotFoundError('Employee profile not found after update');
+    }
+
+    return updatedProfile;
   }
 
   async getEmployeeById(

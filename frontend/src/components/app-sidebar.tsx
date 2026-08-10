@@ -66,9 +66,12 @@ export function AppSidebar({
   // guaranteed to be "authenticated" here — but we handle the edge case anyway.
   if (auth.status !== "authenticated") return null
 
-  const { user } = auth
+  const { user, profile } = auth
   const navItems = user.role === "employee" ? employeeNavItems : adminNavItems
-  const displayName = user.email.split("@")[0]
+  const displayName = profile && (profile.firstName || profile.lastName)
+    ? `${profile.firstName || ""} ${profile.lastName || ""}`.trim()
+    : user.email.split("@")[0]
+  const avatarUrl = profile?.photoUrl || ""
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>
@@ -95,7 +98,7 @@ export function AppSidebar({
           user={{
             name: displayName,
             email: user.email,
-            avatar: "",
+            avatar: avatarUrl,
           }}
         />
       </SidebarFooter>

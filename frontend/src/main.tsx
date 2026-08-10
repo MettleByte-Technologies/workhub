@@ -6,13 +6,16 @@ import App from "./App.tsx"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { TooltipProvider } from "./components/ui/tooltip.tsx"
 import { Toaster } from "@/components/ui/sonner.tsx"
+import { AuthProvider } from "@/hooks/use-auth.ts"
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider>
       <TooltipProvider>
-        <App />
-        <Toaster />
+        <AuthProvider>
+          <App />
+          <Toaster />
+        </AuthProvider>
       </TooltipProvider>      
     </ThemeProvider>
   </StrictMode>

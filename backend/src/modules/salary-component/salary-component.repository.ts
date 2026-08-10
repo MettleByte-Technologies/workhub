@@ -7,6 +7,7 @@ export interface DbSalaryComponentRow {
   schedule: 'every_month' | 'annual';
   release_month: number | null;
   is_active: boolean;
+  is_informational: boolean;
 }
 
 export interface ISalaryComponentRepository {
@@ -17,6 +18,7 @@ export interface ISalaryComponentRepository {
     category: 'addition' | 'deduction',
     schedule: 'every_month' | 'annual',
     releaseMonth: number | null,
+    isInformational: boolean,
     userId: string
   ): Promise<string>;
   updateSalaryComponent(
@@ -26,6 +28,7 @@ export interface ISalaryComponentRepository {
     schedule: 'every_month' | 'annual',
     releaseMonth: number | null,
     isActive: boolean,
+    isInformational: boolean,
     userId: string
   ): Promise<void>;
   deleteSalaryComponent(id: string, userId: string): Promise<void>;
@@ -46,6 +49,7 @@ export class SalaryComponentRepository implements ISalaryComponentRepository {
     category: 'addition' | 'deduction',
     schedule: 'every_month' | 'annual',
     releaseMonth: number | null,
+    isInformational: boolean,
     userId: string
   ): Promise<string> {
     interface Result {
@@ -53,7 +57,7 @@ export class SalaryComponentRepository implements ISalaryComponentRepository {
     }
     const results = await callProcedure<Result>(
       'sp_add_salary_component',
-      [companyId, name, category, schedule, releaseMonth, userId],
+      [companyId, name, category, schedule, releaseMonth, userId, isInformational],
       { type: 'procedure', outParamsCount: 1 }
     );
     const result = results[0];
@@ -70,11 +74,12 @@ export class SalaryComponentRepository implements ISalaryComponentRepository {
     schedule: 'every_month' | 'annual',
     releaseMonth: number | null,
     isActive: boolean,
+    isInformational: boolean,
     userId: string
   ): Promise<void> {
     await callProcedure(
       'sp_update_salary_component',
-      [id, name, category, schedule, releaseMonth, isActive, userId],
+      [id, name, category, schedule, releaseMonth, isActive, isInformational, userId],
       { type: 'procedure', outParamsCount: 0 }
     );
   }

@@ -23,5 +23,6 @@ export const pathToTitle: Record<string, string> = {
   "/invoice": "Invoice",
   "/reports": "Reports",
   "/settings": "Settings",
+  "/settings/account": "Settings",
   "/pay-slips": "Pay Slips",
 }

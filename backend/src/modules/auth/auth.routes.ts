@@ -5,7 +5,7 @@ import { AuthController } from './auth.controller';
 import { authenticate } from '../../shared/middleware/authenticate';
 import { validateRequest } from '../../shared/middleware/validate-request';
 import { asyncHandler } from '../../shared/utils/async-handler';
-import { adminSignupRequestSchema, loginRequestSchema } from './auth.schema';
+import { adminSignupRequestSchema, loginRequestSchema, changePasswordRequestSchema, updateCompanyRequestSchema } from './auth.schema';
 
 const router = Router();
 
@@ -34,11 +34,41 @@ router.post(
   asyncHandler(authController.refresh)
 );
 
+// GET /api/auth/me - Get current user profile
+router.get(
+  '/me',
+  authenticate,
+  asyncHandler(authController.getCurrentUser)
+);
+
 // POST /api/auth/logout - Logout user
 router.post(
   '/logout',
   authenticate,
   asyncHandler(authController.logout)
+);
+
+// POST /api/auth/change-password - Change password
+router.post(
+  '/change-password',
+  authenticate,
+  validateRequest({ body: changePasswordRequestSchema }),
+  asyncHandler(authController.changePassword)
+);
+
+// GET /api/auth/company - Get company details
+router.get(
+  '/company',
+  authenticate,
+  asyncHandler(authController.getCompany)
+);
+
+// PUT /api/auth/company - Update company details
+router.put(
+  '/company',
+  authenticate,
+  validateRequest({ body: updateCompanyRequestSchema }),
+  asyncHandler(authController.updateCompany)
 );
 
 export default router;

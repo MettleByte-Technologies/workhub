@@ -67,13 +67,29 @@ export class EmployeeController {
       throw new UnauthorizedError('User context is missing');
     }
 
-    const { id: userId } = req.user;
-    const result = await this.employeeService.getEmployeeProfile(userId);
+    const { id: userId, companyId, role } = req.user;
+    const result = await this.employeeService.getEmployeeProfile(userId, companyId, role);
 
     sendSuccess(
       res,
       result,
       'Employee profile retrieved successfully.',
+      200
+    );
+  };
+
+  updateEmployeeProfile = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+
+    const { id: userId } = req.user;
+    const result = await this.employeeService.updateEmployeeProfile(userId, req.body);
+
+    sendSuccess(
+      res,
+      result,
+      'Employee profile updated successfully.',
       200
     );
   };

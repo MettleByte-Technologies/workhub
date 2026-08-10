@@ -3,9 +3,9 @@ import { z } from 'zod';
 import { ValidationError } from '../utils/errors';
 
 export interface RequestValidationSchema {
-  body?: z.ZodObject<any>;
-  query?: z.ZodObject<any>;
-  params?: z.ZodObject<any>;
+  body?: z.ZodTypeAny;
+  query?: z.ZodTypeAny;
+  params?: z.ZodTypeAny;
 }
 
 /**

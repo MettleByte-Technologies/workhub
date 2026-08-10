@@ -3,7 +3,8 @@ import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import { getStoredUser } from "@/lib/auth-storage"
-import { getEmployeeProfile, completeOnboarding, uploadFile } from "@/lib/employees"
+import { completeOnboarding, uploadFile } from "@/lib/employees"
+import { useAuth } from "@/hooks/use-auth"
 import { completeOnboardingSchema, type CompleteOnboardingInput } from "@/features/employees/employees.schema"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -19,8 +20,9 @@ import {
 import { IconInnerShadowTop } from "@tabler/icons-react"
 
 export default function OnboardingPage() {
-  const [profile, setProfile] = React.useState<any>(null)
-  const [isLoading, setIsLoading] = React.useState(true)
+  const auth = useAuth()
+  const profile = auth.profile
+  const isLoading = auth.isLoadingProfile
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null)
 
@@ -32,21 +34,6 @@ export default function OnboardingPage() {
   } = useForm<CompleteOnboardingInput>({
     resolver: zodResolver(completeOnboardingSchema),
   })
-
-  React.useEffect(() => {
-    async function loadProfile() {
-      try {
-        const data = await getEmployeeProfile()
-        setProfile(data)
-      } catch (err) {
-        console.error(err)
-        toast.error("Failed to load employee details. Please contact your administrator.")
-      } finally {
-        setIsLoading(false)
-      }
-    }
-    loadProfile()
-  }, [])
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -70,7 +57,7 @@ export default function OnboardingPage() {
       }
 
       await completeOnboarding({
-        employeeId: profile.employee_id,
+        employeeId: profile.employeeId || "",
         bankAccountNo: data.bankAccountNo,
         ifscCode: data.ifscCode,
         bankCustomerRefNo: data.bankCustomerRefNo,
@@ -88,6 +75,8 @@ export default function OnboardingPage() {
         user.onboardingCompleted = true
         localStorage.setItem("workhub:user", JSON.stringify(user))
       }
+
+      await auth.refreshProfile()
 
       toast.success("Profile activation completed successfully!")
       window.location.replace("/")
@@ -117,7 +106,7 @@ export default function OnboardingPage() {
                 </div>
                 <h1 className="text-xl font-bold">Complete Your Onboarding</h1>
                 <FieldDescription>
-                  Welcome {profile?.first_name}! Please enter your banking details and personal information to activate your account.
+                  Welcome {profile?.firstName}! Please enter your banking details and personal information to activate your account.
                 </FieldDescription>
               </div>
 

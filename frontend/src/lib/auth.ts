@@ -5,8 +5,8 @@
 
 import apiClient from "./api-client"
 import { storeAuthData, clearAuthData } from "./auth-storage"
-import { authResponseSchema } from "@/features/auth/auth.schema"
-import type { LoginRequest, AdminSignupRequest, AuthUser } from "@/features/auth/auth.schema"
+import { authResponseSchema, companyResponseSchema, userProfileResponseSchema } from "@/features/auth/auth.schema"
+import type { LoginRequest, AdminSignupRequest, AuthUser, ChangePasswordRequest, UpdateCompanyRequest, UserProfileResponse } from "@/features/auth/auth.schema"
 
 export type { AuthUser }
 export type { LoginRequest as LoginPayload, AdminSignupRequest as SignupPayload }
@@ -51,3 +51,54 @@ export async function logout(): Promise<void> {
     window.dispatchEvent(new Event("workhub:logout"))
   }
 }
+
+export async function changePassword(payload: ChangePasswordRequest): Promise<void> {
+  await apiClient.post("/auth/change-password", payload)
+}
+
+export interface CompanyData {
+  id: string
+  name: string
+  email: string | null
+  phone: string | null
+  address: string | null
+}
+
+export async function getCompany(): Promise<CompanyData> {
+  const res = await apiClient.get("/auth/company")
+  const parsed = companyResponseSchema.safeParse(res.data)
+  if (!parsed.success || !parsed.data.success || !parsed.data.data) {
+    const msg =
+      (parsed.success ? parsed.data.error?.message : undefined) ??
+      "Failed to fetch company details"
+    throw new Error(msg)
+  }
+  return parsed.data.data
+}
+
+export async function updateCompany(payload: UpdateCompanyRequest): Promise<CompanyData> {
+  const res = await apiClient.put("/auth/company", payload)
+  const parsed = companyResponseSchema.safeParse(res.data)
+  if (!parsed.success || !parsed.data.success || !parsed.data.data) {
+    const msg =
+      (parsed.success ? parsed.data.error?.message : undefined) ??
+      "Failed to update company details"
+    throw new Error(msg)
+  }
+  return parsed.data.data
+}
+
+export type UserProfileData = UserProfileResponse["data"] & {}
+
+export async function getCurrentUserProfile(): Promise<UserProfileResponse["data"] & {}> {
+  const res = await apiClient.get("/auth/me")
+  const parsed = userProfileResponseSchema.safeParse(res.data)
+  if (!parsed.success || !parsed.data.success || !parsed.data.data) {
+    const msg =
+      (parsed.success ? parsed.data.error?.message : undefined) ??
+      "Failed to fetch user profile details"
+    throw new Error(msg)
+  }
+  return parsed.data.data
+}
+

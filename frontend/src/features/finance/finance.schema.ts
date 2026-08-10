@@ -42,6 +42,8 @@ export const salaryComponentSchema = z.object({
   category: z.enum(["addition", "deduction"]),
   schedule: z.enum(["every_month", "annual"]),
   releaseMonth: z.coerce.number().int().min(1, "Month must be between 1 and 12").max(12, "Month must be between 1 and 12").optional().nullable(),
+  isInformational: z.boolean().default(false),
+  isActive: z.boolean().optional(),
 }).refine(
   (data) => {
     if (data.schedule === "annual") {

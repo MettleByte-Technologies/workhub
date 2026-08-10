@@ -34,6 +34,9 @@ export interface IEmployeeRepository {
     dateOfBirth: string,
     phoneNumber: string,
     photoUrl: string | null,
+    beneficiaryName: string | null,
+    beneficiaryEmail: string | null,
+    beneficiaryMobile: string | null,
     modifiedBy: string
   ): Promise<void>;
 
@@ -59,6 +62,22 @@ export interface IEmployeeRepository {
     offset: number
   ): Promise<DbEmployeeListItem[]>;
   getEmployeeProfile(userId: string): Promise<DbEmployeeProfile | null>;
+  createAdminEmployeeProfile(userId: string, companyId: string): Promise<void>;
+  updateEmployeeProfile(
+    employeeId: string,
+    firstName: string,
+    lastName: string,
+    dateOfBirth: string | null,
+    phoneNumber: string | null,
+    photoUrl: string | null,
+    beneficiaryName: string | null,
+    bankCustomerRefNo: string | null,
+    bankAccountNo: string | null,
+    ifscCode: string | null,
+    beneficiaryEmail: string | null,
+    beneficiaryMobile: string | null,
+    modifiedBy: string
+  ): Promise<void>;
 }
 
 export interface DbEmployeeProfile {
@@ -79,6 +98,9 @@ export interface DbEmployeeProfile {
   photo_url: string | null;
   onboarding_completed: boolean;
   status: 'active' | 'inactive';
+  beneficiary_name: string | null;
+  beneficiary_email: string | null;
+  beneficiary_mobile: string | null;
 }
 
 export interface DbEmployeeListItem {
@@ -174,6 +196,9 @@ export class EmployeeRepository implements IEmployeeRepository {
     dateOfBirth: string,
     phoneNumber: string,
     photoUrl: string | null,
+    beneficiaryName: string | null,
+    beneficiaryEmail: string | null,
+    beneficiaryMobile: string | null,
     modifiedBy: string
   ): Promise<void> {
     await callProcedure(
@@ -186,6 +211,9 @@ export class EmployeeRepository implements IEmployeeRepository {
         dateOfBirth,
         phoneNumber,
         photoUrl || null,
+        beneficiaryName || null,
+        beneficiaryEmail || null,
+        beneficiaryMobile || null,
         modifiedBy,
       ],
       { type: 'procedure', outParamsCount: 0 }
@@ -295,12 +323,60 @@ export class EmployeeRepository implements IEmployeeRepository {
         e.phone_number,
         e.photo_url,
         e.onboarding_completed,
-        u.status
+        u.status,
+        e.beneficiary_name,
+        e.beneficiary_email,
+        e.beneficiary_mobile
       FROM employee e
       JOIN app_user u ON u.id = e.user_id
       WHERE e.user_id = $1 AND e.is_deleted = false`,
       [userId]
     );
     return result.rows[0] || null;
+  }
+
+  async createAdminEmployeeProfile(userId: string, companyId: string): Promise<void> {
+    await pool.query(
+      `INSERT INTO employee (user_id, company_id, first_name, last_name, onboarding_completed)
+       VALUES ($1, $2, 'Admin', 'User', true)
+       ON CONFLICT (user_id) DO NOTHING`,
+      [userId, companyId]
+    );
+  }
+
+  async updateEmployeeProfile(
+    employeeId: string,
+    firstName: string,
+    lastName: string,
+    dateOfBirth: string | null,
+    phoneNumber: string | null,
+    photoUrl: string | null,
+    beneficiaryName: string | null,
+    bankCustomerRefNo: string | null,
+    bankAccountNo: string | null,
+    ifscCode: string | null,
+    beneficiaryEmail: string | null,
+    beneficiaryMobile: string | null,
+    modifiedBy: string
+  ): Promise<void> {
+    await callProcedure(
+      'sp_update_employee_profile',
+      [
+        employeeId,
+        firstName,
+        lastName,
+        dateOfBirth || null,
+        phoneNumber || null,
+        photoUrl || null,
+        beneficiaryName || null,
+        bankCustomerRefNo || null,
+        bankAccountNo || null,
+        ifscCode || null,
+        beneficiaryEmail || null,
+        beneficiaryMobile || null,
+        modifiedBy,
+      ],
+      { type: 'procedure', outParamsCount: 0 }
+    );
   }
 }

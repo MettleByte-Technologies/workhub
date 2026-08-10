@@ -24,7 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useAuth } from "@/hooks/use-auth"
-import { getEmployees, type Employee, getEmployeeProfile } from "@/lib/employees"
+import { getEmployees, type Employee } from "@/lib/employees"
 import { TaskTable } from "@/components/task-table"
 import { TaskFormDrawer } from "@/components/task-form-drawer"
 import {
@@ -68,17 +68,8 @@ export default function TasksPage() {
 
   // Load employee profile context (if not admin)
   React.useEffect(() => {
-    if (auth.status === "authenticated" && !isAdmin) {
-      const loadProfile = async () => {
-        try {
-          const profile = await getEmployeeProfile()
-          setCurrentEmployeeId(profile.employee_id)
-        } catch (error) {
-          console.error(error)
-          toast.error("Failed to load employee profile context")
-        }
-      }
-      loadProfile()
+    if (auth.status === "authenticated" && !isAdmin && auth.profile) {
+      setCurrentEmployeeId(auth.profile.employeeId)
     }
   }, [auth, isAdmin])
 

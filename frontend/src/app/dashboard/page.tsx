@@ -16,12 +16,15 @@ import LeavesPage from "@/app/leaves/page"
 import WorkLogsPage from "@/app/work-logs/page"
 import ProjectsPage from "@/app/projects/page"
 import TasksPage from "@/app/tasks/page"
+import SettingsPage from "@/app/settings/page"
 import { pathToTitle } from "@/lib/router"
 import data from "./data.json"
 
 export default function DashboardPage({ currentPath = "/" }: { currentPath?: string }) {
   const activeTab = currentPath.startsWith("/projects/")
     ? "Projects"
+    : currentPath.startsWith("/settings")
+    ? "Settings"
     : pathToTitle[currentPath] || "Dashboard"
 
   return (
@@ -55,7 +58,8 @@ export default function DashboardPage({ currentPath = "/" }: { currentPath?: str
           {activeTab === "Work Logs" && <WorkLogsPage />}
           {activeTab === "Projects" && <ProjectsPage />}
           {activeTab === "Tasks" && <TasksPage />}
-          {activeTab !== "Dashboard" && activeTab !== "Employees" && activeTab !== "Payroll" && activeTab !== "Holidays" && activeTab !== "Leaves" && activeTab !== "Work Logs" && activeTab !== "Projects" && activeTab !== "Tasks" && (
+          {activeTab === "Settings" && <SettingsPage currentPath={currentPath} />}
+          {activeTab !== "Dashboard" && activeTab !== "Employees" && activeTab !== "Payroll" && activeTab !== "Holidays" && activeTab !== "Leaves" && activeTab !== "Work Logs" && activeTab !== "Projects" && activeTab !== "Tasks" && activeTab !== "Settings" && (
             <div className="flex flex-1 items-center justify-center p-8">
               <div className="rounded-lg border border-dashed p-8 text-center max-w-sm flex flex-col items-center gap-2">
                 <h3 className="text-lg font-semibold text-foreground">{activeTab} tab</h3>

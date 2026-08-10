@@ -1,4 +1,5 @@
 import { callProcedure } from '../../shared/db/call-procedure';
+import pool from '../../shared/db/pool';
 
 export interface DbCompanyBankConfig {
   debit_account_number: string;
@@ -23,9 +24,40 @@ export interface DbPayrollRecord {
   net_salary: number;
 }
 
+export interface DbEarningsRecord {
+  label: string;
+  rate: number;
+  amount: number | null;
+  isInformational: boolean;
+}
+
+export interface DbDeductionsRecord {
+  label: string;
+  amount: number;
+}
+
+export interface DbPayslipBatchEmployee {
+  employeeId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  designation: string;
+  joiningDate: string;
+  bankAccount: string;
+  ifscCode: string;
+  grossSalary: number;
+  unpaidLeaveDays: number;
+  unpaidLeaveDeduction: number;
+  earnings: DbEarningsRecord[];
+  deductions: DbDeductionsRecord[];
+  netSalary: number;
+}
+
 export interface IPayrollRepository {
   getCompanyPayroll(companyId: string, year: number, month: number): Promise<DbPayrollRecord[]>;
   getCompanyBankConfig(companyId: string): Promise<DbCompanyBankConfig | null>;
+  getPayrollSlipsBatch(companyId: string, year: number, month: number): Promise<DbPayslipBatchEmployee[]>;
+  getCompanyDetails(companyId: string): Promise<{ name: string; address: string | null } | null>;
 }
 
 export class PayrollRepository implements IPayrollRepository {
@@ -45,4 +77,23 @@ export class PayrollRepository implements IPayrollRepository {
     );
     return results[0] || null;
   }
+
+  async getPayrollSlipsBatch(companyId: string, year: number, month: number): Promise<DbPayslipBatchEmployee[]> {
+    const results = await callProcedure<{ employees: DbPayslipBatchEmployee[] }>(
+      'sp_get_payroll_slips_batch',
+      [companyId, year, month],
+      { type: 'function' }
+    );
+    return results[0]?.employees || [];
+  }
+
+  async getCompanyDetails(companyId: string): Promise<{ name: string; address: string | null } | null> {
+    const result = await pool.query(
+      'SELECT name, address FROM company WHERE id = $1 AND is_deleted = false',
+      [companyId]
+    );
+    return result.rows[0] || null;
+  }
 }
+
+

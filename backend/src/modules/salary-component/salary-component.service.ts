@@ -8,6 +8,7 @@ export interface ISalaryComponentService {
     category: 'addition' | 'deduction',
     schedule: 'every_month' | 'annual',
     releaseMonth: number | null,
+    isInformational: boolean,
     userId: string
   ): Promise<string>;
   updateSalaryComponent(
@@ -17,6 +18,7 @@ export interface ISalaryComponentService {
     schedule: 'every_month' | 'annual',
     releaseMonth: number | null,
     isActive: boolean,
+    isInformational: boolean,
     userId: string
   ): Promise<void>;
   deleteSalaryComponent(id: string, userId: string): Promise<void>;
@@ -35,6 +37,7 @@ export class SalaryComponentService implements ISalaryComponentService {
     category: 'addition' | 'deduction',
     schedule: 'every_month' | 'annual',
     releaseMonth: number | null,
+    isInformational: boolean,
     userId: string
   ): Promise<string> {
     return await this.repository.createSalaryComponent(
@@ -43,6 +46,7 @@ export class SalaryComponentService implements ISalaryComponentService {
       category,
       schedule,
       releaseMonth,
+      isInformational,
       userId
     );
   }
@@ -54,6 +58,7 @@ export class SalaryComponentService implements ISalaryComponentService {
     schedule: 'every_month' | 'annual',
     releaseMonth: number | null,
     isActive: boolean,
+    isInformational: boolean,
     userId: string
   ): Promise<void> {
     await this.repository.updateSalaryComponent(
@@ -63,6 +68,7 @@ export class SalaryComponentService implements ISalaryComponentService {
       schedule,
       releaseMonth,
       isActive,
+      isInformational,
       userId
     );
   }

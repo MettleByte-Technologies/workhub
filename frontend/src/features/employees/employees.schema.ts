@@ -66,3 +66,49 @@ export type InviteEmployeeInput = z.infer<typeof inviteEmployeeSchema>
 export type UpdateEmployeeInput = z.infer<typeof updateEmployeeSchema>
 export type CompleteOnboardingInput = z.infer<typeof completeOnboardingSchema>
 
+export const updateProfileRequestSchema = z.object({
+  firstName: z.string().min(1, 'First name is required'),
+  lastName: z.string().min(1, 'Last name is required'),
+  dateOfBirth: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date of birth must be in YYYY-MM-DD format'),
+  phoneNumber: z
+    .string()
+    .min(1, 'Phone number is required')
+    .regex(/^\+?[0-9\s\-()]{10,20}$/, 'Phone number must be a valid format (10-20 digits, spaces/hyphens/parentheses allowed)'),
+  photoUrl: z.string().url('Invalid photo URL').or(z.literal('')).or(z.null()).optional(),
+  beneficiaryName: z
+    .string()
+    .min(1, 'Beneficiary name is required')
+    .max(35, 'Beneficiary name must be at most 35 characters')
+    .regex(/^[a-zA-Z0-9 ]+$/, 'Beneficiary name must be alphanumeric'),
+  bankCustomerRefNo: z.string().min(1, 'Bank customer reference number is required'),
+  bankAccountNo: z
+    .string()
+    .min(1, 'Bank account number is required')
+    .max(35, 'Bank account number must be at most 35 characters')
+    .regex(/^[a-zA-Z0-9]+$/, 'Bank account number must be alphanumeric'),
+  ifscCode: z
+    .string()
+    .min(1, 'IFSC code is required')
+    .max(11, 'IFSC code must be at most 11 characters')
+    .regex(/^[a-zA-Z0-9]+$/, 'IFSC code must be alphanumeric'),
+  beneficiaryEmail: z
+    .string()
+    .email('Invalid email format')
+    .max(70, 'Beneficiary email must be at most 70 characters')
+    .optional()
+    .or(z.literal(''))
+    .or(z.null()),
+  beneficiaryMobile: z
+    .string()
+    .max(12, 'Beneficiary mobile number must be at most 12 digits')
+    .regex(/^\d*$/, 'Beneficiary mobile number must contain only numeric digits')
+    .optional()
+    .or(z.literal(''))
+    .or(z.null()),
+})
+
+export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>
+
+
