@@ -70,7 +70,7 @@ const calculateDays = (from: Date | null | undefined, to: Date | null | undefine
 
 export default function LeavesPage() {
   const auth = useAuth()
-  const isAdmin = auth.status === "authenticated" && auth.user.role === "admin"
+  const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
 
   const [leaves, setLeaves] = React.useState<Leave[]>([])
   const [isLoading, setIsLoading] = React.useState(true)

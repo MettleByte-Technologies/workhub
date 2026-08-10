@@ -3,7 +3,7 @@ import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import axios from "axios"
-import { IconPlus, IconBeach } from "@tabler/icons-react"
+import { IconPlus } from "@tabler/icons-react"
 import { DatePicker } from "@/components/date-picker"
 
 import { Button } from "@/components/ui/button"
@@ -49,7 +49,7 @@ export default function HolidaysPage() {
   const [isLoading, setIsLoading] = React.useState(true)
 
   const auth = useAuth()
-  const isAdmin = auth.status === "authenticated" && auth.user.role === "admin"
+  const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
 
   // Modal / Form States
   const [isModalOpen, setIsModalOpen] = React.useState(false)

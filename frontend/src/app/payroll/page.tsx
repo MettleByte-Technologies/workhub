@@ -70,7 +70,7 @@ import {
   FieldDescription,
 } from "@/components/ui/field"
 
-import { navigate } from "@/lib/router"
+import { useNavigate, useLocation } from "react-router-dom"
 import {
   getBankConfig,
   upsertBankConfig,
@@ -238,9 +238,12 @@ function SalaryComponentsTable({ data, onEdit, onDelete }: SalaryComponentsTable
 // Main Component: PayrollPage
 // ------------------------------------------------------------------
 export default function PayrollPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+
   // Sync tab with route path mapping
   const [activeSubTab, setActiveSubTab] = React.useState(() => {
-    const path = window.location.pathname
+    const path = location.pathname
     if (path === "/payroll/salary") return "salary"
     if (path === "/payroll/run") return "payrollRun"
     return "company"
@@ -361,14 +364,12 @@ export default function PayrollPage() {
     }
   }
 
-  // Listen to browser navigation popstate events
+  // Sync tab status when URL path changes
   React.useEffect(() => {
-    if (window.location.pathname === "/payroll") {
-      navigate("/payroll/company")
-    }
-
-    const handlePopState = () => {
-      const path = window.location.pathname
+    if (location.pathname === "/payroll" || location.pathname === "/payroll/") {
+      navigate("/payroll/company", { replace: true })
+    } else {
+      const path = location.pathname
       if (path === "/payroll/salary") {
         setActiveSubTab("salary")
       } else if (path === "/payroll/run") {
@@ -377,12 +378,7 @@ export default function PayrollPage() {
         setActiveSubTab("company")
       }
     }
-
-    window.addEventListener("popstate", handlePopState)
-    return () => {
-      window.removeEventListener("popstate", handlePopState)
-    }
-  }, [])
+  }, [location.pathname, navigate])
 
   React.useEffect(() => {
     loadBankConfig()

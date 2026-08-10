@@ -6,7 +6,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { navigate } from "@/lib/router"
+import { Link } from "react-router-dom"
 import { useAuth } from "@/hooks/use-auth"
 import { getAttendanceStatus, checkIn, checkOut, type AttendanceStatus, type CheckOutResult } from "@/lib/attendance"
 import { WorkLogModal } from "@/components/work-log-modal"
@@ -41,7 +41,7 @@ export function NavMain({
   const [isConfirmOpen, setIsConfirmOpen] = React.useState(false)
   const [checkoutResult, setCheckoutResult] = React.useState<CheckOutResult | null>(null)
 
-  const isEmployee = auth.status === "authenticated" && auth.user.role === "employee"
+  const isEmployee = auth.status === "authenticated" && auth.user?.role === "employee"
 
   const fetchAttendanceStatus = React.useCallback(async () => {
     if (!isEmployee) return
@@ -143,16 +143,10 @@ export function NavMain({
                 isActive={activeTab === item.title}
                 asChild
               >
-                <a
-                  href={item.url}
-                  onClick={(e) => {
-                    e.preventDefault()
-                    navigate(item.url)
-                  }}
-                >
+                <Link to={item.url}>
                   {item.icon}
                   <span>{item.title}</span>
-                </a>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}

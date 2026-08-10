@@ -48,7 +48,7 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
 
 export default function WorkLogsPage() {
   const auth = useAuth()
-  const isAdmin = auth.status === "authenticated" && auth.user.role === "admin"
+  const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
 
   const [workLogs, setWorkLogs] = React.useState<WorkLog[]>([])
   const [employees, setEmployees] = React.useState<Employee[]>([])

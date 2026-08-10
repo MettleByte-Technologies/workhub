@@ -1,11 +1,6 @@
 /**
- * Simple client-side router utility.
- * Updates address bar and notifies path listeners.
+ * Route-to-Title configuration mapping.
  */
-export function navigate(url: string) {
-  window.history.pushState(null, "", url)
-  window.dispatchEvent(new Event("popstate"))
-}
 
 export const pathToTitle: Record<string, string> = {
   "/": "Dashboard",

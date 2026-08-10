@@ -1,111 +1,121 @@
-import * as React from "react"
+import { createBrowserRouter, RouterProvider, Navigate, Outlet } from "react-router-dom"
 import { useAuth } from "@/hooks/use-auth"
 import { AuthPage } from "@/app/auth/page"
-import DashboardPage from "@/app/dashboard/page"
-
-// ------------------------------------------------------------------
-// Route guard helpers
-// ------------------------------------------------------------------
-
-/**
- * Wraps a route that requires authentication.
- * Redirects to /login if the user is unauthenticated.
- */
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const auth = useAuth()
-
-  if (auth.status === "unauthenticated") {
-    window.location.replace("/login")
-    return null
-  }
-
-  // "loading" shouldn't occur since useAuth initializes synchronously,
-  // but guard it just in case.
-  if (auth.status === "loading") return null
-
-  return <>{children}</>
-}
-
-/**
- * Wraps a route that is only for guests (login / signup).
- * Redirects to / if the user is already authenticated.
- */
-function GuestRoute({ children }: { children: React.ReactNode }) {
-  const auth = useAuth()
-
-  if (auth.status === "authenticated") {
-    window.location.replace("/")
-    return null
-  }
-
-  if (auth.status === "loading") return null
-
-  return <>{children}</>
-}
-
 import OnboardingPage from "@/app/onboarding/page"
+import DashboardPage, { UnderConstruction } from "@/app/dashboard/page"
+import DashboardHome from "@/app/dashboard/dashboard-home"
+import EmployeesPage from "@/app/employees/page"
+import PayrollPage from "@/app/payroll/page"
+import HolidaysPage from "@/app/holidays/page"
+import LeavesPage from "@/app/leaves/page"
+import WorkLogsPage from "@/app/work-logs/page"
+import ProjectsPage from "@/app/projects/page"
+import TasksPage from "@/app/tasks/page"
+import SettingsPage from "@/app/settings/page"
 
 // ------------------------------------------------------------------
-// App — minimal path-based router (no react-router dependency)
+// Route guard layout components
 // ------------------------------------------------------------------
-export function App() {
-  const [path, setPath] = React.useState(window.location.pathname)
+
+function ProtectedLayout() {
   const auth = useAuth()
 
-  React.useEffect(() => {
-    const handlePopState = () => {
-      setPath(window.location.pathname)
-    }
-    window.addEventListener("popstate", handlePopState)
-    return () => {
-      window.removeEventListener("popstate", handlePopState)
-    }
-  }, [])
+  if (auth.status === "loading") return null
 
-  if (path === "/login") {
-    return (
-      <GuestRoute>
-        <AuthPage mode="login" />
-      </GuestRoute>
-    )
+  if (auth.status === "unauthenticated" || !auth.user) {
+    return <Navigate to="/login" replace />
   }
 
-  if (path === "/signup") {
-    return (
-      <GuestRoute>
-        <AuthPage mode="signup" />
-      </GuestRoute>
-    )
+  // Redirect logic for authenticated users who haven't completed onboarding
+  const needsOnboarding = auth.user.role === "employee" && !auth.user.onboardingCompleted
+  if (needsOnboarding) {
+    return <Navigate to="/onboarding" replace />
   }
 
-  // Redirect logic for authenticated users
+  return <Outlet />
+}
+
+function GuestLayout() {
+  const auth = useAuth()
+
+  if (auth.status === "loading") return null
+
   if (auth.status === "authenticated") {
-    const needsOnboarding = auth.user.role === "employee" && !auth.user.onboardingCompleted
-
-    if (needsOnboarding && path !== "/onboarding") {
-      window.location.replace("/onboarding")
-      return null
-    }
-
-    if (!needsOnboarding && path === "/onboarding") {
-      window.location.replace("/")
-      return null
-    }
+    return <Navigate to="/" replace />
   }
 
-  if (path === "/onboarding") {
-    return (
-      <ProtectedRoute>
-        <OnboardingPage />
-      </ProtectedRoute>
-    )
+  return <Outlet />
+}
+
+function OnboardingGuard() {
+  const auth = useAuth()
+
+  if (auth.status === "loading") return null
+
+  if (auth.status === "unauthenticated" || !auth.user) {
+    return <Navigate to="/login" replace />
   }
 
-  return (
-    <ProtectedRoute>
-      <DashboardPage currentPath={path} />
-    </ProtectedRoute>
-  )
+  const needsOnboarding = auth.user.role === "employee" && !auth.user.onboardingCompleted
+  if (!needsOnboarding) {
+    return <Navigate to="/" replace />
+  }
+
+  return <Outlet />
+}
+
+// ------------------------------------------------------------------
+// Router Configuration
+// ------------------------------------------------------------------
+
+const router = createBrowserRouter([
+  // Guest Routes (login, signup)
+  {
+    element: <GuestLayout />,
+    children: [
+      { path: "/login", element: <AuthPage mode="login" /> },
+      { path: "/signup", element: <AuthPage mode="signup" /> },
+    ],
+  },
+  // Onboarding Route
+  {
+    element: <OnboardingGuard />,
+    children: [
+      { path: "/onboarding", element: <OnboardingPage /> },
+    ],
+  },
+  // Protected Routes
+  {
+    element: <ProtectedLayout />,
+    children: [
+      {
+        path: "/",
+        element: <DashboardPage />,
+        children: [
+          { index: true, element: <Navigate to="/dashboard" replace /> },
+          { path: "dashboard", element: <DashboardHome /> },
+          { path: "employees", element: <EmployeesPage /> },
+          { path: "payroll/*", element: <PayrollPage /> },
+          { path: "holidays", element: <HolidaysPage /> },
+          { path: "leaves", element: <LeavesPage /> },
+          { path: "work-logs", element: <WorkLogsPage /> },
+          { path: "projects/*", element: <ProjectsPage /> },
+          { path: "tasks", element: <TasksPage /> },
+          { path: "settings/*", element: <SettingsPage /> },
+          { path: "invoice", element: <UnderConstruction title="Invoice" /> },
+          { path: "reports", element: <UnderConstruction title="Reports" /> },
+          { path: "pay-slips", element: <UnderConstruction title="Pay Slips" /> },
+        ],
+      },
+    ],
+  },
+  // Catch-all redirect to /
+  { path: "*", element: <Navigate to="/" replace /> },
+])
+
+export function App() {
+  return <RouterProvider router={router} />
 }
 
 export default App
+

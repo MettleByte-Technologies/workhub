@@ -136,7 +136,7 @@ export function ProjectLogsTab({ projectId }: ProjectLogsTabProps) {
           <FieldLabel htmlFor="date-range">Date Range</FieldLabel>
           <DateRangePicker
             value={dateRange}
-            onChange={setDateRange}
+            onChange={(range) => setDateRange(range || null)}
           />
         </Field>
 

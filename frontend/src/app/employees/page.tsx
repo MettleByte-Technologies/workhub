@@ -52,10 +52,17 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-import { getEmployees, inviteEmployee, getEmployeeById, updateEmployee, deleteEmployee, type Employee } from "@/lib/employees"
-import { getSalaryComponents, type SalaryComponent } from "@/lib/finance"
+import { type Employee } from "@/lib/employees"
 import { EmployeeTable } from "@/components/employee-table"
 import { inviteEmployeeSchema, updateEmployeeSchema } from "@/features/employees/employees.schema"
+import {
+  useEmployees,
+  useEmployeeDetails,
+  useInviteEmployee,
+  useUpdateEmployee,
+  useDeleteEmployee,
+} from "@/features/employees/hooks/use-employees"
+import { useSalaryComponents } from "@/features/finance/hooks/use-salary-components"
 
 function generateTemporaryPassword() {
   const lowercase = "abcdefghijklmnopqrstuvwxyz"
@@ -78,8 +85,6 @@ function generateTemporaryPassword() {
 }
 
 export default function EmployeesPage() {
-  const [employees, setEmployees] = React.useState<Employee[]>([])
-  const [isLoading, setIsLoading] = React.useState(true)
   const [isInviteOpen, setIsInviteOpen] = React.useState(false)
   const [tempPassword, setTempPassword] = React.useState("")
   const [copied, setCopied] = React.useState(false)
@@ -87,14 +92,11 @@ export default function EmployeesPage() {
 
   // --- Edit Mode States ---
   const [editEmployeeId, setEditEmployeeId] = React.useState<string | null>(null)
-  const [isModalLoading, setIsModalLoading] = React.useState(false)
 
   // --- Delete Mode States ---
   const [employeeToDelete, setEmployeeToDelete] = React.useState<Employee | null>(null)
-  const [isDeleting, setIsDeleting] = React.useState(false)
 
   // --- Salary Components allocation local states ---
-  const [availableComponents, setAvailableComponents] = React.useState<SalaryComponent[]>([])
   const [allocatedComponents, setAllocatedComponents] = React.useState<Array<{
     componentId: string
     name: string
@@ -103,6 +105,25 @@ export default function EmployeesPage() {
   const [selectedComponentId, setSelectedComponentId] = React.useState("")
   const [componentAmount, setComponentAmount] = React.useState("")
   const [allocationError, setAllocationError] = React.useState("")
+
+  // --- React Query Hooks ---
+  const { data: employeesData, isLoading: isEmployeesLoading, error: employeesError } = useEmployees()
+  const employees = React.useMemo(() => employeesData ?? [], [employeesData])
+  const isLoading = isEmployeesLoading
+
+  const { data: employeeDetails, isLoading: isDetailsLoading, error: detailsError } = useEmployeeDetails(editEmployeeId)
+  const isModalLoading = !!editEmployeeId && isDetailsLoading
+
+  const { data: salaryComponentsData, error: salaryComponentsError } = useSalaryComponents({ enabled: isInviteOpen })
+  const availableComponents = React.useMemo(() => {
+    const list = salaryComponentsData ?? []
+    return list.filter((c) => c.isActive)
+  }, [salaryComponentsData])
+
+  const inviteEmployeeMutation = useInviteEmployee()
+  const updateEmployeeMutation = useUpdateEmployee()
+  const deleteEmployeeMutation = useDeleteEmployee()
+  const isDeleting = deleteEmployeeMutation.isPending
 
   const {
     register,
@@ -121,36 +142,55 @@ export default function EmployeesPage() {
     },
   })
 
-  const fetchEmployees = React.useCallback(async () => {
-    setIsLoading(true)
-    try {
-      const data = await getEmployees()
-      setEmployees(data)
-    } catch (error) {
-      console.error(error)
+  // --- Error Toast Effects ---
+  React.useEffect(() => {
+    if (employeesError) {
+      console.error("Failed to load employees list:", employeesError)
       toast.error("Failed to load employees list")
-    } finally {
-      setIsLoading(false)
     }
-  }, [])
-
-  const fetchSalaryComponents = React.useCallback(async () => {
-    try {
-      const list = await getSalaryComponents()
-      setAvailableComponents(list.filter((c) => c.isActive))
-    } catch (error) {
-      console.error("Failed to load salary components:", error)
-    }
-  }, [])
+  }, [employeesError])
 
   React.useEffect(() => {
-    fetchEmployees()
-    fetchSalaryComponents()
-  }, [fetchEmployees, fetchSalaryComponents])
+    if (salaryComponentsError) {
+      console.error("Failed to load salary components:", salaryComponentsError)
+    }
+  }, [salaryComponentsError])
+
+  React.useEffect(() => {
+    if (detailsError) {
+      console.error("Failed to load employee details:", detailsError)
+      toast.error("Failed to load employee details")
+      setIsInviteOpen(false)
+      setEditEmployeeId(null)
+    }
+  }, [detailsError])
+
+  // --- Fetch detailed employee updates ---
+  React.useEffect(() => {
+    if (editEmployeeId && employeeDetails) {
+      reset({
+        email: employeeDetails.email,
+        firstName: employeeDetails.firstName,
+        lastName: employeeDetails.lastName,
+        designation: employeeDetails.designation || "",
+        joiningDate: employeeDetails.joiningDate ? employeeDetails.joiningDate.split("T")[0] : "",
+        salary: employeeDetails.salary || undefined,
+        password: "",
+      })
+      if (employeeDetails.components) {
+        setAllocatedComponents(
+          employeeDetails.components.map((c: any) => ({
+            componentId: c.componentId,
+            name: c.name,
+            amount: c.amount,
+          }))
+        )
+      }
+    }
+  }, [editEmployeeId, employeeDetails, reset])
 
   const handleOpenInvite = () => {
     setEditEmployeeId(null)
-    setIsModalLoading(false)
     const pw = generateTemporaryPassword()
     setTempPassword(pw)
     setCopied(false)
@@ -170,16 +210,15 @@ export default function EmployeesPage() {
     setIsInviteOpen(true)
   }
 
-  const handleOpenEdit = async (employee: Employee) => {
+  const handleOpenEdit = (employee: Employee) => {
     setEditEmployeeId(employee.id)
-    setIsModalLoading(true)
     setCopied(false)
     setAllocatedComponents([])
     setSelectedComponentId("")
     setComponentAmount("")
     setAllocationError("")
     
-    // Prefill what we have immediately to avoid visual lag
+    // Prefill immediately to avoid visual lag
     reset({
       email: employee.email,
       firstName: employee.firstName,
@@ -191,34 +230,6 @@ export default function EmployeesPage() {
     })
     
     setIsInviteOpen(true)
-    
-    try {
-      const details = await getEmployeeById(employee.id)
-      reset({
-        email: details.email,
-        firstName: details.firstName,
-        lastName: details.lastName,
-        designation: details.designation || "",
-        joiningDate: details.joiningDate ? details.joiningDate.split("T")[0] : "",
-        salary: details.salary || undefined,
-        password: "",
-      })
-      if (details.components) {
-        setAllocatedComponents(
-          details.components.map((c: any) => ({
-            componentId: c.componentId,
-            name: c.name,
-            amount: c.amount,
-          }))
-        )
-      }
-    } catch (error) {
-      console.error("Failed to load employee details:", error)
-      toast.error("Failed to load employee details")
-      setIsInviteOpen(false)
-    } finally {
-      setIsModalLoading(false)
-    }
   }
 
   const handleRegeneratePassword = () => {
@@ -288,10 +299,10 @@ export default function EmployeesPage() {
       }
 
       if (editEmployeeId) {
-        await updateEmployee(editEmployeeId, payload)
+        await updateEmployeeMutation.mutateAsync({ id: editEmployeeId, payload })
         toast.success("Employee updated successfully!")
       } else {
-        await inviteEmployee({
+        await inviteEmployeeMutation.mutateAsync({
           ...payload,
           email: data.email,
           password: data.password,
@@ -299,7 +310,6 @@ export default function EmployeesPage() {
         toast.success("Employee invited successfully!")
       }
       setIsInviteOpen(false)
-      fetchEmployees()
     } catch (error) {
       console.error(error)
       toast.error(error instanceof Error ? error.message : "Failed to save employee details")
@@ -308,17 +318,13 @@ export default function EmployeesPage() {
 
   const handleConfirmDelete = async () => {
     if (!employeeToDelete) return
-    setIsDeleting(true)
     try {
-      await deleteEmployee(employeeToDelete.id)
+      await deleteEmployeeMutation.mutateAsync(employeeToDelete.id)
       toast.success("Employee removed successfully!")
       setEmployeeToDelete(null)
-      fetchEmployees()
     } catch (error) {
       console.error(error)
       toast.error(error instanceof Error ? error.message : "Failed to remove employee")
-    } finally {
-      setIsDeleting(false)
     }
   }
 

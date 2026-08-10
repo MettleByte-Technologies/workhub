@@ -4,7 +4,6 @@ import axios from "axios"
 import {
   IconPlus,
   IconLoader,
-  IconClipboardList,
 } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"

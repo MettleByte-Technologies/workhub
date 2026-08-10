@@ -20,13 +20,9 @@ import {
   FieldError,
   FieldSet,
 } from "@/components/ui/field"
-import {
-  getProjectById,
-  createProject,
-  updateProject,
-  type Project,
-} from "@/lib/projects"
-import { getEmployees, type Employee } from "@/lib/employees"
+import { type Project } from "@/lib/projects"
+import { useEmployees } from "@/features/employees/hooks/use-employees"
+import { useProjectDetails, useCreateProject, useUpdateProject } from "@/features/projects/hooks/use-projects"
 import { projectFormSchema, type ProjectFormInput } from "@/features/projects/projects.schema"
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
@@ -65,9 +61,19 @@ export function ProjectFormDrawer({
   projectId = null,
   onSuccess,
 }: ProjectFormDrawerProps) {
-  const [employees, setEmployees] = React.useState<Employee[]>([])
-  const [isLoadingDetails, setIsLoadingDetails] = React.useState(false)
   const [projectStatus, setProjectStatus] = React.useState<Project["status"]>("planned")
+
+  // --- React Query Hooks ---
+  const { data: employeesData, error: employeesError } = useEmployees("active", { enabled: open })
+  const employees = React.useMemo(() => employeesData ?? [], [employeesData])
+
+  const { data: projectDetails, isLoading: isDetailsLoading, error: detailsError } = useProjectDetails(
+    open && projectId ? projectId : null
+  )
+  const isLoadingDetails = !!projectId && isDetailsLoading
+
+  const createProjectMutation = useCreateProject()
+  const updateProjectMutation = useUpdateProject()
 
   const {
     register,
@@ -92,48 +98,24 @@ export function ProjectFormDrawer({
   const watchedColor = watch("colorHex")
   const watchedMemberIds = watch("memberIds") || []
 
-  // Load Active Employees
+  // --- Fetch detailed project updates ---
   React.useEffect(() => {
-    const fetchEmployeesList = async () => {
-      try {
-        const list = await getEmployees("active")
-        setEmployees(list)
-      } catch (error) {
-        console.error("Failed to load employees list:", error)
-      }
+    if (open && projectId && projectDetails) {
+      setProjectStatus(projectDetails.status)
+      reset({
+        title: projectDetails.title,
+        description: projectDetails.description || "",
+        colorHex: projectDetails.colorHex || "#3B82F6",
+        startDate: projectDetails.startDate ? projectDetails.startDate.split("T")[0] : "",
+        endDate: projectDetails.endDate ? projectDetails.endDate.split("T")[0] : "",
+        memberIds: projectDetails.members.map((m) => m.employeeId),
+      })
     }
-    fetchEmployeesList()
-  }, [])
+  }, [open, projectId, projectDetails, reset])
 
-  // Load Project Details when in Edit Mode
+  // --- Reset to defaults in create mode when open changes ---
   React.useEffect(() => {
-    if (!open) return
-
-    if (projectId) {
-      const loadProject = async () => {
-        setIsLoadingDetails(true)
-        try {
-          const project = await getProjectById(projectId)
-          setProjectStatus(project.status)
-          reset({
-            title: project.title,
-            description: project.description || "",
-            colorHex: project.colorHex || "#3B82F6",
-            startDate: project.startDate ? project.startDate.split("T")[0] : "",
-            endDate: project.endDate ? project.endDate.split("T")[0] : "",
-            memberIds: project.members.map((m) => m.employeeId),
-          })
-        } catch (error) {
-          console.error(error)
-          toast.error("Failed to load project details for editing")
-          onOpenChange(false)
-        } finally {
-          setIsLoadingDetails(false)
-        }
-      }
-      loadProject()
-    } else {
-      // Create Mode default reset
+    if (open && !projectId) {
       setProjectStatus("planned")
       reset({
         title: "",
@@ -144,7 +126,22 @@ export function ProjectFormDrawer({
         memberIds: [],
       })
     }
-  }, [open, projectId, reset, onOpenChange])
+  }, [open, projectId, reset])
+
+  // --- Error handling effects ---
+  React.useEffect(() => {
+    if (employeesError) {
+      console.error("Failed to load employees list:", employeesError)
+    }
+  }, [employeesError])
+
+  React.useEffect(() => {
+    if (detailsError) {
+      console.error("Failed to load project details for editing:", detailsError)
+      toast.error("Failed to load project details for editing")
+      onOpenChange(false)
+    }
+  }, [detailsError, onOpenChange])
 
   const onFormSubmit = async (data: ProjectFormInput) => {
     try {
@@ -158,13 +155,16 @@ export function ProjectFormDrawer({
       }
 
       if (projectId) {
-        await updateProject(projectId, {
-          ...payload,
-          status: projectStatus,
+        await updateProjectMutation.mutateAsync({
+          id: projectId,
+          payload: {
+            ...payload,
+            status: projectStatus,
+          },
         })
         toast.success("Project updated successfully!")
       } else {
-        await createProject(payload)
+        await createProjectMutation.mutateAsync(payload)
         toast.success("Project created successfully!")
       }
 

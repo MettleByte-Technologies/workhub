@@ -60,15 +60,16 @@ import {
   AvatarGroupCount,
 } from "@/components/ui/avatar"
 import {
-  getProjects,
-  getProjectById,
-  deleteProject,
-  getProjectMembers,
   type Project,
-  type ProjectMemberDetail,
 } from "@/lib/projects"
+import {
+  useProjects,
+  useProjectDetails,
+  useProjectMembers,
+  useDeleteProject,
+} from "@/features/projects/hooks/use-projects"
 import { ProjectFormDrawer } from "@/components/project-form-drawer"
-import { navigate } from "@/lib/router"
+import { useNavigate, useLocation } from "react-router-dom"
 
 // Import modular tab components
 import { ProjectTasksTab } from "./project-tasks-tab"
@@ -86,9 +87,8 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
 }
 
 export default function ProjectsPage() {
-  const [projects, setProjects] = React.useState<Project[]>([])
-  const [isLoading, setIsLoading] = React.useState(true)
-
+  const navigate = useNavigate()
+  const location = useLocation()
   // Filtering states (for grid list)
   const [statusFilter, setStatusFilter] = React.useState<string>("all")
   const [searchQuery, setSearchQuery] = React.useState("")
@@ -99,17 +99,11 @@ export default function ProjectsPage() {
 
   // Delete Modal States
   const [projectToDelete, setProjectToDelete] = React.useState<Project | null>(null)
-  const [isDeleting, setIsDeleting] = React.useState(false)
-
-  // Project Details States
-  const [activeProject, setActiveProject] = React.useState<Project | null>(null)
-  const [detailedMembers, setDetailedMembers] = React.useState<ProjectMemberDetail[]>([])
-  const [isLoadingDetails, setIsLoadingDetails] = React.useState(false)
 
   // ------------------------------------------------------------------
   // Path-Based Routing Logic
   // ------------------------------------------------------------------
-  const currentPath = window.location.pathname
+  const currentPath = location.pathname
   const isDetailsPage = currentPath.startsWith("/projects/") && currentPath !== "/projects" && currentPath !== "/projects/"
   
   let routeProjectId: string | null = null
@@ -127,54 +121,45 @@ export default function ProjectsPage() {
     }
   }
 
-  // Load Projects Grid List
-  const fetchProjectsList = React.useCallback(async () => {
-    // Only load list if on list view
-    if (isDetailsPage) return
-    setIsLoading(true)
-    try {
-      const data = await getProjects({
-        status: statusFilter === "all" ? null : statusFilter,
-        search: searchQuery || null,
-      })
-      setProjects(data)
-    } catch (error) {
-      console.error(error)
-      toast.error(getErrorMessage(error, "Failed to load projects list"))
-    } finally {
-      setIsLoading(false)
-    }
-  }, [statusFilter, searchQuery, isDetailsPage])
+  // --- React Query Hooks ---
+  const { data: projectsData, isLoading: isProjectsLoading, error: projectsError } = useProjects({
+    status: statusFilter === "all" ? null : statusFilter,
+    search: searchQuery || null,
+  })
+  const projects = React.useMemo(() => projectsData ?? [], [projectsData])
+  const isLoading = isProjectsLoading
 
-  // Load Project Detail Page
-  const fetchProjectDetails = React.useCallback(async (id: string) => {
-    setIsLoadingDetails(true)
-    try {
-      const proj = await getProjectById(id)
-      setActiveProject(proj)
-      const members = await getProjectMembers(id)
-      setDetailedMembers(members)
-    } catch (error) {
-      console.error(error)
-      toast.error(getErrorMessage(error, "Failed to load project details"))
+  const { data: projectDetails, isLoading: isDetailsLoading, error: detailsError } = useProjectDetails(routeProjectId)
+  const activeProject = projectDetails ?? null
+  const isLoadingDetails = isDetailsLoading
+
+  const { data: projectMembersData, error: projectMembersError } = useProjectMembers(routeProjectId)
+  const detailedMembers = React.useMemo(() => projectMembersData ?? [], [projectMembersData])
+
+  const deleteProjectMutation = useDeleteProject()
+  const isDeleting = deleteProjectMutation.isPending
+
+  // --- Error Toast Effects ---
+  React.useEffect(() => {
+    if (projectsError) {
+      console.error("Failed to load projects list:", projectsError)
+      toast.error("Failed to load projects list")
+    }
+  }, [projectsError])
+
+  React.useEffect(() => {
+    if (detailsError) {
+      console.error("Failed to load project details:", detailsError)
+      toast.error("Failed to load project details")
       navigate("/projects")
-    } finally {
-      setIsLoadingDetails(false)
     }
-  }, [])
+  }, [detailsError, navigate])
 
   React.useEffect(() => {
-    fetchProjectsList()
-  }, [fetchProjectsList])
-
-  React.useEffect(() => {
-    if (routeProjectId) {
-      fetchProjectDetails(routeProjectId)
-    } else {
-      setActiveProject(null)
-      setDetailedMembers([])
+    if (projectMembersError) {
+      console.error("Failed to load project members:", projectMembersError)
     }
-  }, [routeProjectId, fetchProjectDetails])
+  }, [projectMembersError])
 
   // Open Create Drawer
   const handleOpenAdd = () => {
@@ -190,32 +175,23 @@ export default function ProjectsPage() {
 
   const handleConfirmDelete = async () => {
     if (!projectToDelete) return
-    setIsDeleting(true)
     try {
-      await deleteProject(projectToDelete.id)
+      await deleteProjectMutation.mutateAsync(projectToDelete.id)
       toast.success("Project deleted successfully!")
       setProjectToDelete(null)
       
       // If deleted project was the active view page, navigate back
       if (routeProjectId === projectToDelete.id) {
         navigate("/projects")
-      } else {
-        fetchProjectsList()
       }
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to delete project"))
-    } finally {
-      setIsDeleting(false)
     }
   }
 
   const handleFormSuccess = () => {
-    if (routeProjectId) {
-      fetchProjectDetails(routeProjectId)
-    } else {
-      fetchProjectsList()
-    }
+    // React Query handles automatic caching invalidation and refetching
   }
 
   const getStatusBadge = (status: Project["status"]) => {
@@ -339,7 +315,6 @@ export default function ProjectsPage() {
                   <ProjectMembersTab
                     projectId={routeProjectId}
                     members={detailedMembers}
-                    onRefresh={() => fetchProjectDetails(routeProjectId!)}
                   />
                 </TabsContent>
 

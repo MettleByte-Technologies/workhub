@@ -40,7 +40,7 @@ interface ProjectTasksTabProps {
 
 export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
   const auth = useAuth()
-  const isAdmin = auth.status === "authenticated" && auth.user.role === "admin"
+  const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
 
   const [tasks, setTasks] = React.useState<ProjectTask[]>([])
   const [isLoading, setIsLoading] = React.useState(true)

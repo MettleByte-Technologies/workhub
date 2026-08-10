@@ -21,7 +21,7 @@ import { Field, FieldLabel, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { DatePicker } from "@/components/date-picker"
-import { navigate } from "@/lib/router"
+import { useNavigate, useLocation } from "react-router-dom"
 import { getEmployeeProfile, updateEmployeeProfile, uploadFile } from "@/lib/employees"
 import { updateProfileRequestSchema, type UpdateProfileRequest } from "@/features/employees/employees.schema"
 import AccountSettings from "./components/account-settings"
@@ -45,11 +45,10 @@ const adminProfileSchema = z.object({
   photoUrl: z.string().url("Invalid photo URL").or(z.literal("")).or(z.null()).optional(),
 })
 
-interface SettingsPageProps {
-  currentPath?: string
-}
-
-export default function SettingsPage({ currentPath = "/settings" }: SettingsPageProps) {
+export default function SettingsPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const currentPath = location.pathname
   const activeTab = currentPath === "/settings/account" ? "account" : "profile"
 
   const auth = useAuth()

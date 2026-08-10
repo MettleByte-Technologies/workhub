@@ -36,11 +36,10 @@ import {
 } from "@/components/ui/select"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
-  addProjectMember,
-  removeProjectMember,
   type ProjectMemberDetail,
 } from "@/lib/projects"
-import { getEmployees, type Employee } from "@/lib/employees"
+import { useEmployees } from "@/features/employees/hooks/use-employees"
+import { useAddProjectMember, useRemoveProjectMember } from "@/features/projects/hooks/use-projects"
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
   if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
@@ -55,59 +54,52 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
 interface ProjectMembersTabProps {
   projectId: string
   members: ProjectMemberDetail[]
-  onRefresh: () => void
 }
 
-export function ProjectMembersTab({ projectId, members, onRefresh }: ProjectMembersTabProps) {
-  const [employees, setEmployees] = React.useState<Employee[]>([])
+export function ProjectMembersTab({ projectId, members }: ProjectMembersTabProps) {
   const [isAddMemberOpen, setIsAddMemberOpen] = React.useState(false)
   const [selectedEmployeeId, setSelectedEmployeeId] = React.useState("")
-  const [isAddingMember, setIsAddingMember] = React.useState(false)
   const [memberToRemove, setMemberToRemove] = React.useState<ProjectMemberDetail | null>(null)
-  const [isRemovingMember, setIsRemovingMember] = React.useState(false)
 
+  // --- React Query Hooks ---
+  const { data: employeesData, error: employeesError } = useEmployees("active", { enabled: isAddMemberOpen })
+  const employees = React.useMemo(() => employeesData ?? [], [employeesData])
+
+  const addProjectMemberMutation = useAddProjectMember()
+  const isAddingMember = addProjectMemberMutation.isPending
+
+  const removeProjectMemberMutation = useRemoveProjectMember()
+  const isRemovingMember = removeProjectMemberMutation.isPending
+
+  // --- Error handling effects ---
   React.useEffect(() => {
-    const fetchEmployeesList = async () => {
-      try {
-        const list = await getEmployees("active")
-        setEmployees(list)
-      } catch (error) {
-        console.error("Failed to load employees list:", error)
-      }
+    if (employeesError) {
+      console.error("Failed to load employees list:", employeesError)
     }
-    fetchEmployeesList()
-  }, [])
+  }, [employeesError])
 
   const handleAddMember = async () => {
     if (!projectId || !selectedEmployeeId) return
-    setIsAddingMember(true)
     try {
-      await addProjectMember(projectId, selectedEmployeeId)
+      await addProjectMemberMutation.mutateAsync({ projectId, employeeId: selectedEmployeeId })
       toast.success("Project member added successfully!")
       setIsAddMemberOpen(false)
       setSelectedEmployeeId("")
-      onRefresh()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to add project member"))
-    } finally {
-      setIsAddingMember(false)
     }
   }
 
   const handleConfirmRemoveMember = async () => {
     if (!projectId || !memberToRemove) return
-    setIsRemovingMember(true)
     try {
-      await removeProjectMember(projectId, memberToRemove.employeeId)
+      await removeProjectMemberMutation.mutateAsync({ projectId, employeeId: memberToRemove.employeeId })
       toast.success("Member removed from project!")
       setMemberToRemove(null)
-      onRefresh()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to remove member"))
-    } finally {
-      setIsRemovingMember(false)
     }
   }
 

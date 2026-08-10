@@ -64,7 +64,7 @@ export function AppSidebar({
 
   // This component is only rendered inside a ProtectedRoute so auth is
   // guaranteed to be "authenticated" here — but we handle the edge case anyway.
-  if (auth.status !== "authenticated") return null
+  if (auth.status !== "authenticated" || !auth.user) return null
 
   const { user, profile } = auth
   const navItems = user.role === "employee" ? employeeNavItems : adminNavItems
