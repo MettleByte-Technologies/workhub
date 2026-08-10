@@ -46,7 +46,7 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
 
 export default function TasksPage() {
   const auth = useAuth()
-  const isAdmin = auth.status === "authenticated" && auth.user.role === "admin"
+  const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
 
   const [tasks, setTasks] = React.useState<ProjectTask[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
@@ -178,7 +178,6 @@ export default function TasksPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 lg:px-6 py-4 md:py-6">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <IconClipboardList className="size-6 text-primary" />
             <h2 className="text-2xl font-bold tracking-tight text-foreground">Tasks</h2>
           </div>
           <p className="text-sm text-muted-foreground">

@@ -147,7 +147,6 @@ export default function HolidaysPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 lg:px-6 py-4 md:py-6">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <IconBeach className="size-6 text-primary" />
             <h2 className="text-2xl font-bold tracking-tight text-foreground">Holidays</h2>
           </div>
           <p className="text-sm text-muted-foreground">
