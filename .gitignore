@@ -12,7 +12,7 @@ out/
 .cache/
 
 .agents/
-files/
+/backend/files/
 skills-lock.json
 # Debug logs
 npm-debug.log*
