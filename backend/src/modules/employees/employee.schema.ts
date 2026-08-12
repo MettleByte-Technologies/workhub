@@ -7,7 +7,6 @@ export const inviteEmployeeSchema = z.object({
   lastName: z.string().min(1, 'Last name is required'),
   designation: z.string().min(1, 'Designation is required'),
   joiningDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid joining date format (YYYY-MM-DD)'),
-  salary: z.coerce.number().min(0, 'Salary must be a positive number'),
   components: z.array(
     z.object({
       componentId: z.string().uuid('Invalid component ID'),
@@ -70,7 +69,6 @@ export const updateEmployeeRequestSchema = z.object({
   lastName: z.string().min(1, 'Last name is required'),
   designation: z.string().min(1, 'Designation is required'),
   joiningDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid joining date format (YYYY-MM-DD)'),
-  salary: z.coerce.number().min(0, 'Salary must be a positive number'),
   components: z.array(
     z.object({
       componentId: z.string().uuid('Invalid component ID'),

@@ -2,16 +2,22 @@ import { Router } from 'express';
 import { LeaveRepository } from './leave.repository';
 import { LeaveService } from './leave.service';
 import { LeaveController } from './leave.controller';
+import { LeaveImportRepository } from './leave-import.repository';
+import { LeaveImportService } from './leave-import.service';
+import { LeaveImportController } from './leave-import.controller';
 import { authenticate } from '../../shared/middleware/authenticate';
 import { requireRole } from '../../shared/middleware/authorize';
 import { validateRequest } from '../../shared/middleware/validate-request';
 import { asyncHandler } from '../../shared/utils/async-handler';
+import { uploadCSV } from '../../shared/middleware/upload';
 import {
   createLeaveRequestSchema,
   updateLeaveRequestSchema,
   leaveIdParamSchema,
   getLeavesQuerySchema,
   bulkUpdateLeavesSchema,
+  importLeavesStartSchema,
+  importJobIdParamSchema,
 } from './leave.schema';
 
 const router = Router();
@@ -21,8 +27,34 @@ const repository = new LeaveRepository();
 const service = new LeaveService(repository);
 const controller = new LeaveController(service);
 
+const importRepository = new LeaveImportRepository();
+const importService = new LeaveImportService(importRepository);
+const importController = new LeaveImportController(importService);
+
 // Authenticated route middleware
 router.use(authenticate);
+
+// --- Bulk CSV Import Routes (Admin Only) ---
+router.post(
+  '/import/upload',
+  requireRole('admin'),
+  uploadCSV.single('file'),
+  asyncHandler(importController.uploadCSV)
+);
+
+router.post(
+  '/import/start',
+  requireRole('admin'),
+  validateRequest({ body: importLeavesStartSchema }),
+  asyncHandler(importController.startImport)
+);
+
+router.get(
+  '/import/jobs/:id',
+  requireRole('admin'),
+  validateRequest({ params: importJobIdParamSchema }),
+  asyncHandler(importController.getJobStatus)
+);
 
 // GET /api/leaves - Retrieve leaves lists (Admins get all company leaves, Employees get their own)
 router.get(

@@ -9,7 +9,6 @@ export const inviteEmployeeSchema = z.object({
   joiningDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
-  salary: z.coerce.number().min(0, "Salary must be a positive number"),
 })
 
 export const updateEmployeeSchema = z.object({
@@ -20,7 +19,6 @@ export const updateEmployeeSchema = z.object({
   joiningDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
-  salary: z.coerce.number().min(0, "Salary must be a positive number"),
 })
 
 export const completeOnboardingSchema = z.object({
@@ -29,6 +27,9 @@ export const completeOnboardingSchema = z.object({
     .min(1, "Bank account number is required")
     .max(35, "Bank account number must be at most 35 characters")
     .regex(/^[a-zA-Z0-9]+$/, "Bank account number must be alphanumeric"),
+  confirmBankAccountNo: z
+    .string()
+    .min(1, "Confirm bank account number is required"),
   ifscCode: z
     .string()
     .min(1, "IFSC code is required")
@@ -60,6 +61,9 @@ export const completeOnboardingSchema = z.object({
     .regex(/^\d*$/, "Beneficiary mobile number must contain only numeric digits")
     .optional()
     .or(z.literal("")),
+}).refine((data) => data.bankAccountNo === data.confirmBankAccountNo, {
+  message: "Bank account numbers do not match",
+  path: ["confirmBankAccountNo"],
 })
 
 export type InviteEmployeeInput = z.infer<typeof inviteEmployeeSchema>

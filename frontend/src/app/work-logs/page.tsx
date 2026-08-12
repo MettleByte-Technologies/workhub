@@ -27,14 +27,16 @@ import { useAuth } from "@/hooks/use-auth"
 import { DateRangePicker } from "@/components/date-range-picker"
 import type { DateRange } from "react-day-picker"
 import {
-  getWorkLogs,
-  deleteWorkLog,
-  bulkUpdateWorkLogs,
   type WorkLog,
 } from "@/lib/work-logs"
-import { getEmployees, type Employee } from "@/lib/employees"
+import { useEmployees } from "@/features/employees/hooks/use-employees"
 import { WorkLogTable } from "@/components/work-log-table"
 import { WorkLogModal } from "@/components/work-log-modal"
+import {
+  useWorkLogs,
+  useDeleteWorkLog,
+  useBulkUpdateWorkLogs,
+} from "@/features/work-logs/hooks/use-work-logs"
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
   if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
@@ -49,10 +51,6 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
 export default function WorkLogsPage() {
   const auth = useAuth()
   const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
-
-  const [workLogs, setWorkLogs] = React.useState<WorkLog[]>([])
-  const [employees, setEmployees] = React.useState<Employee[]>([])
-  const [isLoading, setIsLoading] = React.useState(true)
 
   // Filters State
   const [statusFilter, setStatusFilter] = React.useState<string>("all")
@@ -90,7 +88,6 @@ export default function WorkLogsPage() {
   const [logToApprove, setLogToApprove] = React.useState<WorkLog | null>(null)
   const [logToReject, setLogToReject] = React.useState<WorkLog | null>(null)
   const [logToDelete, setLogToDelete] = React.useState<WorkLog | null>(null)
-  const [isActionLoading, setIsActionLoading] = React.useState(false)
 
   const selectedIds = React.useMemo(() => {
     return Object.keys(rowSelection).filter((key) => rowSelection[key])
@@ -101,50 +98,50 @@ export default function WorkLogsPage() {
     setRowSelection({})
   }, [statusFilter, selectedEmployeeId, fromDate, toDate])
 
-  const fetchWorkLogs = React.useCallback(async () => {
-    setIsLoading(true)
-    try {
-      let empIdParam: string | null = null
-      if (!isAdmin) {
-        empIdParam = auth.profile?.employeeId || null
-      } else {
-        empIdParam = selectedEmployeeId === "all" ? null : selectedEmployeeId
-      }
+  // --- React Query Hooks ---
+  const { data: employeesData, error: employeesError } = useEmployees("active", { enabled: isAdmin })
+  const employees = React.useMemo(() => employeesData ?? [], [employeesData])
 
-      const { logs } = await getWorkLogs({
-        employeeId: empIdParam,
-        fromDate: fromDate || null,
-        toDate: toDate || null,
-        status: statusFilter === "all" ? null : statusFilter,
-        limit: 100, // Fetch list for display
-        offset: 0,
-      })
-      setWorkLogs(logs)
-    } catch (error) {
-      console.error(error)
-      toast.error(getErrorMessage(error, "Failed to load work logs"))
-    } finally {
-      setIsLoading(false)
+  const empIdParam = React.useMemo(() => {
+    if (!isAdmin) {
+      return auth.profile?.employeeId || null
     }
-  }, [isAdmin, selectedEmployeeId, fromDate, toDate, statusFilter, auth.profile])
+    return selectedEmployeeId === "all" ? null : selectedEmployeeId
+  }, [isAdmin, selectedEmployeeId, auth.profile])
 
-  const fetchEmployeesList = React.useCallback(async () => {
-    if (!isAdmin) return
-    try {
-      const list = await getEmployees()
-      setEmployees(list)
-    } catch (error) {
-      console.error("Failed to load employees list:", error)
+  const workLogsParams = React.useMemo(() => ({
+    employeeId: empIdParam,
+    fromDate: fromDate || null,
+    toDate: toDate || null,
+    status: statusFilter === "all" ? null : statusFilter,
+    limit: 100,
+    offset: 0,
+  }), [empIdParam, fromDate, toDate, statusFilter])
+
+  const { data: workLogsData, isLoading: isLogsLoading, error: logsError } = useWorkLogs(
+    workLogsParams,
+    { enabled: isAdmin || !!auth.profile?.employeeId }
+  )
+  const workLogs = React.useMemo(() => workLogsData?.logs ?? [], [workLogsData])
+  const isLoading = isLogsLoading
+
+  const deleteWorkLogMutation = useDeleteWorkLog()
+  const bulkUpdateWorkLogsMutation = useBulkUpdateWorkLogs()
+  const isActionLoading = deleteWorkLogMutation.isPending || bulkUpdateWorkLogsMutation.isPending
+
+  // --- Error Toast Effects ---
+  React.useEffect(() => {
+    if (logsError) {
+      console.error("Failed to load work logs:", logsError)
+      toast.error("Failed to load work logs")
     }
-  }, [isAdmin])
+  }, [logsError])
 
   React.useEffect(() => {
-    fetchWorkLogs()
-  }, [fetchWorkLogs])
-
-  React.useEffect(() => {
-    fetchEmployeesList()
-  }, [fetchEmployeesList])
+    if (employeesError) {
+      console.error("Failed to load employees list:", employeesError)
+    }
+  }, [employeesError])
 
   // Action Triggers
   const handleOpenCreate = () => {
@@ -167,83 +164,63 @@ export default function WorkLogsPage() {
 
   const handleConfirmApprove = async () => {
     if (!logToApprove) return
-    setIsActionLoading(true)
     try {
-      await bulkUpdateWorkLogs([logToApprove.workLogId], "approved")
+      await bulkUpdateWorkLogsMutation.mutateAsync({ ids: [logToApprove.workLogId], action: "approved" })
       toast.success("Work log approved successfully!")
       setLogToApprove(null)
-      fetchWorkLogs()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to approve work log"))
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
   const handleConfirmReject = async () => {
     if (!logToReject) return
-    setIsActionLoading(true)
     try {
-      await bulkUpdateWorkLogs([logToReject.workLogId], "rejected")
+      await bulkUpdateWorkLogsMutation.mutateAsync({ ids: [logToReject.workLogId], action: "rejected" })
       toast.success("Work log rejected successfully!")
       setLogToReject(null)
-      fetchWorkLogs()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to reject work log"))
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
   const handleConfirmDelete = async () => {
     if (!logToDelete) return
-    setIsActionLoading(true)
     try {
-      await deleteWorkLog(logToDelete.workLogId)
+      await deleteWorkLogMutation.mutateAsync(logToDelete.workLogId)
       toast.success("Work log deleted successfully!")
       setLogToDelete(null)
-      fetchWorkLogs()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to delete work log"))
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
   const handleConfirmBulkApprove = async () => {
     if (selectedIds.length === 0) return
-    setIsActionLoading(true)
     try {
-      await bulkUpdateWorkLogs(selectedIds, "approved")
+      await bulkUpdateWorkLogsMutation.mutateAsync({ ids: selectedIds, action: "approved" })
       toast.success(`Approved ${selectedIds.length} work logs!`)
       setRowSelection({})
       setIsBulkApproveOpen(false)
-      fetchWorkLogs()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to bulk approve work logs"))
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
   const handleConfirmBulkReject = async () => {
     if (selectedIds.length === 0) return
-    setIsActionLoading(true)
     try {
-      await bulkUpdateWorkLogs(selectedIds, "rejected")
+      await bulkUpdateWorkLogsMutation.mutateAsync({ ids: selectedIds, action: "rejected" })
       toast.success(`Rejected ${selectedIds.length} work logs!`)
       setRowSelection({})
       setIsBulkRejectOpen(false)
-      fetchWorkLogs()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to bulk reject work logs"))
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
@@ -350,7 +327,7 @@ export default function WorkLogsPage() {
         onOpenChange={setIsModalOpen}
         mode={modalMode}
         workLogId={selectedWorkLogId}
-        onSuccess={fetchWorkLogs}
+        onSuccess={() => {}}
       />
 
       {/* Single Approve Modal */}

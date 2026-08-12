@@ -52,3 +52,23 @@ export type LeaveIdParam = z.infer<typeof leaveIdParamSchema>;
 export type GetLeavesQuery = z.infer<typeof getLeavesQuerySchema>;
 export type LeaveResponse = z.infer<typeof leaveResponseSchema>;
 export type BulkUpdateLeaves = z.infer<typeof bulkUpdateLeavesSchema>;
+
+// CSV Import Schemas
+export const importLeavesStartSchema = z.object({
+  fileKey: z.string().min(1, 'File key is required'),
+  mappings: z.object({
+    email: z.string().min(1, 'Email column mapping is required'),
+    fromDate: z.string().min(1, 'From Date column mapping is required'),
+    toDate: z.string().min(1, 'To Date column mapping is required'),
+    totalDays: z.string().optional().nullable(),
+    reason: z.string().optional().nullable(),
+  }),
+});
+
+export const importJobIdParamSchema = z.object({
+  id: z.string().uuid('Invalid import job ID format'),
+});
+
+export type ImportLeavesStartRequest = z.infer<typeof importLeavesStartSchema>;
+export type ImportJobIdParam = z.infer<typeof importJobIdParamSchema>;
+

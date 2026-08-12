@@ -23,15 +23,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useAuth } from "@/hooks/use-auth"
-import { getEmployees, type Employee } from "@/lib/employees"
+import { useEmployees } from "@/features/employees/hooks/use-employees"
 import { TaskTable } from "@/components/task-table"
 import { TaskFormDrawer } from "@/components/task-form-drawer"
 import {
-  getTasks,
-  deleteTask,
-  updateTaskStatus,
   type ProjectTask,
 } from "@/lib/tasks"
+import {
+  useTasks,
+  useDeleteTask,
+  useUpdateTaskStatus,
+} from "@/features/tasks/hooks/use-tasks"
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
   if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
@@ -47,23 +49,18 @@ export default function TasksPage() {
   const auth = useAuth()
   const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
 
-  const [tasks, setTasks] = React.useState<ProjectTask[]>([])
-  const [isLoading, setIsLoading] = React.useState(true)
-
   // Backend Filters State
   const [statusFilter, setStatusFilter] = React.useState("all")
   const [priorityFilter, setPriorityFilter] = React.useState("all")
   const [selectedEmployeeId, setSelectedEmployeeId] = React.useState("all")
   
   // Loaded lists
-  const [employees, setEmployees] = React.useState<Employee[]>([])
   const [currentEmployeeId, setCurrentEmployeeId] = React.useState<string | null>(null)
 
   // Drawer / Dialog States
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false)
   const [activeTaskId, setActiveTaskId] = React.useState<string | null>(null)
   const [taskToDelete, setTaskToDelete] = React.useState<string | null>(null)
-  const [isDeleting, setIsDeleting] = React.useState(false)
 
   // Load employee profile context (if not admin)
   React.useEffect(() => {
@@ -72,60 +69,49 @@ export default function TasksPage() {
     }
   }, [auth, isAdmin])
 
-  // Load employees list (if admin)
+  // --- React Query Hooks ---
+  const { data: employeesData, error: employeesError } = useEmployees("active", { enabled: isAdmin })
+  const employees = React.useMemo(() => employeesData ?? [], [employeesData])
+
+  const assigneeIdParam = isAdmin
+    ? selectedEmployeeId === "all"
+      ? null
+      : selectedEmployeeId
+    : currentEmployeeId
+
+  const tasksParams = React.useMemo(() => ({
+    status: statusFilter === "all" ? null : statusFilter,
+    priority: priorityFilter === "all" ? null : priorityFilter,
+    assigneeId: assigneeIdParam,
+    limit: 100,
+    offset: 0,
+  }), [statusFilter, priorityFilter, assigneeIdParam])
+
+  const { data: tasksData, isLoading: isTasksLoading, error: tasksError } = useTasks(
+    tasksParams,
+    { enabled: isAdmin || !!currentEmployeeId }
+  )
+  const tasks = React.useMemo(() => tasksData?.tasks ?? [], [tasksData])
+  const isLoading = isTasksLoading
+
+  const deleteTaskMutation = useDeleteTask()
+  const isDeleting = deleteTaskMutation.isPending
+
+  const updateTaskStatusMutation = useUpdateTaskStatus()
+
+  // --- Error Toast Effects ---
   React.useEffect(() => {
-    if (isAdmin) {
-      const loadEmployees = async () => {
-        try {
-          const list = await getEmployees()
-          setEmployees(list)
-        } catch (error) {
-          console.error("Failed to load employees list:", error)
-        }
-      }
-      loadEmployees()
+    if (tasksError) {
+      console.error("Failed to load tasks:", tasksError)
+      toast.error("Failed to load tasks")
     }
-  }, [isAdmin])
-
-  // Fetch Tasks list
-  const fetchTasksList = React.useCallback(async () => {
-    if (!isAdmin && !currentEmployeeId) return
-
-    setIsLoading(true)
-    try {
-      const assigneeIdParam = isAdmin
-        ? selectedEmployeeId === "all"
-          ? null
-          : selectedEmployeeId
-        : currentEmployeeId
-
-      const params = {
-        status: statusFilter === "all" ? null : statusFilter,
-        priority: priorityFilter === "all" ? null : priorityFilter,
-        assigneeId: assigneeIdParam,
-        limit: 100, // Fetch up to 100 tasks to allow client-side pagination/filtering
-        offset: 0,
-      }
-
-      const data = await getTasks(params)
-      setTasks(data.tasks)
-    } catch (error) {
-      console.error(error)
-      toast.error(getErrorMessage(error, "Failed to load tasks"))
-    } finally {
-      setIsLoading(false)
-    }
-  }, [
-    isAdmin,
-    currentEmployeeId,
-    selectedEmployeeId,
-    statusFilter,
-    priorityFilter,
-  ])
+  }, [tasksError])
 
   React.useEffect(() => {
-    fetchTasksList()
-  }, [fetchTasksList])
+    if (employeesError) {
+      console.error("Failed to load employees list:", employeesError)
+    }
+  }, [employeesError])
 
   // Handlers
   const handleOpenCreate = () => {
@@ -140,17 +126,13 @@ export default function TasksPage() {
 
   const handleConfirmDelete = async () => {
     if (!taskToDelete) return
-    setIsDeleting(true)
     try {
-      await deleteTask(taskToDelete)
+      await deleteTaskMutation.mutateAsync(taskToDelete)
       toast.success("Task deleted successfully!")
       setTaskToDelete(null)
-      fetchTasksList()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to delete task"))
-    } finally {
-      setIsDeleting(false)
     }
   }
 
@@ -159,12 +141,8 @@ export default function TasksPage() {
     newStatus: ProjectTask["status"]
   ) => {
     try {
-      await updateTaskStatus(taskId, newStatus)
+      await updateTaskStatusMutation.mutateAsync({ id: taskId, status: newStatus })
       toast.success("Task status updated!")
-      // Optimistically update locally
-      setTasks((prev) =>
-        prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
-      )
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to update task status"))
@@ -269,7 +247,7 @@ export default function TasksPage() {
         projectId={null}
         taskId={activeTaskId}
         members={[]}
-        onSuccess={fetchTasksList}
+        onSuccess={() => {}}
       />
 
       {/* Delete Confirmation Dialog */}

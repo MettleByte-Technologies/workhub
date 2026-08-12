@@ -44,6 +44,7 @@ export const salaryComponentSchema = z.object({
   releaseMonth: z.coerce.number().int().min(1, "Month must be between 1 and 12").max(12, "Month must be between 1 and 12").optional().nullable(),
   isInformational: z.boolean().default(false),
   isActive: z.boolean().optional(),
+  isBasic: z.boolean().default(false),
 }).refine(
   (data) => {
     if (data.schedule === "annual") {
@@ -54,6 +55,17 @@ export const salaryComponentSchema = z.object({
   {
     message: "Release month is required for annual schedule",
     path: ["releaseMonth"],
+  }
+).refine(
+  (data) => {
+    if (data.isBasic) {
+      return data.category === "addition" && data.schedule === "every_month"
+    }
+    return true
+  },
+  {
+    message: "Basic salary component must be an addition with an every month schedule",
+    path: ["isBasic"],
   }
 )
 

@@ -8,6 +8,7 @@ export interface DbSalaryComponentRow {
   release_month: number | null;
   is_active: boolean;
   is_informational: boolean;
+  is_basic: boolean;
 }
 
 export interface ISalaryComponentRepository {
@@ -19,6 +20,7 @@ export interface ISalaryComponentRepository {
     schedule: 'every_month' | 'annual',
     releaseMonth: number | null,
     isInformational: boolean,
+    isBasic: boolean,
     userId: string
   ): Promise<string>;
   updateSalaryComponent(
@@ -29,6 +31,7 @@ export interface ISalaryComponentRepository {
     releaseMonth: number | null,
     isActive: boolean,
     isInformational: boolean,
+    isBasic: boolean,
     userId: string
   ): Promise<void>;
   deleteSalaryComponent(id: string, userId: string): Promise<void>;
@@ -50,6 +53,7 @@ export class SalaryComponentRepository implements ISalaryComponentRepository {
     schedule: 'every_month' | 'annual',
     releaseMonth: number | null,
     isInformational: boolean,
+    isBasic: boolean,
     userId: string
   ): Promise<string> {
     interface Result {
@@ -57,7 +61,7 @@ export class SalaryComponentRepository implements ISalaryComponentRepository {
     }
     const results = await callProcedure<Result>(
       'sp_add_salary_component',
-      [companyId, name, category, schedule, releaseMonth, userId, isInformational],
+      [companyId, name, category, schedule, releaseMonth, userId, isInformational, isBasic],
       { type: 'procedure', outParamsCount: 1 }
     );
     const result = results[0];
@@ -75,11 +79,12 @@ export class SalaryComponentRepository implements ISalaryComponentRepository {
     releaseMonth: number | null,
     isActive: boolean,
     isInformational: boolean,
+    isBasic: boolean,
     userId: string
   ): Promise<void> {
     await callProcedure(
       'sp_update_salary_component',
-      [id, name, category, schedule, releaseMonth, isActive, isInformational, userId],
+      [id, name, category, schedule, releaseMonth, isActive, isInformational, isBasic, userId],
       { type: 'procedure', outParamsCount: 0 }
     );
   }

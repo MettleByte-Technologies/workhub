@@ -25,15 +25,15 @@ import {
   FieldSet,
 } from "@/components/ui/field"
 import {
-  getTaskById,
-  createTask,
-  updateTask,
-  updateTaskAssignees,
-} from "@/lib/tasks"
+  useTaskDetails,
+  useCreateTask,
+  useUpdateTask,
+  useUpdateTaskAssignees,
+} from "@/features/tasks/hooks/use-tasks"
 import {
-  getProjects,
-  getProjectMembers,
-} from "@/lib/projects"
+  useProjects,
+  useProjectMembers,
+} from "@/features/projects/hooks/use-projects"
 import { taskFormSchema, type TaskFormInput } from "@/features/tasks/tasks.schema"
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
@@ -71,10 +71,32 @@ export function TaskFormDrawer({
   onSuccess,
 }: TaskFormDrawerProps) {
   const isEditing = !!taskId
-  const [isLoadingDetails, setIsLoadingDetails] = React.useState(false)
-  const [localMembers, setLocalMembers] = React.useState<TaskMember[]>(members)
-  const [projects, setProjects] = React.useState<any[]>([])
   const [selectedProjectId, setSelectedProjectId] = React.useState<string>("")
+
+  // --- React Query Hooks ---
+  const isGlobalCreate = open && !projectId && !taskId
+  const { data: projectsData, error: projectsError } = useProjects(undefined, { enabled: isGlobalCreate })
+  const projects = React.useMemo(() => projectsData ?? [], [projectsData])
+
+  const { data: taskDetails, isLoading: isDetailsLoading, error: detailsError } = useTaskDetails(
+    open && taskId ? taskId : null
+  )
+  const isLoadingDetails = !!taskId && isDetailsLoading
+
+  const activeFormProjectId = projectId || selectedProjectId || (taskDetails?.projectId ?? null)
+  const { data: projectMembersData, error: projectMembersError } = useProjectMembers(
+    open ? activeFormProjectId : null
+  )
+  const localMembers = React.useMemo(() => {
+    if (projectId && members && members.length > 0) {
+      return members
+    }
+    return projectMembersData ?? []
+  }, [projectId, members, projectMembersData])
+
+  const createTaskMutation = useCreateTask()
+  const updateTaskMutation = useUpdateTask()
+  const updateTaskAssigneesMutation = useUpdateTaskAssignees()
 
   const {
     register,
@@ -98,69 +120,24 @@ export function TaskFormDrawer({
 
   const watchedAssigneeIds = watch("assigneeIds") || []
 
-  // Load projects list if in global creation mode (no projectId or taskId specified)
+  // --- Reset forms for Edit Mode ---
   React.useEffect(() => {
-    if (open && !projectId && !taskId) {
-      const loadProjects = async () => {
-        try {
-          const list = await getProjects()
-          setProjects(list)
-        } catch (error) {
-          console.error("Failed to load projects list:", error)
-        }
-      }
-      loadProjects()
+    if (open && taskId && taskDetails) {
+      reset({
+        name: taskDetails.name,
+        description: taskDetails.description || "",
+        priority: taskDetails.priority,
+        status: taskDetails.status,
+        dueDate: taskDetails.dueDate ? taskDetails.dueDate.split("T")[0] : "",
+        assigneeIds: taskDetails.assignees.map((a) => a.employeeId),
+      })
     }
-  }, [open, projectId, taskId])
+  }, [open, taskId, taskDetails, reset])
 
-  // Load project members when chosen project changes (in global creation mode)
+  // --- Reset forms for Create Mode ---
   React.useEffect(() => {
-    if (open && !projectId && !taskId && selectedProjectId) {
-      const loadMembers = async () => {
-        try {
-          const list = await getProjectMembers(selectedProjectId)
-          setLocalMembers(list)
-        } catch (error) {
-          console.error("Failed to load project members:", error)
-        }
-      }
-      loadMembers()
-    }
-  }, [open, projectId, taskId, selectedProjectId])
-
-  // Load task details when in edit mode
-  React.useEffect(() => {
-    if (!open) return
-
-    if (taskId) {
-      const loadTask = async () => {
-        setIsLoadingDetails(true)
-        try {
-          const task = await getTaskById(taskId)
-          // Fetch members for this task's project
-          const list = await getProjectMembers(task.projectId)
-          setLocalMembers(list)
-          reset({
-            name: task.name,
-            description: task.description || "",
-            priority: task.priority,
-            status: task.status,
-            dueDate: task.dueDate ? task.dueDate.split("T")[0] : "",
-            assigneeIds: task.assignees.map((a) => a.employeeId),
-          })
-        } catch (error) {
-          console.error(error)
-          toast.error("Failed to load task details for editing")
-          onOpenChange(false)
-        } finally {
-          setIsLoadingDetails(false)
-        }
-      }
-      loadTask()
-    } else {
-      // Create mode defaults
+    if (open && !taskId) {
       setSelectedProjectId("")
-      setLocalMembers(members)
       reset({
         name: "",
         description: "",
@@ -170,25 +147,49 @@ export function TaskFormDrawer({
         assigneeIds: [],
       })
     }
-  }, [open, taskId, reset, onOpenChange, members])
+  }, [open, taskId, reset])
+
+  // --- Error handling effects ---
+  React.useEffect(() => {
+    if (detailsError) {
+      console.error("Failed to load task details for editing:", detailsError)
+      toast.error("Failed to load task details for editing")
+      onOpenChange(false)
+    }
+  }, [detailsError, onOpenChange])
+
+  React.useEffect(() => {
+    if (projectsError) {
+      console.error("Failed to load projects list:", projectsError)
+    }
+  }, [projectsError])
+
+  React.useEffect(() => {
+    if (projectMembersError) {
+      console.error("Failed to load project members:", projectMembersError)
+    }
+  }, [projectMembersError])
 
   const onFormSubmit = async (data: TaskFormInput) => {
     try {
       if (isEditing) {
         // Update task details
-        await updateTask(taskId!, {
-          name: data.name,
-          description: data.description || null,
-          priority: data.priority,
-          status: data.status || "todo",
-          dueDate: data.dueDate || null,
+        await updateTaskMutation.mutateAsync({
+          id: taskId!,
+          payload: {
+            name: data.name,
+            description: data.description || null,
+            priority: data.priority,
+            status: data.status || "todo",
+            dueDate: data.dueDate || null,
+          },
         })
 
         // Update assignees separately
-        await updateTaskAssignees(
-          taskId!,
-          data.assigneeIds && data.assigneeIds.length > 0 ? data.assigneeIds : []
-        )
+        await updateTaskAssigneesMutation.mutateAsync({
+          id: taskId!,
+          assigneeIds: data.assigneeIds && data.assigneeIds.length > 0 ? data.assigneeIds : [],
+        })
 
         toast.success("Task updated successfully!")
       } else {
@@ -198,16 +199,13 @@ export function TaskFormDrawer({
           return
         }
 
-        await createTask({
+        await createTaskMutation.mutateAsync({
           projectId: finalProjectId,
           name: data.name,
           description: data.description || null,
           priority: data.priority,
           dueDate: data.dueDate || null,
-          assigneeIds:
-            data.assigneeIds && data.assigneeIds.length > 0
-              ? data.assigneeIds
-              : null,
+          assigneeIds: data.assigneeIds && data.assigneeIds.length > 0 ? data.assigneeIds : null,
         })
         toast.success("Task created successfully!")
       }

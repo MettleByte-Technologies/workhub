@@ -167,6 +167,7 @@ export interface SalaryComponent {
   releaseMonth: number | null
   isActive: boolean
   isInformational: boolean
+  isBasic: boolean
 }
 
 export async function getSalaryComponents(): Promise<SalaryComponent[]> {
@@ -183,6 +184,7 @@ export async function createSalaryComponent(payload: {
   schedule: "every_month" | "annual"
   releaseMonth: number | null
   isInformational: boolean
+  isBasic: boolean
 }): Promise<void> {
   await apiClient.post("/salary-components", payload)
 }
@@ -196,6 +198,7 @@ export async function updateSalaryComponent(
     releaseMonth: number | null
     isActive: boolean
     isInformational: boolean
+    isBasic: boolean
   }
 ): Promise<void> {
   await apiClient.put(`/salary-components/${id}`, payload)

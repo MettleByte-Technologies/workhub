@@ -174,7 +174,6 @@ export default function EmployeesPage() {
         lastName: employeeDetails.lastName,
         designation: employeeDetails.designation || "",
         joiningDate: employeeDetails.joiningDate ? employeeDetails.joiningDate.split("T")[0] : "",
-        salary: employeeDetails.salary || undefined,
         password: "",
       })
       if (employeeDetails.components) {
@@ -204,7 +203,6 @@ export default function EmployeesPage() {
       lastName: "",
       designation: "",
       joiningDate: new Date().toISOString().split("T")[0],
-      salary: undefined,
       password: pw,
     })
     setIsInviteOpen(true)
@@ -225,7 +223,6 @@ export default function EmployeesPage() {
       lastName: employee.lastName,
       designation: employee.designation || "",
       joiningDate: employee.joiningDate ? employee.joiningDate.split("T")[0] : "",
-      salary: employee.salary || undefined,
       password: "",
     })
     
@@ -286,12 +283,11 @@ export default function EmployeesPage() {
 
   const onFormSubmit = async (data: any) => {
     try {
-      const payload = {
+      const payload: any = {
         firstName: data.firstName,
         lastName: data.lastName,
         designation: data.designation,
         joiningDate: data.joiningDate,
-        salary: Number(data.salary),
         components: allocatedComponents.map((c) => ({
           componentId: c.componentId,
           amount: c.amount,
@@ -502,19 +498,8 @@ export default function EmployeesPage() {
                       />
                     </div>
 
-                    <div className={editEmployeeId ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
-                      <Field>
-                        <FieldLabel htmlFor="invite-salary">Salary (Annual)</FieldLabel>
-                        <Input
-                          id="invite-salary"
-                          type="number"
-                          placeholder="60000"
-                          {...register("salary")}
-                        />
-                        {errors.salary && <FieldError>{String(errors.salary.message)}</FieldError>}
-                      </Field>
-
-                      {!editEmployeeId && (
+                    {!editEmployeeId && (
+                      <div className="grid gap-4">
                         <Field>
                           <FieldLabel htmlFor="invite-password">Temporary Password</FieldLabel>
                           <div className="relative flex items-center">
@@ -552,8 +537,8 @@ export default function EmployeesPage() {
                           </div>
                           {errors.password && <FieldError>{String(errors.password.message)}</FieldError>}
                         </Field>
-                      )}
-                    </div>
+                      </div>
+                    )}
 
                     {/* --- Salary Components Allocation Section --- */}
                     <div className="border-t pt-4 mt-2 flex flex-col gap-4">

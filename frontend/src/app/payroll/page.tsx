@@ -104,7 +104,16 @@ function SalaryComponentsTable({ data, onEdit, onDelete }: SalaryComponentsTable
       {
         accessorKey: "name",
         header: "Name",
-        cell: (info) => <span className="font-semibold text-foreground">{String(info.getValue())}</span>,
+        cell: (info) => (
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-foreground">{String(info.getValue())}</span>
+            {info.row.original.isBasic && (
+              <Badge variant="default" className="bg-primary/10 text-primary hover:bg-primary/20 border-0 text-[10px] py-0 px-1.5 h-5">
+                Basic
+              </Badge>
+            )}
+          </div>
+        ),
       },
       {
         accessorKey: "category",
@@ -289,6 +298,7 @@ export default function PayrollPage() {
       schedule: "every_month",
       releaseMonth: null,
       isInformational: false,
+      isBasic: false,
     },
   })
 
@@ -445,6 +455,7 @@ export default function PayrollPage() {
         schedule: data.schedule,
         releaseMonth: data.schedule === "annual" ? Number(data.releaseMonth) : null,
         isInformational: data.isInformational,
+        isBasic: data.isBasic,
       }
       await createSalaryComponent(payload)
       toast.success("Salary component created successfully!")
@@ -466,6 +477,7 @@ export default function PayrollPage() {
         releaseMonth: data.schedule === "annual" ? Number(data.releaseMonth) : null,
         isActive: data.isActive,
         isInformational: data.isInformational,
+        isBasic: data.isBasic,
       }
       await updateSalaryComponent(selectedComponent.id, payload)
       toast.success("Salary component updated successfully!")
@@ -625,6 +637,7 @@ export default function PayrollPage() {
                   schedule: "every_month",
                   releaseMonth: null,
                   isInformational: false,
+                  isBasic: false,
                 })
                 setIsAddOpen(true)
               }}
@@ -651,6 +664,7 @@ export default function PayrollPage() {
                   releaseMonth: comp.releaseMonth,
                   isActive: comp.isActive,
                   isInformational: comp.isInformational,
+                  isBasic: comp.isBasic,
                 })
                 setIsEditOpen(true)
               }}
@@ -807,6 +821,29 @@ export default function PayrollPage() {
                     )}
                   />
                 </Field>
+
+                <Field orientation="horizontal" className="items-center justify-between">
+                  <div className="space-y-0.5">
+                    <FieldLabel htmlFor="comp-basic">Basic Salary Component</FieldLabel>
+                    <FieldDescription>
+                      Mark this component as the employee's Basic Salary.
+                    </FieldDescription>
+                  </div>
+                  <Controller
+                    name="isBasic"
+                    control={addComponentForm.control}
+                    render={({ field }) => (
+                      <Checkbox
+                        id="comp-basic"
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    )}
+                  />
+                </Field>
+                {addComponentForm.formState.errors.isBasic && (
+                  <FieldError>{String(addComponentForm.formState.errors.isBasic.message)}</FieldError>
+                )}
               </FieldSet>
             </FieldGroup>
 
@@ -949,6 +986,29 @@ export default function PayrollPage() {
                     )}
                   />
                 </Field>
+
+                <Field orientation="horizontal" className="items-center justify-between">
+                  <div className="space-y-0.5">
+                    <FieldLabel htmlFor="comp-edit-basic">Basic Salary Component</FieldLabel>
+                    <FieldDescription>
+                      Mark this component as the employee's Basic Salary.
+                    </FieldDescription>
+                  </div>
+                  <Controller
+                    name="isBasic"
+                    control={editComponentForm.control}
+                    render={({ field }) => (
+                      <Checkbox
+                        id="comp-edit-basic"
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    )}
+                  />
+                </Field>
+                {editComponentForm.formState.errors.isBasic && (
+                  <FieldError>{String(editComponentForm.formState.errors.isBasic.message)}</FieldError>
+                )}
 
                 <Field>
                   <FieldLabel htmlFor="comp-edit-status">Status</FieldLabel>

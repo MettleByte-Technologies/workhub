@@ -172,6 +172,18 @@ export default function OnboardingPage() {
                     {errors.bankAccountNo && <FieldError>{errors.bankAccountNo.message}</FieldError>}
                   </Field>
                   <Field>
+                    <FieldLabel htmlFor="confirmBankAccountNo">Confirm Bank Account Number</FieldLabel>
+                    <Input
+                      id="confirmBankAccountNo"
+                      placeholder="1234567890"
+                      {...register("confirmBankAccountNo")}
+                    />
+                    {errors.confirmBankAccountNo && <FieldError>{errors.confirmBankAccountNo.message}</FieldError>}
+                  </Field>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field>
                     <FieldLabel htmlFor="ifscCode">IFSC Code / Routing Number</FieldLabel>
                     <Input
                       id="ifscCode"

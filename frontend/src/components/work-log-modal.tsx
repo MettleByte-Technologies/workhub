@@ -19,7 +19,12 @@ import {
 } from "@/components/ui/table"
 import { Field, FieldLabel, FieldError, FieldGroup } from "@/components/ui/field"
 import type { CheckOutResult } from "@/lib/attendance"
-import { createWorkLog, updateWorkLog, getWorkLogById, getMyProjects } from "@/lib/work-logs"
+import {
+  useWorkLogDetails,
+  useMyProjects,
+  useCreateWorkLog,
+  useUpdateWorkLog,
+} from "@/features/work-logs/hooks/use-work-logs"
 import { toast } from "sonner"
 import { IconLoader } from "@tabler/icons-react"
 import { DatePicker } from "@/components/date-picker"
@@ -73,8 +78,21 @@ export function WorkLogModal({
   const [overallSummary, setOverallSummary] = React.useState("")
   const [projectRows, setProjectRows] = React.useState<ProjectRow[]>([])
   const [errors, setErrors] = React.useState<ValidationErrors>({})
-  const [isLoadingDetails, setIsLoadingDetails] = React.useState(false)
-  const [isSubmitting, setIsSubmitting] = React.useState(false)
+
+  // --- React Query Hooks ---
+  const isCreateMode = open && mode === "create"
+  const { data: myProjectsData, error: myProjectsError } = useMyProjects({ enabled: isCreateMode })
+  const myProjects = React.useMemo(() => myProjectsData ?? [], [myProjectsData])
+
+  const isEditOrViewMode = open && (mode === "edit" || mode === "view") && !!workLogId
+  const { data: workLogDetails, isLoading: isDetailsLoading, error: detailsError } = useWorkLogDetails(
+    isEditOrViewMode ? workLogId : null
+  )
+  const isLoadingDetails = (mode === "edit" || mode === "view") && isDetailsLoading
+
+  const createWorkLogMutation = useCreateWorkLog()
+  const updateWorkLogMutation = useUpdateWorkLog()
+  const isSubmitting = createWorkLogMutation.isPending || updateWorkLogMutation.isPending
 
   // Format Helper
   const getIsoString = (dateStr: string, timeStr: string): string => {
@@ -84,113 +102,121 @@ export function WorkLogModal({
     return d.toISOString()
   }
 
-  // Load details / projects based on mode
+  // --- Reset Forms for Checkout Mode ---
   React.useEffect(() => {
-    if (!open) return
-
-    const loadData = async () => {
-      setIsLoadingDetails(true)
+    if (open && mode === "checkout" && checkoutResult) {
+      setBreakMinutes(60)
+      setOverallSummary("")
       setErrors({})
-      try {
-        if (mode === "checkout" && checkoutResult) {
-          setBreakMinutes(60)
-          setOverallSummary("")
-          
-          const d = new Date(checkoutResult.exitTime)
-          const year = d.getFullYear()
-          const month = String(d.getMonth() + 1).padStart(2, "0")
-          const day = String(d.getDate()).padStart(2, "0")
-          setDateVal(`${year}-${month}-${day}`)
-          
-          const entryTime = new Date(checkoutResult.entryTime)
-          setEntryTimeVal(entryTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }))
-          
-          const exitTime = new Date(checkoutResult.exitTime)
-          setExitTimeVal(exitTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }))
+      
+      const d = new Date(checkoutResult.exitTime)
+      const year = d.getFullYear()
+      const month = String(d.getMonth() + 1).padStart(2, "0")
+      const day = String(d.getDate()).padStart(2, "0")
+      setDateVal(`${year}-${month}-${day}`)
+      
+      const entryTime = new Date(checkoutResult.entryTime)
+      setEntryTimeVal(entryTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }))
+      
+      const exitTime = new Date(checkoutResult.exitTime)
+      setExitTimeVal(exitTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }))
 
-          if (checkoutResult.projects && checkoutResult.projects.length > 0) {
-            setProjectRows(
-              checkoutResult.projects.map((p) => ({
-                projectId: p.projectId,
-                projectName: p.projectName,
-                projectSummary: "",
-                startTime: "",
-                endTime: "",
-                totalHours: "",
-              }))
-            )
-          } else {
-            setProjectRows([])
-          }
-        } else if (mode === "create") {
-          // Prefill defaults for create mode
-          const today = new Date()
-          const year = today.getFullYear()
-          const month = String(today.getMonth() + 1).padStart(2, "0")
-          const day = String(today.getDate()).padStart(2, "0")
-          setDateVal(`${year}-${month}-${day}`)
-          setEntryTimeVal("09:00")
-          setExitTimeVal("18:00")
-          setBreakMinutes(60)
-          setOverallSummary("")
-
-          const list = await getMyProjects()
-          if (list && list.length > 0) {
-            setProjectRows(
-              list.map((p) => ({
-                projectId: p.id,
-                projectName: p.name,
-                projectSummary: "",
-                startTime: "",
-                endTime: "",
-                totalHours: "",
-              }))
-            )
-          } else {
-            setProjectRows([])
-          }
-        } else if ((mode === "edit" || mode === "view") && workLogId) {
-          const detail = await getWorkLogById(workLogId)
-          
-          const logD = new Date(detail.logDate).toISOString().split("T")[0]
-          setDateVal(logD)
-          
-          const entryT = new Date(detail.entryTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
-          setEntryTimeVal(entryT)
-          
-          const exitT = new Date(detail.exitTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
-          setExitTimeVal(exitT)
-          
-          setBreakMinutes(detail.breakMinutes)
-
-          if (!detail.projects || detail.projects.length === 0) {
-            setOverallSummary(detail.summary)
-            setProjectRows([])
-          } else {
-            setOverallSummary("")
-            setProjectRows(
-              detail.projects.map((p) => ({
-                projectId: p.projectId,
-                projectName: p.projectName,
-                projectSummary: p.projectSummary,
-                startTime: "",
-                endTime: "",
-                totalHours: "",
-              }))
-            )
-          }
-        }
-      } catch (err: any) {
-        console.error(err)
-        toast.error("Failed to load work log context.")
-        onOpenChange(false)
-      } finally {
-        setIsLoadingDetails(false)
+      if (checkoutResult.projects && checkoutResult.projects.length > 0) {
+        setProjectRows(
+          checkoutResult.projects.map((p) => ({
+            projectId: p.projectId,
+            projectName: p.projectName,
+            projectSummary: "",
+            startTime: "",
+            endTime: "",
+            totalHours: "",
+          }))
+        )
+      } else {
+        setProjectRows([])
       }
     }
+  }, [open, mode, checkoutResult])
 
-    loadData()
-  }, [open, mode, workLogId, checkoutResult])
+  // --- Reset Forms for Create Mode ---
+  React.useEffect(() => {
+    if (open && mode === "create") {
+      setErrors({})
+      const today = new Date()
+      const year = today.getFullYear()
+      const month = String(today.getMonth() + 1).padStart(2, "0")
+      const day = String(today.getDate()).padStart(2, "0")
+      setDateVal(`${year}-${month}-${day}`)
+      setEntryTimeVal("09:00")
+      setExitTimeVal("18:00")
+      setBreakMinutes(60)
+      setOverallSummary("")
+
+      if (myProjects && myProjects.length > 0) {
+        setProjectRows(
+          myProjects.map((p) => ({
+            projectId: p.id,
+            projectName: p.name,
+            projectSummary: "",
+            startTime: "",
+            endTime: "",
+            totalHours: "",
+          }))
+        )
+      } else {
+        setProjectRows([])
+      }
+    }
+  }, [open, mode, myProjects])
+
+  // --- Reset Forms for Edit / View Mode ---
+  React.useEffect(() => {
+    if (open && (mode === "edit" || mode === "view") && workLogDetails) {
+      setErrors({})
+      const logD = new Date(workLogDetails.logDate).toISOString().split("T")[0]
+      setDateVal(logD)
+      
+      const entryT = new Date(workLogDetails.entryTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
+      setEntryTimeVal(entryT)
+      
+      const exitT = new Date(workLogDetails.exitTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
+      setExitTimeVal(exitT)
+      
+      setBreakMinutes(workLogDetails.breakMinutes)
+
+      if (!workLogDetails.projects || workLogDetails.projects.length === 0) {
+        setOverallSummary(workLogDetails.summary)
+        setProjectRows([])
+      } else {
+        setOverallSummary("")
+        setProjectRows(
+          workLogDetails.projects.map((p) => ({
+            projectId: p.projectId,
+            projectName: p.projectName,
+            projectSummary: p.projectSummary,
+            startTime: "",
+            endTime: "",
+            totalHours: "",
+          }))
+        )
+      }
+    }
+  }, [open, mode, workLogDetails])
+
+  // --- Error handling effects ---
+  React.useEffect(() => {
+    if (myProjectsError) {
+      console.error("Failed to load projects list:", myProjectsError)
+    }
+  }, [myProjectsError])
+
+  React.useEffect(() => {
+    if (detailsError) {
+      console.error("Failed to load work log details:", detailsError)
+      toast.error("Failed to load work log context.")
+      onOpenChange(false)
+    }
+  }, [detailsError, onOpenChange])
 
   // Dynamically calculate worked hours
   const workedHoursDisplay = React.useMemo(() => {
@@ -343,7 +369,6 @@ export function WorkLogModal({
       return
     }
 
-    setIsSubmitting(true)
     try {
       const hasProjects = projectRows.length > 0
       const summary = hasProjects
@@ -372,16 +397,19 @@ export function WorkLogModal({
       }
 
       if (mode === "edit" && workLogId) {
-        await updateWorkLog(workLogId, {
-          entryTime: finalEntryTime,
-          exitTime: finalExitTime,
-          breakMinutes,
-          summary,
-          projectDetails,
+        await updateWorkLogMutation.mutateAsync({
+          id: workLogId,
+          payload: {
+            entryTime: finalEntryTime,
+            exitTime: finalExitTime,
+            breakMinutes,
+            summary,
+            projectDetails,
+          },
         })
         toast.success("Work log updated successfully!")
       } else {
-        await createWorkLog({
+        await createWorkLogMutation.mutateAsync({
           logDate: dateVal,
           entryTime: finalEntryTime,
           exitTime: finalExitTime,
@@ -397,8 +425,6 @@ export function WorkLogModal({
     } catch (err: any) {
       const errMsg = err.response?.data?.error?.message || "Failed to submit work log"
       toast.error(errMsg)
-    } finally {
-      setIsSubmitting(false)
     }
   }
 

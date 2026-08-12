@@ -4,7 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import axios from "axios"
 import { format, differenceInDays, parseISO } from "date-fns"
-import { IconPlus } from "@tabler/icons-react"
+import { IconPlus, IconUpload } from "@tabler/icons-react"
+import { LeaveImportModal } from "@/features/leaves/components/import-modal"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -38,16 +39,18 @@ import {
 
 import { useAuth } from "@/hooks/use-auth"
 import {
-  getLeaves,
-  createLeave,
-  updateLeave,
-  deleteLeave,
-  approveLeave,
-  rejectLeave,
-  bulkUpdateLeaveStatus,
   type Leave,
 } from "@/lib/leaves"
-import { getEmployees, type Employee } from "@/lib/employees"
+import { useEmployees } from "@/features/employees/hooks/use-employees"
+import {
+  useLeaves,
+  useCreateLeave,
+  useUpdateLeave,
+  useDeleteLeave,
+  useApproveLeave,
+  useRejectLeave,
+  useBulkUpdateLeaveStatus,
+} from "@/features/leaves/hooks/use-leaves"
 import { DatePicker } from "@/components/date-picker"
 import { DateRangePicker } from "@/components/date-range-picker"
 import { LeaveTable } from "@/components/leave-table"
@@ -72,12 +75,8 @@ export default function LeavesPage() {
   const auth = useAuth()
   const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
 
-  const [leaves, setLeaves] = React.useState<Leave[]>([])
-  const [isLoading, setIsLoading] = React.useState(true)
-
   // Filter states
   const [currentFilter, setCurrentFilter] = React.useState<string>("all")
-  const [employees, setEmployees] = React.useState<Employee[]>([])
   const [selectedEmployeeId, setSelectedEmployeeId] = React.useState<string>("all")
 
   // Pagination states
@@ -100,13 +99,13 @@ export default function LeavesPage() {
 
   // Dialog / Modal States
   const [isApplyOpen, setIsApplyOpen] = React.useState(false)
+  const [isImportOpen, setIsImportOpen] = React.useState(false)
   const [editLeaveId, setEditLeaveId] = React.useState<string | null>(null)
 
   // Confirm Actions States
   const [leaveToDelete, setLeaveToDelete] = React.useState<Leave | null>(null)
   const [leaveToApprove, setLeaveToApprove] = React.useState<Leave | null>(null)
   const [leaveToReject, setLeaveToReject] = React.useState<Leave | null>(null)
-  const [isActionLoading, setIsActionLoading] = React.useState(false)
 
   const {
     handleSubmit,
@@ -133,44 +132,47 @@ export default function LeavesPage() {
     return calculateDays(watchDateRange?.from, watchDateRange?.to)
   }, [watchType, watchDateRange])
 
-  const fetchLeaves = React.useCallback(async () => {
-    setIsLoading(true)
-    try {
-      const statusParam = currentFilter === "all" ? null : currentFilter
-      const employeeIdParam = selectedEmployeeId === "all" ? null : selectedEmployeeId
-      
-      const { leaves: list } = await getLeaves({
-        status: statusParam,
-        employeeId: employeeIdParam,
-        limit,
-        offset,
-      })
-      setLeaves(list)
-    } catch (error) {
-      console.error(error)
-      toast.error(getErrorMessage(error, "Failed to load leave requests"))
-    } finally {
-      setIsLoading(false)
-    }
-  }, [currentFilter, selectedEmployeeId, limit, offset])
+  // --- React Query Hooks ---
+  const { data: employeesData, error: employeesError } = useEmployees("active", { enabled: isAdmin })
+  const employees = React.useMemo(() => employeesData ?? [], [employeesData])
 
-  const fetchEmployeesList = React.useCallback(async () => {
-    if (!isAdmin) return
-    try {
-      const list = await getEmployees()
-      setEmployees(list)
-    } catch (error) {
-      console.error("Failed to load employees list:", error)
+  const leavesParams = React.useMemo(() => ({
+    status: currentFilter === "all" ? null : currentFilter,
+    employeeId: selectedEmployeeId === "all" ? null : selectedEmployeeId,
+    limit,
+    offset,
+  }), [currentFilter, selectedEmployeeId, limit, offset])
+
+  const { data: leavesData, isLoading: isLeavesLoading, error: leavesError } = useLeaves(leavesParams)
+  const leaves = React.useMemo(() => leavesData?.leaves ?? [], [leavesData])
+  const isLoading = isLeavesLoading
+
+  const createLeaveMutation = useCreateLeave()
+  const updateLeaveMutation = useUpdateLeave()
+  const deleteLeaveMutation = useDeleteLeave()
+  const approveLeaveMutation = useApproveLeave()
+  const rejectLeaveMutation = useRejectLeave()
+  const bulkUpdateLeaveStatusMutation = useBulkUpdateLeaveStatus()
+
+  const isActionLoading =
+    deleteLeaveMutation.isPending ||
+    approveLeaveMutation.isPending ||
+    rejectLeaveMutation.isPending ||
+    bulkUpdateLeaveStatusMutation.isPending
+
+  // --- Error Toast Effects ---
+  React.useEffect(() => {
+    if (leavesError) {
+      console.error("Failed to load leave requests:", leavesError)
+      toast.error("Failed to load leave requests")
     }
-  }, [isAdmin])
+  }, [leavesError])
 
   React.useEffect(() => {
-    fetchLeaves()
-  }, [fetchLeaves])
-
-  React.useEffect(() => {
-    fetchEmployeesList()
-  }, [fetchEmployeesList])
+    if (employeesError) {
+      console.error("Failed to load employees list:", employeesError)
+    }
+  }, [employeesError])
 
   const handleOpenApply = () => {
     setEditLeaveId(null)
@@ -215,14 +217,13 @@ export default function LeavesPage() {
       }
 
       if (editLeaveId) {
-        await updateLeave(editLeaveId, payload)
+        await updateLeaveMutation.mutateAsync({ id: editLeaveId, payload })
         toast.success("Leave request updated successfully!")
       } else {
-        await createLeave(payload)
+        await createLeaveMutation.mutateAsync(payload)
         toast.success("Leave request submitted successfully!")
       }
       setIsApplyOpen(false)
-      fetchLeaves()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to submit leave request"))
@@ -231,81 +232,61 @@ export default function LeavesPage() {
 
   const handleConfirmDelete = async () => {
     if (!leaveToDelete) return
-    setIsActionLoading(true)
     try {
-      await deleteLeave(leaveToDelete.id)
+      await deleteLeaveMutation.mutateAsync(leaveToDelete.id)
       toast.success("Leave request deleted successfully!")
       setLeaveToDelete(null)
-      fetchLeaves()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to delete leave request"))
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
   const handleConfirmApprove = async () => {
     if (!leaveToApprove) return
-    setIsActionLoading(true)
     try {
-      await approveLeave(leaveToApprove.id)
+      await approveLeaveMutation.mutateAsync(leaveToApprove.id)
       toast.success("Leave request approved successfully!")
       setLeaveToApprove(null)
-      fetchLeaves()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to approve leave request"))
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
   const handleConfirmReject = async () => {
     if (!leaveToReject) return
-    setIsActionLoading(true)
     try {
-      await rejectLeave(leaveToReject.id)
+      await rejectLeaveMutation.mutateAsync(leaveToReject.id)
       toast.success("Leave request rejected successfully!")
       setLeaveToReject(null)
-      fetchLeaves()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to reject leave request"))
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
   const handleConfirmBulkApprove = async () => {
-    setIsActionLoading(true)
     try {
-      await bulkUpdateLeaveStatus(selectedIds, "approved")
+      await bulkUpdateLeaveStatusMutation.mutateAsync({ ids: selectedIds, status: "approved" })
       toast.success(`Successfully approved ${selectedIds.length} leave requests!`)
       setRowSelection({})
       setIsBulkApproveOpen(false)
-      fetchLeaves()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to bulk approve leave requests"))
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
   const handleConfirmBulkReject = async () => {
-    setIsActionLoading(true)
     try {
-      await bulkUpdateLeaveStatus(selectedIds, "rejected")
+      await bulkUpdateLeaveStatusMutation.mutateAsync({ ids: selectedIds, status: "rejected" })
       toast.success(`Successfully rejected ${selectedIds.length} leave requests!`)
       setRowSelection({})
       setIsBulkRejectOpen(false)
-      fetchLeaves()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to bulk reject leave requests"))
-    } finally {
-      setIsActionLoading(false)
     }
   }
 
@@ -323,7 +304,14 @@ export default function LeavesPage() {
               : "Apply for leaves, track your request status, and cancel pending applications."}
           </p>
         </div>
-        {!isAdmin && (
+        {isAdmin ? (
+          <div className="flex items-center gap-2">
+            <Button onClick={() => setIsImportOpen(true)} variant="outline" className="w-full md:w-auto">
+              <IconUpload className="size-4 mr-1" />
+              <span>Import Leaves</span>
+            </Button>
+          </div>
+        ) : (
           <div className="flex items-center gap-2">
             <Button onClick={handleOpenApply} className="w-full md:w-auto">
               <IconPlus className="size-4 mr-1" />
@@ -692,6 +680,11 @@ export default function LeavesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Leave Import Modal (Admin only) */}
+      {isAdmin && (
+        <LeaveImportModal open={isImportOpen} onOpenChange={setIsImportOpen} />
+      )}
     </div>
   )
 }

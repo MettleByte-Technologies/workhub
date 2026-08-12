@@ -14,30 +14,36 @@ import {
   type UpdateProjectPayload,
 } from "@/lib/projects"
 
-export function useProjects(params?: {
-  status?: string | null
-  search?: string | null
-  employeeId?: string | null
-}) {
+export function useProjects(
+  params?: {
+    status?: string | null
+    search?: string | null
+    employeeId?: string | null
+  },
+  options?: { enabled?: boolean }
+) {
   return useQuery<Project[]>({
     queryKey: ["projects", params],
     queryFn: () => getProjects(params),
+    ...options,
   })
 }
 
-export function useProjectDetails(id: string | null) {
+export function useProjectDetails(id: string | null, options?: { enabled?: boolean }) {
   return useQuery<Project>({
     queryKey: ["project", id],
     queryFn: () => getProjectById(id!),
-    enabled: !!id,
+    enabled: !!id && (options?.enabled ?? true),
+    ...options,
   })
 }
 
-export function useProjectMembers(projectId: string | null) {
+export function useProjectMembers(projectId: string | null, options?: { enabled?: boolean }) {
   return useQuery<ProjectMemberDetail[]>({
     queryKey: ["projectMembers", projectId],
     queryFn: () => getProjectMembers(projectId!),
-    enabled: !!projectId,
+    enabled: !!projectId && (options?.enabled ?? true),
+    ...options,
   })
 }
 

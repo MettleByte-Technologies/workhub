@@ -87,3 +87,66 @@ export async function rejectLeave(id: string): Promise<void> {
 export async function bulkUpdateLeaveStatus(ids: string[], status: "approved" | "rejected"): Promise<void> {
   await apiClient.post("/leaves/bulk-status", { ids, status })
 }
+
+export interface UploadCSVResponse {
+  fileKey: string
+  headers: string[]
+  previewRows: Record<string, any>[]
+}
+
+export interface ImportJob {
+  id: string
+  company_id: string
+  status: "pending" | "processing" | "completed" | "failed"
+  file_name: string
+  total_rows: number
+  processed_rows: number
+  success_count: number
+  error_count: number
+  row_errors: Array<{ row: number; email: string; error: string }>
+  created_by: string
+  created_at: string
+  updated_at: string
+}
+
+export async function uploadCSVImportFile(file: File): Promise<UploadCSVResponse> {
+  const formData = new FormData()
+  formData.append("file", file)
+  
+  const res = await apiClient.post<{
+    success: boolean
+    data: UploadCSVResponse
+  }>("/leaves/import/upload", formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  })
+  
+  return res.data.data
+}
+
+export async function startCSVImport(payload: {
+  fileKey: string
+  mappings: {
+    email: string
+    fromDate: string
+    toDate: string
+    totalDays?: string | null
+    reason?: string | null
+  }
+}): Promise<{ jobId: string; status: string }> {
+  const res = await apiClient.post<{
+    success: boolean
+    data: { jobId: string; status: string }
+  }>("/leaves/import/start", payload)
+  return res.data.data
+}
+
+export async function getCSVImportJobStatus(jobId: string): Promise<ImportJob> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: ImportJob
+  }>(`/leaves/import/jobs/${jobId}`)
+  return res.data.data
+}
+

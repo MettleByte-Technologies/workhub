@@ -19,8 +19,8 @@ export interface InviteEmployeePayload {
   lastName: string
   designation: string
   joiningDate: string
-  salary: number
   password?: string
+  components?: Array<{ componentId: string; amount: number }> | null
 }
 
 export async function getEmployees(status?: "active" | "inactive"): Promise<Employee[]> {

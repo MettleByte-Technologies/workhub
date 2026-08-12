@@ -41,4 +41,25 @@ export const upload = multer({
   },
 });
 
+// File type filter: allow CSV/text files only
+const csvFileFilter = (_req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+  const allowedTypes = ['text/csv', 'application/csv', 'application/vnd.ms-excel', 'text/plain', 'text/x-csv'];
+  const ext = path.extname(file.originalname).toLowerCase();
+  
+  if (allowedTypes.includes(file.mimetype) || ext === '.csv') {
+    cb(null, true);
+  } else {
+    cb(new BadRequestError('Only CSV files (.csv) are allowed'));
+  }
+};
+
+// Create the Multer upload middleware for CSV
+export const uploadCSV = multer({
+  storage,
+  fileFilter: csvFileFilter,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  },
+});
+
 export default upload;

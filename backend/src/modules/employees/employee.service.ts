@@ -91,7 +91,6 @@ export class EmployeeService implements IEmployeeService {
       data.lastName,
       data.designation,
       data.joiningDate,
-      data.salary,
       data.components || null,
       createdBy
     );
@@ -287,7 +286,6 @@ export class EmployeeService implements IEmployeeService {
       data.lastName,
       data.designation,
       data.joiningDate,
-      data.salary,
       data.components || null,
       reqUserId
     );

@@ -27,3 +27,16 @@ export const leaveFormSchema = z
   )
 
 export type LeaveFormInput = z.infer<typeof leaveFormSchema>
+
+export const importLeavesStartSchema = z.object({
+  fileKey: z.string().min(1, 'File key is required'),
+  mappings: z.object({
+    email: z.string().min(1, 'Email column mapping is required'),
+    fromDate: z.string().min(1, 'From Date column mapping is required'),
+    toDate: z.string().min(1, 'To Date column mapping is required'),
+    totalDays: z.string().optional().nullable(),
+    reason: z.string().optional().nullable(),
+  }),
+});
+
+export type ImportLeavesStartRequest = z.infer<typeof importLeavesStartSchema>;

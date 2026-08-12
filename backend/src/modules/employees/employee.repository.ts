@@ -21,7 +21,6 @@ export interface IEmployeeRepository {
     lastName: string,
     designation: string,
     joiningDate: string,
-    salary: number,
     components: Array<{ componentId: string; amount: number }> | null,
     createdBy: string
   ): Promise<{ userId: string; employeeId: string }>;
@@ -49,7 +48,6 @@ export interface IEmployeeRepository {
     lastName: string,
     designation: string,
     joiningDate: string,
-    salary: number,
     components: Array<{ componentId: string; amount: number }> | null,
     modifiedBy: string
   ): Promise<void>;
@@ -152,7 +150,6 @@ export class EmployeeRepository implements IEmployeeRepository {
     lastName: string,
     designation: string,
     joiningDate: string,
-    salary: number,
     components: Array<{ componentId: string; amount: number }> | null,
     createdBy: string
   ): Promise<{ userId: string; employeeId: string }> {
@@ -170,7 +167,6 @@ export class EmployeeRepository implements IEmployeeRepository {
         lastName,
         designation,
         joiningDate,
-        salary,
         dbComponents,
         createdBy,
       ],
@@ -251,7 +247,6 @@ export class EmployeeRepository implements IEmployeeRepository {
     lastName: string,
     designation: string,
     joiningDate: string,
-    salary: number,
     components: Array<{ componentId: string; amount: number }> | null,
     modifiedBy: string
   ): Promise<void> {
@@ -267,7 +262,6 @@ export class EmployeeRepository implements IEmployeeRepository {
         lastName,
         designation,
         joiningDate,
-        salary,
         dbComponents,
         modifiedBy,
       ],

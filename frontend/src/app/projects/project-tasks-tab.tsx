@@ -16,11 +16,13 @@ import { useAuth } from "@/hooks/use-auth"
 import { TaskTable } from "@/components/task-table"
 import { TaskFormDrawer } from "@/components/task-form-drawer"
 import {
-  getProjectTasks,
-  deleteTask,
-  updateTaskStatus,
   type ProjectTask,
 } from "@/lib/tasks"
+import {
+  useProjectTasks,
+  useDeleteTask,
+  useUpdateTaskStatus,
+} from "@/features/tasks/hooks/use-tasks"
 import type { ProjectMemberDetail } from "@/lib/projects"
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
@@ -42,35 +44,30 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
   const auth = useAuth()
   const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
 
-  const [tasks, setTasks] = React.useState<ProjectTask[]>([])
-  const [isLoading, setIsLoading] = React.useState(true)
-
-
   // Drawer States
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false)
   const [activeTaskId, setActiveTaskId] = React.useState<string | null>(null)
 
   // Delete Dialog States
   const [taskToDelete, setTaskToDelete] = React.useState<string | null>(null)
-  const [isDeleting, setIsDeleting] = React.useState(false)
 
-  // Fetch Tasks
-  const fetchTasks = React.useCallback(async () => {
-    setIsLoading(true)
-    try {
-      const data = await getProjectTasks(projectId)
-      setTasks(data.tasks)
-    } catch (error) {
-      console.error(error)
-      toast.error(getErrorMessage(error, "Failed to load tasks"))
-    } finally {
-      setIsLoading(false)
-    }
-  }, [projectId])
+  // --- React Query Hooks ---
+  const { data: tasksData, isLoading: isTasksLoading, error: tasksError } = useProjectTasks(projectId)
+  const tasks = React.useMemo(() => tasksData?.tasks ?? [], [tasksData])
+  const isLoading = isTasksLoading
 
+  const deleteTaskMutation = useDeleteTask()
+  const isDeleting = deleteTaskMutation.isPending
+
+  const updateTaskStatusMutation = useUpdateTaskStatus()
+
+  // --- Error Toast Effects ---
   React.useEffect(() => {
-    fetchTasks()
-  }, [fetchTasks])
+    if (tasksError) {
+      console.error("Failed to load tasks:", tasksError)
+      toast.error("Failed to load tasks")
+    }
+  }, [tasksError])
 
   // Handlers
   const handleOpenCreate = () => {
@@ -85,17 +82,13 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
 
   const handleConfirmDelete = async () => {
     if (!taskToDelete) return
-    setIsDeleting(true)
     try {
-      await deleteTask(taskToDelete)
+      await deleteTaskMutation.mutateAsync(taskToDelete)
       toast.success("Task deleted successfully!")
       setTaskToDelete(null)
-      fetchTasks()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to delete task"))
-    } finally {
-      setIsDeleting(false)
     }
   }
 
@@ -104,12 +97,8 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
     newStatus: ProjectTask["status"]
   ) => {
     try {
-      await updateTaskStatus(taskId, newStatus)
+      await updateTaskStatusMutation.mutateAsync({ id: taskId, status: newStatus })
       toast.success("Task status updated!")
-      // Optimistically update the status locally to avoid loading flicker
-      setTasks((prev) =>
-        prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
-      )
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to update task status"))
@@ -156,7 +145,7 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
         projectId={projectId}
         taskId={activeTaskId}
         members={members}
-        onSuccess={fetchTasks}
+        onSuccess={() => {}}
       />
 
       {/* Delete Confirmation Dialog */}
