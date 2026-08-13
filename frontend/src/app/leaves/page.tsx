@@ -4,11 +4,13 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import axios from "axios"
 import { format, differenceInDays, parseISO } from "date-fns"
-import { IconPlus, IconUpload } from "@tabler/icons-react"
+import { IconPlus, IconUpload, IconSearch } from "@tabler/icons-react"
+import { type PaginationState, type SortingState } from "@tanstack/react-table"
 import { LeaveImportModal } from "@/features/leaves/components/import-modal"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
 import {
   Dialog,
   DialogContent,
@@ -55,6 +57,15 @@ import { DatePicker } from "@/components/date-picker"
 import { DateRangePicker } from "@/components/date-range-picker"
 import { LeaveTable } from "@/components/leave-table"
 import { leaveFormSchema, type LeaveFormInput } from "@/features/leaves/leaves.schema"
+import {
+  Combobox,
+  ComboboxInput,
+  ComboboxContent,
+  ComboboxList,
+  ComboboxItem,
+  ComboboxEmpty,
+  ComboboxValue,
+} from "@/components/ui/combobox"
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
   if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
@@ -77,11 +88,24 @@ export default function LeavesPage() {
 
   // Filter states
   const [currentFilter, setCurrentFilter] = React.useState<string>("all")
-  const [selectedEmployeeId, setSelectedEmployeeId] = React.useState<string>("all")
+  const [selectedEmployeeId, setSelectedEmployeeId] = React.useState<string>("")
+  const [selectedMonth, setSelectedMonth] = React.useState<string>("all")
+  const [selectedYear, setSelectedYear] = React.useState<string>(String(new Date().getFullYear()))
+  const [searchTerm, setSearchTerm] = React.useState("")
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = React.useState("")
 
-  // Pagination states
-  const [limit] = React.useState(50)
-  const [offset] = React.useState(0)
+  // Debounce search
+  React.useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearchTerm(searchTerm), 400)
+    return () => clearTimeout(timer)
+  }, [searchTerm])
+
+  // Table states
+  const [pagination, setPagination] = React.useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: 10,
+  })
+  const [sorting, setSorting] = React.useState<SortingState>([])
 
   // Selection states
   const [rowSelection, setRowSelection] = React.useState<Record<string, boolean>>({})
@@ -92,10 +116,11 @@ export default function LeavesPage() {
     return Object.keys(rowSelection).filter((key) => rowSelection[key])
   }, [rowSelection])
 
-  // Clear selection on filter changes
+  // Reset page index and selection on filter changes
   React.useEffect(() => {
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }))
     setRowSelection({})
-  }, [currentFilter, selectedEmployeeId])
+  }, [currentFilter, selectedEmployeeId, selectedMonth, selectedYear, debouncedSearchTerm])
 
   // Dialog / Modal States
   const [isApplyOpen, setIsApplyOpen] = React.useState(false)
@@ -136,15 +161,45 @@ export default function LeavesPage() {
   const { data: employeesData, error: employeesError } = useEmployees("active", { enabled: isAdmin })
   const employees = React.useMemo(() => employeesData ?? [], [employeesData])
 
+  // Employee options  for the combobox filter dropdown
+  const employeeOptions : { value: string; label: string }[] = React.useMemo(
+    () => [
+      { value: "", label: "All Employees" },
+      ...employees.map((emp: { id: string; firstName: string; lastName: string }) => ({
+        value: emp.id,
+        label: `${emp.firstName} ${emp.lastName}`
+      }))
+    ],
+    [employees]
+  )
+
+type leaveStatus = {
+  label: string
+  value: string
+}
+ 
+const leaveStatus: leaveStatus[] = [
+  { label: "All Requests", value: "all" },
+  { label: "Approved", value: "approved" },
+  { label: "Pending", value: "pending" },
+  { label: "Rejected", value: "rejected" },
+]
+
   const leavesParams = React.useMemo(() => ({
     status: currentFilter === "all" ? null : currentFilter,
-    employeeId: selectedEmployeeId === "all" ? null : selectedEmployeeId,
-    limit,
-    offset,
-  }), [currentFilter, selectedEmployeeId, limit, offset])
+    employeeId: selectedEmployeeId === "" ? null : selectedEmployeeId,
+    month: selectedMonth === "all" ? null : Number(selectedMonth),
+    year: selectedYear === "all" ? null : Number(selectedYear),
+    search: debouncedSearchTerm || null,
+    sortBy: sorting[0]?.id as any || null,
+    sortOrder: sorting[0] ? (sorting[0].desc ? "desc" : "asc") as "asc" | "desc" : null,
+    limit: pagination.pageSize,
+    offset: pagination.pageIndex * pagination.pageSize,
+  }), [currentFilter, selectedEmployeeId, selectedMonth, selectedYear, debouncedSearchTerm, sorting, pagination])
 
-  const { data: leavesData, isLoading: isLeavesLoading, error: leavesError } = useLeaves(leavesParams)
+  const { data: leavesData, isLoading: isLeavesLoading, isFetching: isLeavesFetching, error: leavesError } = useLeaves(leavesParams)
   const leaves = React.useMemo(() => leavesData?.leaves ?? [], [leavesData])
+  const totalCount = leavesData?.total ?? 0
   const isLoading = isLeavesLoading
 
   const createLeaveMutation = useCreateLeave()
@@ -194,9 +249,9 @@ export default function LeavesPage() {
       dateRange: isHalf
         ? null
         : {
-            from: parseISO(leave.fromDate),
-            to: parseISO(leave.toDate),
-          },
+          from: parseISO(leave.fromDate),
+          to: parseISO(leave.toDate),
+        },
       reason: leave.reason || "",
     })
     setIsApplyOpen(true)
@@ -291,7 +346,7 @@ export default function LeavesPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col min-w-0 w-full overflow-hidden">
       {/* Header Panel */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 lg:px-6 py-4 md:py-6">
         <div className="flex flex-col gap-1">
@@ -322,58 +377,132 @@ export default function LeavesPage() {
       </div>
 
       {/* Tabs and Filters Bar */}
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-left gap-4 px-4 lg:px-6">
-          <Tabs
+      <div className="flex flex-col gap-4 min-w-0 w-full">
+        <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-left gap-4 px-4 lg:px-6">
+          <Combobox
+            items={leaveStatus}
             value={currentFilter}
-            onValueChange={setCurrentFilter}
-            className="w-full md:w-auto flex-col justify-start"
+            onValueChange={(selected) => setCurrentFilter(selected ?? "all")}
+            itemToStringLabel={(item) =>
+              leaveStatus.find((o) => o.value === item)?.label ?? ""
+            }
           >
-            <TabsList>
-              <TabsTrigger value="all">All Requests</TabsTrigger>
-              <TabsTrigger value="pending">Pending</TabsTrigger>
-              <TabsTrigger value="approved">Approved</TabsTrigger>
-              <TabsTrigger value="rejected">Rejected</TabsTrigger>
-            </TabsList>
-          </Tabs>
+            <ComboboxInput placeholder="Select a status" />
+            <ComboboxContent>
+              <ComboboxList>
+                {(status: leaveStatus) => (
+                  <ComboboxItem key={status.value} value={status.value}>
+                    {status.label}
+                  </ComboboxItem>
+                )}
+              </ComboboxList>
+              <ComboboxEmpty>No status found.</ComboboxEmpty>
+            </ComboboxContent>
+          </Combobox>
 
-          {/* Admin Employee Filter Dropdown */}
+          {/* Employee Filter Combobox for Admins */}
           {isAdmin && (
-            <div className="flex items-center gap-2 w-full md:w-64">              
-              <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
-                <SelectTrigger id="employee-filter" size="sm">
-                  <SelectValue placeholder="All Employees" />
-                </SelectTrigger>
-                <SelectContent side="bottom">
-                  <SelectItem value="all">All Employees</SelectItem>
-                  {employees.map((emp) => (
-                    <SelectItem key={emp.id} value={emp.id}>
-                      {emp.firstName} {emp.lastName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="w-full md:w-64">
+              <Combobox
+                items={employeeOptions}
+                value={selectedEmployeeId}
+                onValueChange={(val) => setSelectedEmployeeId(val ? val : "")}
+                itemToStringLabel={(item) =>
+                  employeeOptions.find((o) => o.value === item)?.label ?? ""
+                }
+              >
+                <ComboboxInput placeholder="All Employees" />
+                <ComboboxContent>
+                  <ComboboxList>
+                    {(item: { value: string; label: string }) => (
+                      <ComboboxItem key={item.value} value={item.value}>
+                        {item.label}
+                      </ComboboxItem>
+                    )}
+                  </ComboboxList>
+                  <ComboboxEmpty>No employees found.</ComboboxEmpty>
+                </ComboboxContent>
+              </Combobox>
             </div>
           )}
+
+          {/* Month Filter */}
+          <div className="w-full md:w-36">
+            <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+              <SelectTrigger id="month-filter" className="w-full">
+                <SelectValue placeholder="All Months" />
+              </SelectTrigger>
+              <SelectContent side="bottom">
+                <SelectItem value="all">All Months</SelectItem>
+                <SelectItem value="1">January</SelectItem>
+                <SelectItem value="2">February</SelectItem>
+                <SelectItem value="3">March</SelectItem>
+                <SelectItem value="4">April</SelectItem>
+                <SelectItem value="5">May</SelectItem>
+                <SelectItem value="6">June</SelectItem>
+                <SelectItem value="7">July</SelectItem>
+                <SelectItem value="8">August</SelectItem>
+                <SelectItem value="9">September</SelectItem>
+                <SelectItem value="10">October</SelectItem>
+                <SelectItem value="11">November</SelectItem>
+                <SelectItem value="12">December</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Year Filter */}
+          <div className="w-full md:w-28">
+            <Select value={selectedYear} onValueChange={setSelectedYear}>
+              <SelectTrigger id="year-filter" className="w-full">
+                <SelectValue placeholder="Year" />
+              </SelectTrigger>
+              <SelectContent side="bottom">
+                <SelectItem value="all">All Years</SelectItem>
+                {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i).map((yr) => (
+                  <SelectItem key={yr} value={String(yr)}>
+                    {yr}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Search Input */}
+          <div className="relative w-full md:w-64 md:ml-auto">
+            <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+            <Input
+              placeholder="Search leaves..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-8 h-9"
+            />
+          </div>
         </div>
 
         {/* Leaves Table Grid */}
-        <div className="flex-1 pb-6">
+        <div className="flex-1 pb-6 min-w-0 w-full overflow-hidden">
           {isLoading ? (
             <div className="flex h-32 items-center justify-center text-muted-foreground gap-2">
               <span className="animate-pulse">Loading leave requests...</span>
             </div>
           ) : (
-            <LeaveTable
-              data={leaves}
-              isAdmin={isAdmin}
-              onEdit={handleOpenEdit}
-              onDelete={setLeaveToDelete}
-              onApprove={setLeaveToApprove}
-              onReject={setLeaveToReject}
-              rowSelection={rowSelection}
-              onRowSelectionChange={setRowSelection}
-            />
+            <div className={isLeavesFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+              <LeaveTable
+                data={leaves}
+                totalCount={totalCount}
+                pagination={pagination}
+                onPaginationChange={setPagination}
+                sorting={sorting}
+                onSortingChange={setSorting}
+                isAdmin={isAdmin}
+                onEdit={handleOpenEdit}
+                onDelete={setLeaveToDelete}
+                onApprove={setLeaveToApprove}
+                onReject={setLeaveToReject}
+                rowSelection={rowSelection}
+                onRowSelectionChange={setRowSelection}
+              />
+            </div>
           )}
         </div>
       </div>

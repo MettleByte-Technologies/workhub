@@ -60,6 +60,11 @@ export interface ILeaveService {
     userCompanyId: string,
     filterEmployeeId: string | null,
     status: string | null,
+    year: number | null,
+    month: number | null,
+    search: string | undefined,
+    sortBy: string | undefined,
+    sortOrder: 'asc' | 'desc' | undefined,
     limit: number,
     offset: number
   ): Promise<{
@@ -248,6 +253,11 @@ export class LeaveService implements ILeaveService {
     userCompanyId: string,
     filterEmployeeId: string | null,
     status: string | null,
+    year: number | null,
+    month: number | null,
+    search: string | undefined,
+    sortBy: string | undefined,
+    sortOrder: 'asc' | 'desc' | undefined,
     limit: number,
     offset: number
   ): Promise<{
@@ -266,10 +276,27 @@ export class LeaveService implements ILeaveService {
       resolvedEmployeeId = employeeInfo.employeeId;
     }
 
+    let dbSortBy: string | null = null;
+    if (sortBy) {
+      const mapping: Record<string, string> = {
+        fromDate: 'from_date',
+        toDate: 'to_date',
+        totalDays: 'total_days',
+        status: 'status',
+        employee: 'employee',
+      };
+      dbSortBy = mapping[sortBy] || null;
+    }
+
     const list = await this.repository.getLeaves(
       userCompanyId,
       resolvedEmployeeId,
       status,
+      year,
+      month,
+      search || null,
+      dbSortBy,
+      sortOrder || null,
       limit,
       offset
     );

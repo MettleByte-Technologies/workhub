@@ -23,6 +23,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs"
+import { Input } from "@/components/ui/input"
 import { useAuth } from "@/hooks/use-auth"
 import { DateRangePicker } from "@/components/date-range-picker"
 import type { DateRange } from "react-day-picker"
@@ -37,6 +38,8 @@ import {
   useDeleteWorkLog,
   useBulkUpdateWorkLogs,
 } from "@/features/work-logs/hooks/use-work-logs"
+import { useDebounce } from "@/hooks/use-debounce"
+import { type PaginationState, type SortingState } from "@tanstack/react-table"
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
   if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
@@ -75,6 +78,17 @@ export default function WorkLogsPage() {
     return `${year}-${month}-${day}`
   }, [dateRange])
 
+  // Table Search, Pagination & Sorting States
+  const [searchTerm, setSearchTerm] = React.useState("")
+  const debouncedSearchTerm = useDebounce(searchTerm, 400)
+
+  const [pagination, setPagination] = React.useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: 10,
+  })
+
+  const [sorting, setSorting] = React.useState<SortingState>([])
+
   // Selection states
   const [rowSelection, setRowSelection] = React.useState<Record<string, boolean>>({})
   const [isBulkApproveOpen, setIsBulkApproveOpen] = React.useState(false)
@@ -93,10 +107,15 @@ export default function WorkLogsPage() {
     return Object.keys(rowSelection).filter((key) => rowSelection[key])
   }, [rowSelection])
 
-  // Clear row selection on filter change
+  // Clear row selection on filter/sort change
   React.useEffect(() => {
     setRowSelection({})
-  }, [statusFilter, selectedEmployeeId, fromDate, toDate])
+  }, [statusFilter, selectedEmployeeId, fromDate, toDate, debouncedSearchTerm, sorting])
+
+  // Reset page index on filter or search changes
+  React.useEffect(() => {
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }))
+  }, [statusFilter, selectedEmployeeId, fromDate, toDate, debouncedSearchTerm])
 
   // --- React Query Hooks ---
   const { data: employeesData, error: employeesError } = useEmployees("active", { enabled: isAdmin })
@@ -114,15 +133,19 @@ export default function WorkLogsPage() {
     fromDate: fromDate || null,
     toDate: toDate || null,
     status: statusFilter === "all" ? null : statusFilter,
-    limit: 100,
-    offset: 0,
-  }), [empIdParam, fromDate, toDate, statusFilter])
+    search: debouncedSearchTerm || null,
+    sortBy: sorting[0]?.id as any || null,
+    sortOrder: sorting[0] ? (sorting[0].desc ? "desc" : "asc") as "asc" | "desc" : null,
+    limit: pagination.pageSize,
+    offset: pagination.pageIndex * pagination.pageSize,
+  }), [empIdParam, fromDate, toDate, statusFilter, debouncedSearchTerm, sorting, pagination])
 
-  const { data: workLogsData, isLoading: isLogsLoading, error: logsError } = useWorkLogs(
+  const { data: workLogsData, isLoading: isLogsLoading, isFetching: isLogsFetching, error: logsError } = useWorkLogs(
     workLogsParams,
     { enabled: isAdmin || !!auth.profile?.employeeId }
   )
   const workLogs = React.useMemo(() => workLogsData?.logs ?? [], [workLogsData])
+  const totalCount = workLogsData?.total ?? 0
   const isLoading = isLogsLoading
 
   const deleteWorkLogMutation = useDeleteWorkLog()
@@ -225,7 +248,7 @@ export default function WorkLogsPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col min-w-0 w-full overflow-hidden">
       {/* Header Panel */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 lg:px-6 py-4 md:py-6">
         <div className="flex flex-col gap-1">
@@ -247,7 +270,7 @@ export default function WorkLogsPage() {
       </div>
 
       {/* Tabs and Filters Bar */}
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 min-w-0 w-full">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 lg:px-6">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full md:w-auto">
             <Tabs
@@ -281,10 +304,16 @@ export default function WorkLogsPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
+            <Input
+              placeholder="Search summary..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full sm:w-48 h-9 bg-background"
+            />
             <DateRangePicker
               value={dateRange}
               onChange={(range) => setDateRange(range || null)}
-              className="w-full sm:w-64"
+              className="w-full sm:w-60"
             />
             {dateRange && (
               <Button
@@ -300,23 +329,30 @@ export default function WorkLogsPage() {
         </div>
 
         {/* Data Table */}
-        <div className="flex-1 pb-6">
+        <div className="flex-1 pb-6 min-w-0 w-full overflow-hidden">
           {isLoading ? (
             <div className="flex h-32 items-center justify-center text-muted-foreground gap-2">
               <span className="animate-pulse">Loading work logs...</span>
             </div>
           ) : (
-            <WorkLogTable
-              data={workLogs}
-              isAdmin={isAdmin}
-              onView={handleOpenView}
-              onEdit={handleOpenEdit}
-              onDelete={setLogToDelete}
-              onApprove={setLogToApprove}
-              onReject={setLogToReject}
-              rowSelection={rowSelection}
-              onRowSelectionChange={setRowSelection}
-            />
+            <div className={isLogsFetching ? "opacity-60 pointer-events-none transition-opacity duration-200 min-w-0 w-full overflow-hidden" : "transition-opacity duration-200 min-w-0 w-full overflow-hidden"}>
+              <WorkLogTable
+                data={workLogs}
+                totalCount={totalCount}
+                pagination={pagination}
+                onPaginationChange={setPagination}
+                sorting={sorting}
+                onSortingChange={setSorting}
+                isAdmin={isAdmin}
+                onView={handleOpenView}
+                onEdit={handleOpenEdit}
+                onDelete={setLogToDelete}
+                onApprove={setLogToApprove}
+                onReject={setLogToReject}
+                rowSelection={rowSelection}
+                onRowSelectionChange={setRowSelection}
+              />
+            </div>
           )}
         </div>
       </div>

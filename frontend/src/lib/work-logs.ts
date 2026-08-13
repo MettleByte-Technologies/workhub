@@ -10,6 +10,7 @@ export interface WorkLog {
   exitTime: string
   workedHours: number
   summary: string
+  status: string
 }
 
 export interface WorkLogDetailProject {
@@ -61,15 +62,21 @@ export interface UpdateWorkLogPayload {
   }[] | null
 }
 
-export async function getWorkLogs(params?: {
+export interface GetWorkLogsParams {
   employeeId?: string | null
   fromDate?: string | null
   toDate?: string | null
   status?: string | null
   search?: string | null
+  sortBy?: "logDate" | "workedHours" | "status" | "employee" | null
+  sortOrder?: "asc" | "desc" | null
   limit?: number
   offset?: number
-}): Promise<{ logs: WorkLog[]; total: number }> {
+}
+
+export async function getWorkLogs(
+  params?: GetWorkLogsParams
+): Promise<{ logs: WorkLog[]; total: number }> {
   const res = await apiClient.get<{
     success: boolean
     data: {

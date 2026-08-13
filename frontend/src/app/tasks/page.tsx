@@ -22,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { useAuth } from "@/hooks/use-auth"
 import { useEmployees } from "@/features/employees/hooks/use-employees"
 import { TaskTable } from "@/components/task-table"
@@ -34,6 +35,8 @@ import {
   useDeleteTask,
   useUpdateTaskStatus,
 } from "@/features/tasks/hooks/use-tasks"
+import { useDebounce } from "@/hooks/use-debounce"
+import { type PaginationState, type SortingState } from "@tanstack/react-table"
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
   if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
@@ -54,6 +57,17 @@ export default function TasksPage() {
   const [priorityFilter, setPriorityFilter] = React.useState("all")
   const [selectedEmployeeId, setSelectedEmployeeId] = React.useState("all")
   
+  // Table Search, Pagination & Sorting States
+  const [searchTerm, setSearchTerm] = React.useState("")
+  const debouncedSearchTerm = useDebounce(searchTerm, 400)
+
+  const [pagination, setPagination] = React.useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: 10,
+  })
+
+  const [sorting, setSorting] = React.useState<SortingState>([])
+
   // Loaded lists
   const [currentEmployeeId, setCurrentEmployeeId] = React.useState<string | null>(null)
 
@@ -83,21 +97,30 @@ export default function TasksPage() {
     status: statusFilter === "all" ? null : statusFilter,
     priority: priorityFilter === "all" ? null : priorityFilter,
     assigneeId: assigneeIdParam,
-    limit: 100,
-    offset: 0,
-  }), [statusFilter, priorityFilter, assigneeIdParam])
+    search: debouncedSearchTerm || null,
+    sortBy: sorting[0]?.id as any || null,
+    sortOrder: sorting[0] ? (sorting[0].desc ? "desc" : "asc") as "asc" | "desc" : null,
+    limit: pagination.pageSize,
+    offset: pagination.pageIndex * pagination.pageSize,
+  }), [statusFilter, priorityFilter, assigneeIdParam, debouncedSearchTerm, sorting, pagination])
 
-  const { data: tasksData, isLoading: isTasksLoading, error: tasksError } = useTasks(
+  const { data: tasksData, isLoading: isTasksLoading, isFetching: isTasksFetching, error: tasksError } = useTasks(
     tasksParams,
     { enabled: isAdmin || !!currentEmployeeId }
   )
   const tasks = React.useMemo(() => tasksData?.tasks ?? [], [tasksData])
+  const totalCount = tasksData?.total ?? 0
   const isLoading = isTasksLoading
 
   const deleteTaskMutation = useDeleteTask()
   const isDeleting = deleteTaskMutation.isPending
 
   const updateTaskStatusMutation = useUpdateTaskStatus()
+
+  // Reset page index on filter or search changes
+  React.useEffect(() => {
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }))
+  }, [statusFilter, priorityFilter, selectedEmployeeId, debouncedSearchTerm])
 
   // --- Error Toast Effects ---
   React.useEffect(() => {
@@ -219,6 +242,14 @@ export default function TasksPage() {
               <SelectItem value="critical">Critical</SelectItem>
             </SelectContent>
           </Select>
+
+          {/* Search bar */}
+          <Input
+            placeholder="Search tasks..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full sm:w-64 h-9 bg-background sm:ml-auto"
+          />
         </div>
       </div>
 
@@ -230,13 +261,20 @@ export default function TasksPage() {
             <span className="animate-pulse">Loading tasks...</span>
           </div>
         ) : (
-          <TaskTable
-            data={tasks}
-            isAdmin={isAdmin}
-            onEdit={handleOpenEdit}
-            onDelete={(task) => setTaskToDelete(task.id)}
-            onStatusChange={handleStatusChange}
-          />
+            <div className={isTasksFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+              <TaskTable
+                data={tasks}
+                totalCount={totalCount}
+                pagination={pagination}
+                onPaginationChange={setPagination}
+                sorting={sorting}
+                onSortingChange={setSorting}
+                isAdmin={isAdmin}
+                onEdit={handleOpenEdit}
+                onDelete={(task) => setTaskToDelete(task.id)}
+                onStatusChange={handleStatusChange}
+              />
+            </div>
         )}
       </div>
 

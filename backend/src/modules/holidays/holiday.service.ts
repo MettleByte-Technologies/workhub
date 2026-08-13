@@ -24,6 +24,9 @@ export interface IHolidayService {
   getHolidays(
     companyId: string,
     year: number | null,
+    search: string | undefined,
+    sortBy: string | undefined,
+    sortOrder: 'asc' | 'desc' | undefined,
     limit: number,
     offset: number
   ): Promise<{
@@ -109,6 +112,9 @@ export class HolidayService implements IHolidayService {
   async getHolidays(
     companyId: string,
     year: number | null,
+    search: string | undefined,
+    sortBy: string | undefined,
+    sortOrder: 'asc' | 'desc' | undefined,
     limit: number,
     offset: number
   ): Promise<{
@@ -117,7 +123,24 @@ export class HolidayService implements IHolidayService {
     limit: number;
     offset: number;
   }> {
-    const list = await this.repository.getHolidays(companyId, year, limit, offset);
+    let dbSortBy: string | null = null;
+    if (sortBy) {
+      const mapping: Record<string, string> = {
+        name: 'name',
+        holidayDate: 'holiday_date',
+      };
+      dbSortBy = mapping[sortBy] || null;
+    }
+
+    const list = await this.repository.getHolidays(
+      companyId,
+      year,
+      search || null,
+      dbSortBy,
+      sortOrder || null,
+      limit,
+      offset
+    );
     const total = list.length > 0 ? parseInt(list[0].total_count, 10) : 0;
 
     return {

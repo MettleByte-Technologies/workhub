@@ -56,6 +56,9 @@ export interface IEmployeeRepository {
   getEmployeesByCompany(
     companyId: string,
     status: string | null,
+    search: string | null,
+    sortBy: string | null,
+    sortOrder: string | null,
     limit: number,
     offset: number
   ): Promise<DbEmployeeListItem[]>;
@@ -288,12 +291,15 @@ export class EmployeeRepository implements IEmployeeRepository {
   async getEmployeesByCompany(
     companyId: string,
     status: string | null,
+    search: string | null,
+    sortBy: string | null,
+    sortOrder: string | null,
     limit: number,
     offset: number
   ): Promise<DbEmployeeListItem[]> {
     return callProcedure<DbEmployeeListItem>(
       'sp_get_employees_by_company',
-      [companyId, status || null, limit, offset],
+      [companyId, status || null, search || null, sortBy || null, sortOrder || null, limit, offset],
       { type: 'function' }
     );
   }

@@ -64,6 +64,11 @@ export interface ILeaveRepository {
     companyId: string | null,
     employeeId: string | null,
     status: string | null,
+    year: number | null,
+    month: number | null,
+    search: string | null,
+    sortBy: string | null,
+    sortOrder: string | null,
     limit: number,
     offset: number
   ): Promise<DbLeaveListItem[]>;
@@ -189,12 +194,17 @@ export class LeaveRepository implements ILeaveRepository {
     companyId: string | null,
     employeeId: string | null,
     status: string | null,
+    year: number | null,
+    month: number | null,
+    search: string | null,
+    sortBy: string | null,
+    sortOrder: string | null,
     limit: number,
     offset: number
   ): Promise<DbLeaveListItem[]> {
     return await callProcedure<DbLeaveListItem>(
       'sp_get_leave_requests',
-      [companyId, employeeId, status, limit, offset],
+      [companyId, employeeId, status, year, month, search, sortBy, sortOrder, limit, offset],
       { type: 'function' }
     );
   }

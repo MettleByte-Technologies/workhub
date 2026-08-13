@@ -41,6 +41,8 @@ export interface ITaskRepository {
     fromDate: string | null,
     toDate: string | null,
     search: string | null,
+    sortBy: string | null,
+    sortOrder: string | null,
     limit: number,
     offset: number
   ): Promise<DbTaskListRow[]>;
@@ -142,12 +144,14 @@ export class TaskRepository implements ITaskRepository {
     fromDate: string | null,
     toDate: string | null,
     search: string | null,
+    sortBy: string | null,
+    sortOrder: string | null,
     limit: number,
     offset: number
   ): Promise<DbTaskListRow[]> {
     return await callProcedure<DbTaskListRow>(
       'sp_get_tasks',
-      [projectId, status, priority, assigneeId, fromDate, toDate, search, limit, offset],
+      [projectId, status, priority, assigneeId, fromDate, toDate, search, sortBy, sortOrder, limit, offset],
       { type: 'function' }
     );
   }

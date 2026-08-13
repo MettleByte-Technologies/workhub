@@ -43,6 +43,9 @@ export interface IHolidayRepository {
   getHolidays(
     companyId: string,
     year: number | null,
+    search: string | null,
+    sortBy: string | null,
+    sortOrder: string | null,
     limit: number,
     offset: number
   ): Promise<DbHolidayListItem[]>;
@@ -117,12 +120,15 @@ export class HolidayRepository implements IHolidayRepository {
   async getHolidays(
     companyId: string,
     year: number | null,
+    search: string | null,
+    sortBy: string | null,
+    sortOrder: string | null,
     limit: number,
     offset: number
   ): Promise<DbHolidayListItem[]> {
     return await callProcedure<DbHolidayListItem>(
       'sp_get_holidays',
-      [companyId, year, limit, offset],
+      [companyId, year, search || null, sortBy || null, sortOrder || null, limit, offset],
       { type: 'function' }
     );
   }

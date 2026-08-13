@@ -66,6 +66,8 @@ export const taskQuerySchema = z.object({
   fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid from date format (YYYY-MM-DD)').optional().nullable(),
   toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid to date format (YYYY-MM-DD)').optional().nullable(),
   search: z.string().optional().nullable(),
+  sortBy: z.enum(['name', 'projectName', 'status', 'priority', 'dueDate']).optional().nullable(),
+  sortOrder: z.enum(['asc', 'desc']).optional().nullable(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
 });

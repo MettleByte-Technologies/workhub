@@ -16,7 +16,18 @@ export interface UpdateHolidayPayload {
   holidayDate: string
 }
 
-export async function getHolidays(year?: number | null): Promise<Holiday[]> {
+export interface GetHolidaysParams {
+  year?: number | null
+  search?: string | null
+  sortBy?: "name" | "holidayDate" | null
+  sortOrder?: "asc" | "desc" | null
+  limit?: number
+  offset?: number
+}
+
+export async function getHolidays(
+  params?: GetHolidaysParams
+): Promise<{ holidays: Holiday[]; total: number }> {
   const res = await apiClient.get<{
     success: boolean
     data: {
@@ -25,13 +36,11 @@ export async function getHolidays(year?: number | null): Promise<Holiday[]> {
       limit: number
       offset: number
     }
-  }>("/holidays", {
-    params: {
-      year,
-      limit: 100, // Fetch up to 100 holidays for client-side pagination
-    },
-  })
-  return res.data.data.holidays
+  }>("/holidays", { params })
+  return {
+    holidays: res.data.data.holidays,
+    total: res.data.data.total,
+  }
 }
 
 export async function getHolidayById(id: string): Promise<Holiday> {

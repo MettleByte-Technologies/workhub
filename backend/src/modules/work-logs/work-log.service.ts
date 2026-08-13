@@ -151,6 +151,17 @@ export class WorkLogService implements IWorkLogService {
     limit: number;
     offset: number;
   }> {
+    let dbSortBy: string | null = null;
+    if (query.sortBy) {
+      const mapping: Record<string, string> = {
+        logDate: 'log_date',
+        workedHours: 'worked_hours',
+        status: 'status',
+        employee: 'employee',
+      };
+      dbSortBy = mapping[query.sortBy] || null;
+    }
+
     const logs = await this.repository.getWorkLogs(
       userCompanyId,
       query.employeeId || null,
@@ -158,6 +169,8 @@ export class WorkLogService implements IWorkLogService {
       query.toDate || null,
       query.status || null,
       query.search || null,
+      dbSortBy,
+      query.sortOrder || null,
       query.limit,
       query.offset
     );

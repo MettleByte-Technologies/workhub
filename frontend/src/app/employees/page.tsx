@@ -12,7 +12,6 @@ import {
 } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import {
   Dialog,
   DialogContent,
@@ -63,6 +62,8 @@ import {
   useDeleteEmployee,
 } from "@/features/employees/hooks/use-employees"
 import { useSalaryComponents } from "@/features/finance/hooks/use-salary-components"
+import { useDebounce } from "@/hooks/use-debounce"
+import { type PaginationState, type SortingState } from "@tanstack/react-table"
 
 function generateTemporaryPassword() {
   const lowercase = "abcdefghijklmnopqrstuvwxyz"
@@ -90,6 +91,17 @@ export default function EmployeesPage() {
   const [copied, setCopied] = React.useState(false)
   const [currentFilter, setCurrentFilter] = React.useState("all")
 
+  // --- Table Search, Pagination & Sorting States ---
+  const [searchTerm, setSearchTerm] = React.useState("")
+  const debouncedSearchTerm = useDebounce(searchTerm, 400)
+
+  const [pagination, setPagination] = React.useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: 10,
+  })
+
+  const [sorting, setSorting] = React.useState<SortingState>([])
+
   // --- Edit Mode States ---
   const [editEmployeeId, setEditEmployeeId] = React.useState<string | null>(null)
 
@@ -106,10 +118,35 @@ export default function EmployeesPage() {
   const [componentAmount, setComponentAmount] = React.useState("")
   const [allocationError, setAllocationError] = React.useState("")
 
-  // --- React Query Hooks ---
-  const { data: employeesData, isLoading: isEmployeesLoading, error: employeesError } = useEmployees()
-  const employees = React.useMemo(() => employeesData ?? [], [employeesData])
+
+  // --- React Query Hook for Listing ---
+  const { data: employeesPageData, isLoading: isEmployeesLoading, isFetching: isEmployeesFetching, error: employeesError } = useEmployees({
+    status: currentFilter === "all" ? undefined : (currentFilter as "active" | "inactive"),
+    search: debouncedSearchTerm || undefined,
+    sortBy: sorting[0]?.id as any || undefined,
+    sortOrder: sorting[0] ? (sorting[0].desc ? "desc" : "asc") : undefined,
+    limit: pagination.pageSize,
+    offset: pagination.pageIndex * pagination.pageSize,
+  })
+
+  const employees = React.useMemo(() => {
+    if (Array.isArray(employeesPageData)) {
+      return employeesPageData
+    }
+    return employeesPageData?.employees ?? []
+  }, [employeesPageData])
+  const totalCount = React.useMemo(() => {
+    if (Array.isArray(employeesPageData)) {
+      return employeesPageData.length
+    }
+    return employeesPageData?.total ?? 0
+  }, [employeesPageData])
   const isLoading = isEmployeesLoading
+
+  // Reset page index on filter or search changes
+  React.useEffect(() => {
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }))
+  }, [currentFilter, debouncedSearchTerm])
 
   const { data: employeeDetails, isLoading: isDetailsLoading, error: detailsError } = useEmployeeDetails(editEmployeeId)
   const isModalLoading = !!editEmployeeId && isDetailsLoading
@@ -324,22 +361,6 @@ export default function EmployeesPage() {
     }
   }
 
-  // Count filters
-  const allCount = employees.length
-  const activeCount = employees.filter((e) => e.status === "active").length
-  const inactiveCount = employees.filter((e) => e.status === "inactive").length
-
-  // Filtered employees list
-  const filteredEmployees = React.useMemo(() => {
-    if (currentFilter === "active") {
-      return employees.filter((e) => e.status === "active")
-    }
-    if (currentFilter === "inactive") {
-      return employees.filter((e) => e.status === "inactive")
-    }
-    return employees
-  }, [employees, currentFilter])
-
   return (
     <div className="flex flex-1 flex-col">
       {/* Tab/Page Header */}
@@ -364,34 +385,37 @@ export default function EmployeesPage() {
         onValueChange={setCurrentFilter}
         className="w-full flex-col justify-start gap-6"
       >
-        <div className="flex items-center justify-between px-4 lg:px-6">
-          <Select value={currentFilter} onValueChange={setCurrentFilter}>
-            <SelectTrigger
-              className="flex w-fit @4xl/main:hidden"
-              size="sm"
-            >
-              <SelectValue placeholder="Select a view" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="all">All Employees</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="inactive">Inactive</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-4 lg:px-6">
+          <div className="flex items-center gap-4">
+            <Select value={currentFilter} onValueChange={setCurrentFilter}>
+              <SelectTrigger
+                className="flex w-fit @4xl/main:hidden"
+                size="sm"
+              >
+                <SelectValue placeholder="Select a view" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">All Employees</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="inactive">Inactive</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
 
-          <TabsList className="hidden **:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:bg-muted-foreground/30 **:data-[slot=badge]:px-1 @4xl/main:flex">
-            <TabsTrigger value="all">
-              All Employees <Badge variant="secondary">{allCount}</Badge>
-            </TabsTrigger>
-            <TabsTrigger value="active">
-              Active <Badge variant="secondary">{activeCount}</Badge>
-            </TabsTrigger>
-            <TabsTrigger value="inactive">
-              Inactive <Badge variant="secondary">{inactiveCount}</Badge>
-            </TabsTrigger>
-          </TabsList>
+            <TabsList className="hidden @4xl/main:flex">
+              <TabsTrigger value="all">All Employees</TabsTrigger>
+              <TabsTrigger value="active">Active</TabsTrigger>
+              <TabsTrigger value="inactive">Inactive</TabsTrigger>
+            </TabsList>
+          </div>
+
+          <Input
+            placeholder="Search employees..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="max-w-xs h-9 bg-background"
+          />
         </div>
 
         <TabsContent value="all" className="flex flex-col gap-4">
@@ -400,7 +424,18 @@ export default function EmployeesPage() {
               Loading employees...
             </div>
           ) : (
-            <EmployeeTable data={filteredEmployees} onEdit={handleOpenEdit} onDelete={setEmployeeToDelete} />
+            <div className={isEmployeesFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+              <EmployeeTable
+                data={employees}
+                totalCount={totalCount}
+                pagination={pagination}
+                onPaginationChange={setPagination}
+                sorting={sorting}
+                onSortingChange={setSorting}
+                onEdit={handleOpenEdit}
+                onDelete={setEmployeeToDelete}
+              />
+            </div>
           )}
         </TabsContent>
         <TabsContent value="active" className="flex flex-col gap-4">
@@ -409,7 +444,18 @@ export default function EmployeesPage() {
               Loading employees...
             </div>
           ) : (
-            <EmployeeTable data={filteredEmployees} onEdit={handleOpenEdit} onDelete={setEmployeeToDelete} />
+            <div className={isEmployeesFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+              <EmployeeTable
+                data={employees}
+                totalCount={totalCount}
+                pagination={pagination}
+                onPaginationChange={setPagination}
+                sorting={sorting}
+                onSortingChange={setSorting}
+                onEdit={handleOpenEdit}
+                onDelete={setEmployeeToDelete}
+              />
+            </div>
           )}
         </TabsContent>
         <TabsContent value="inactive" className="flex flex-col gap-4">
@@ -418,7 +464,18 @@ export default function EmployeesPage() {
               Loading employees...
             </div>
           ) : (
-            <EmployeeTable data={filteredEmployees} onEdit={handleOpenEdit} onDelete={setEmployeeToDelete} />
+            <div className={isEmployeesFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+              <EmployeeTable
+                data={employees}
+                totalCount={totalCount}
+                pagination={pagination}
+                onPaginationChange={setPagination}
+                sorting={sorting}
+                onSortingChange={setSorting}
+                onEdit={handleOpenEdit}
+                onDelete={setEmployeeToDelete}
+              />
+            </div>
           )}
         </TabsContent>
       </Tabs>

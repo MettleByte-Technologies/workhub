@@ -24,11 +24,14 @@ export class HolidayController {
       throw new UnauthorizedError('User context is missing');
     }
     const { companyId } = req.user;
-    const { year, limit, offset } = req.query as any;
+    const { year, limit, offset, search, sortBy, sortOrder } = req.query as any;
 
     const result = await this.service.getHolidays(
       companyId,
       year ? parseInt(year, 10) : null,
+      search,
+      sortBy,
+      sortOrder,
       parseInt(limit, 10),
       parseInt(offset, 10)
     );

@@ -85,6 +85,18 @@ export class TaskService implements ITaskService {
   async getTasks(
     query: TaskQuery
   ): Promise<{ tasks: TaskListResponse[]; total: number; limit: number; offset: number }> {
+    let dbSortBy: string | null = null;
+    if (query.sortBy) {
+      const mapping: Record<string, string> = {
+        name: 'name',
+        projectName: 'project_name',
+        status: 'status',
+        priority: 'priority',
+        dueDate: 'due_date',
+      };
+      dbSortBy = mapping[query.sortBy] || null;
+    }
+
     const rows = await this.repository.getTasks(
       query.projectId || null,
       query.status || null,
@@ -93,6 +105,8 @@ export class TaskService implements ITaskService {
       query.fromDate || null,
       query.toDate || null,
       query.search || null,
+      dbSortBy,
+      query.sortOrder || null,
       query.limit,
       query.offset
     );

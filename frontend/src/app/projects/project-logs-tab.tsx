@@ -65,8 +65,8 @@ export function ProjectLogsTab({ projectId }: ProjectLogsTabProps) {
   React.useEffect(() => {
     const fetchEmployeesList = async () => {
       try {
-        const list = await getEmployees("active")
-        setEmployees(list)
+        const result = await getEmployees({ status: "active" })
+        setEmployees(result.employees)
       } catch (error) {
         console.error("Failed to load employees list:", error)
       }

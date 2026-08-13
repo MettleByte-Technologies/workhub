@@ -68,6 +68,8 @@ export interface IWorkLogRepository {
     toDate: string | null,
     status: string | null,
     search: string | null,
+    sortBy: string | null,
+    sortOrder: string | null,
     limit: number,
     offset: number
   ): Promise<DbWorkLogListItem[]>;
@@ -180,12 +182,14 @@ export class WorkLogRepository implements IWorkLogRepository {
     toDate: string | null,
     status: string | null,
     search: string | null,
+    sortBy: string | null,
+    sortOrder: string | null,
     limit: number,
     offset: number
   ): Promise<DbWorkLogListItem[]> {
     return await callProcedure<DbWorkLogListItem>(
       'sp_get_work_logs',
-      [companyId, employeeId, fromDate, toDate, status, search, limit, offset],
+      [companyId, employeeId, fromDate, toDate, status, search, sortBy, sortOrder, limit, offset],
       { type: 'function' }
     );
   }

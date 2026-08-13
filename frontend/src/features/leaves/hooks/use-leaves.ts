@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query"
 import {
   getLeaves,
   getLeaveById,
@@ -15,20 +15,17 @@ import {
   type UpdateLeavePayload,
   type UploadCSVResponse,
   type ImportJob,
+  type GetLeavesParams,
 } from "@/lib/leaves"
 
 export function useLeaves(
-  params?: {
-    status?: string | null
-    employeeId?: string | null
-    limit?: number
-    offset?: number
-  },
+  params?: GetLeavesParams,
   options?: { enabled?: boolean }
 ) {
   return useQuery({
     queryKey: ["leaves", params],
     queryFn: () => getLeaves(params),
+    placeholderData: keepPreviousData,
     ...options,
   })
 }

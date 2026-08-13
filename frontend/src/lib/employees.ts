@@ -23,7 +23,19 @@ export interface InviteEmployeePayload {
   components?: Array<{ componentId: string; amount: number }> | null
 }
 
-export async function getEmployees(status?: "active" | "inactive"): Promise<Employee[]> {
+export interface GetEmployeesParams {
+  status?: "active" | "inactive" | null
+  search?: string | null
+  sortBy?: "firstName" | "email" | "designation" | "joiningDate" | "salary" | "status" | null
+  sortOrder?: "asc" | "desc" | null
+  limit?: number
+  offset?: number
+}
+
+export async function getEmployees(params?: GetEmployeesParams): Promise<{
+  employees: Employee[]
+  total: number
+}> {
   const res = await apiClient.get<{
     success: boolean
     data: {
@@ -33,12 +45,12 @@ export async function getEmployees(status?: "active" | "inactive"): Promise<Empl
       offset: number
     }
   }>("/employees", {
-    params: {
-      status,
-      limit: 100, // Fetch up to 100 employees for simplified client-side interaction
-    },
+    params,
   })
-  return res.data.data.employees
+  return {
+    employees: res.data.data.employees,
+    total: res.data.data.total,
+  }
 }
 
 export async function inviteEmployee(payload: InviteEmployeePayload): Promise<void> {

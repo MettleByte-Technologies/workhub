@@ -23,6 +23,9 @@ export interface IEmployeeService {
   getEmployees(
     companyId: string,
     status: 'active' | 'inactive' | undefined,
+    search: string | undefined,
+    sortBy: string | undefined,
+    sortOrder: 'asc' | 'desc' | undefined,
     limit: number,
     offset: number
   ): Promise<{
@@ -148,6 +151,9 @@ export class EmployeeService implements IEmployeeService {
   async getEmployees(
     companyId: string,
     status: 'active' | 'inactive' | undefined,
+    search: string | undefined,
+    sortBy: string | undefined,
+    sortOrder: 'asc' | 'desc' | undefined,
     limit: number,
     offset: number
   ): Promise<{
@@ -156,9 +162,25 @@ export class EmployeeService implements IEmployeeService {
     limit: number;
     offset: number;
   }> {
+    let dbSortBy: string | null = null;
+    if (sortBy) {
+      const mapping: Record<string, string> = {
+        firstName: 'first_name',
+        email: 'email',
+        designation: 'designation',
+        joiningDate: 'joining_date',
+        salary: 'salary',
+        status: 'status',
+      };
+      dbSortBy = mapping[sortBy] || null;
+    }
+
     const list = await this.employeeRepository.getEmployeesByCompany(
       companyId,
       status || null,
+      search || null,
+      dbSortBy,
+      sortOrder || null,
       limit,
       offset
     );

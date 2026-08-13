@@ -16,6 +16,9 @@ export const holidayIdParamSchema = z.object({
 
 export const getHolidaysQuerySchema = z.object({
   year: z.coerce.number().int().min(1900).max(2100).optional().nullable(),
+  search: z.string().optional().nullable(),
+  sortBy: z.enum(['name', 'holidayDate']).optional().nullable(),
+  sortOrder: z.enum(['asc', 'desc']).optional().nullable(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
 });

@@ -45,11 +45,14 @@ export class EmployeeController {
     }
 
     const { companyId } = req.user;
-    const { status, limit, offset } = req.query as any;
+    const { status, limit, offset, search, sortBy, sortOrder } = req.query as any;
 
     const result = await this.employeeService.getEmployees(
       companyId,
       status,
+      search,
+      sortBy,
+      sortOrder,
       limit,
       offset
     );

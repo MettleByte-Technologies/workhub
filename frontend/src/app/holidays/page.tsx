@@ -3,10 +3,12 @@ import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import axios from "axios"
-import { IconPlus } from "@tabler/icons-react"
+import { IconPlus, IconSearch } from "@tabler/icons-react"
+import { type PaginationState, type SortingState } from "@tanstack/react-table"
 import { DatePicker } from "@/components/date-picker"
 
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   Dialog,
   DialogContent,
@@ -22,15 +24,21 @@ import {
   FieldError,
   FieldSet,
 } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { useAuth } from "@/hooks/use-auth"
 import {
-  getHolidays,
-  createHoliday,
-  updateHoliday,
-  deleteHoliday,
-  type Holiday,
-} from "@/lib/holidays"
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { useAuth } from "@/hooks/use-auth"
+import { type Holiday } from "@/lib/holidays"
+import {
+  useHolidays,
+  useCreateHoliday,
+  useUpdateHoliday,
+  useDeleteHoliday,
+} from "@/features/holidays/hooks/use-holidays"
 import { holidayFormSchema, type HolidayFormInput } from "@/features/holidays/holidays.schema"
 import { HolidayTable } from "@/components/holiday-table"
 
@@ -45,11 +53,31 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
 }
 
 export default function HolidaysPage() {
-  const [holidays, setHolidays] = React.useState<Holiday[]>([])
-  const [isLoading, setIsLoading] = React.useState(true)
-
   const auth = useAuth()
   const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
+
+  // Filter states
+  const [selectedYear, setSelectedYear] = React.useState<string>(String(new Date().getFullYear()))
+  const [searchTerm, setSearchTerm] = React.useState("")
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = React.useState("")
+
+  // Debounce search
+  React.useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearchTerm(searchTerm), 400)
+    return () => clearTimeout(timer)
+  }, [searchTerm])
+
+  // Table states
+  const [pagination, setPagination] = React.useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: 10,
+  })
+  const [sorting, setSorting] = React.useState<SortingState>([])
+
+  // Reset page index on filter changes
+  React.useEffect(() => {
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }))
+  }, [selectedYear, debouncedSearchTerm])
 
   // Modal / Form States
   const [isModalOpen, setIsModalOpen] = React.useState(false)
@@ -57,7 +85,6 @@ export default function HolidaysPage() {
 
   // Delete Modal States
   const [holidayToDelete, setHolidayToDelete] = React.useState<Holiday | null>(null)
-  const [isDeleting, setIsDeleting] = React.useState(false)
 
   const {
     register,
@@ -73,22 +100,32 @@ export default function HolidaysPage() {
     },
   })
 
-  const fetchHolidays = React.useCallback(async () => {
-    setIsLoading(true)
-    try {
-      const data = await getHolidays()
-      setHolidays(data)
-    } catch (error) {
-      console.error(error)
-      toast.error(getErrorMessage(error, "Failed to load holidays list"))
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
+  // --- React Query Hooks ---
+  const holidaysParams = React.useMemo(() => ({
+    year: selectedYear === "all" ? null : Number(selectedYear),
+    search: debouncedSearchTerm || null,
+    sortBy: sorting[0]?.id as any || null,
+    sortOrder: sorting[0] ? (sorting[0].desc ? "desc" : "asc") as "asc" | "desc" : null,
+    limit: pagination.pageSize,
+    offset: pagination.pageIndex * pagination.pageSize,
+  }), [selectedYear, debouncedSearchTerm, sorting, pagination])
 
+  const { data: holidaysData, isLoading, isFetching, error: holidaysError } = useHolidays(holidaysParams)
+  const holidays = React.useMemo(() => holidaysData?.holidays ?? [], [holidaysData])
+  const totalCount = holidaysData?.total ?? 0
+
+  const createHolidayMutation = useCreateHoliday()
+  const updateHolidayMutation = useUpdateHoliday()
+  const deleteHolidayMutation = useDeleteHoliday()
+  const isDeleting = deleteHolidayMutation.isPending
+
+  // --- Error Toast Effects ---
   React.useEffect(() => {
-    fetchHolidays()
-  }, [fetchHolidays])
+    if (holidaysError) {
+      console.error("Failed to load holidays:", holidaysError)
+      toast.error("Failed to load holidays list")
+    }
+  }, [holidaysError])
 
   const handleOpenAdd = () => {
     setEditHolidayId(null)
@@ -111,14 +148,13 @@ export default function HolidaysPage() {
   const onFormSubmit = async (data: HolidayFormInput) => {
     try {
       if (editHolidayId) {
-        await updateHoliday(editHolidayId, data)
+        await updateHolidayMutation.mutateAsync({ id: editHolidayId, payload: data })
         toast.success("Holiday updated successfully!")
       } else {
-        await createHoliday(data)
+        await createHolidayMutation.mutateAsync(data)
         toast.success("Holiday added successfully!")
       }
       setIsModalOpen(false)
-      fetchHolidays()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to save holiday details"))
@@ -127,22 +163,18 @@ export default function HolidaysPage() {
 
   const handleConfirmDelete = async () => {
     if (!holidayToDelete) return
-    setIsDeleting(true)
     try {
-      await deleteHoliday(holidayToDelete.id)
+      await deleteHolidayMutation.mutateAsync(holidayToDelete.id)
       toast.success("Holiday deleted successfully!")
       setHolidayToDelete(null)
-      fetchHolidays()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to delete holiday"))
-    } finally {
-      setIsDeleting(false)
     }
   }
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col min-w-0 w-full overflow-hidden">
       {/* Header section */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 lg:px-6 py-4 md:py-6">
         <div className="flex flex-col gap-1">
@@ -163,20 +195,60 @@ export default function HolidaysPage() {
         )}
       </div>
 
-      {/* Main content table area */}
-      <div className="flex-1 pb-6">
-        {isLoading ? (
-          <div className="flex h-32 items-center justify-center text-muted-foreground gap-2">
-            <span className="animate-pulse">Loading holidays calendar...</span>
+      {/* Filters Bar */}
+      <div className="flex flex-col gap-4 min-w-0 w-full">
+        <div className="flex flex-col md:flex-row md:flex-wrap md:items-center gap-4 px-4 lg:px-6">
+          {/* Year Filter */}
+          <div className="w-full md:w-32">
+            <Select value={selectedYear} onValueChange={setSelectedYear}>
+              <SelectTrigger id="year-filter" size="sm">
+                <SelectValue placeholder="Year" />
+              </SelectTrigger>
+              <SelectContent side="bottom">
+                <SelectItem value="all">All Years</SelectItem>
+                {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i).map((yr) => (
+                  <SelectItem key={yr} value={String(yr)}>
+                    {yr}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        ) : (
-          <HolidayTable
-            data={holidays}
-            isAdmin={isAdmin}
-            onEdit={handleOpenEdit}
-            onDelete={setHolidayToDelete}
-          />
-        )}
+
+          {/* Search Input */}
+          <div className="relative w-full md:w-64 md:ml-auto">
+            <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+            <Input
+              placeholder="Search holidays..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-8 h-9"
+            />
+          </div>
+        </div>
+
+        {/* Main content table area */}
+        <div className="flex-1 pb-6 min-w-0 w-full overflow-hidden">
+          {isLoading ? (
+            <div className="flex h-32 items-center justify-center text-muted-foreground gap-2">
+              <span className="animate-pulse">Loading holidays calendar...</span>
+            </div>
+          ) : (
+            <div className={isFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+              <HolidayTable
+                data={holidays}
+                totalCount={totalCount}
+                pagination={pagination}
+                onPaginationChange={setPagination}
+                sorting={sorting}
+                onSortingChange={setSorting}
+                isAdmin={isAdmin}
+                onEdit={handleOpenEdit}
+                onDelete={setHolidayToDelete}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Add / Edit Holiday Dialog */}

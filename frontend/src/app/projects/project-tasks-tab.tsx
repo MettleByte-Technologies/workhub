@@ -15,6 +15,7 @@ import {
 import { useAuth } from "@/hooks/use-auth"
 import { TaskTable } from "@/components/task-table"
 import { TaskFormDrawer } from "@/components/task-form-drawer"
+import { type PaginationState, type SortingState } from "@tanstack/react-table"
 import {
   type ProjectTask,
 } from "@/lib/tasks"
@@ -48,12 +49,21 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false)
   const [activeTaskId, setActiveTaskId] = React.useState<string | null>(null)
 
-  // Delete Dialog States
+  // Table states
+  const [pagination, setPagination] = React.useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: 10,
+  })
+  const [sorting, setSorting] = React.useState<SortingState>([])
   const [taskToDelete, setTaskToDelete] = React.useState<string | null>(null)
 
   // --- React Query Hooks ---
-  const { data: tasksData, isLoading: isTasksLoading, error: tasksError } = useProjectTasks(projectId)
+  const { data: tasksData, isLoading: isTasksLoading, error: tasksError } = useProjectTasks(projectId, {
+    limit: pagination.pageSize,
+    offset: pagination.pageIndex * pagination.pageSize,
+  })
   const tasks = React.useMemo(() => tasksData?.tasks ?? [], [tasksData])
+  const totalCount = tasksData?.total ?? 0
   const isLoading = isTasksLoading
 
   const deleteTaskMutation = useDeleteTask()
@@ -130,6 +140,11 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
         ) : (
           <TaskTable
             data={tasks}
+            totalCount={totalCount}
+            pagination={pagination}
+            onPaginationChange={setPagination}
+            sorting={sorting}
+            onSortingChange={setSorting}
             isAdmin={isAdmin}
             onEdit={(task) => handleOpenEdit(task.id)}
             onDelete={(task) => setTaskToDelete(task.id)}

@@ -52,7 +52,6 @@ type Step = "upload" | "map" | "progress"
 export function LeaveImportModal({ open, onOpenChange }: LeaveImportModalProps) {
   const queryClient = useQueryClient()
   const [step, setStep] = React.useState<Step>("upload")
-  const [file, setFile] = React.useState<File | null>(null)
   const [fileKey, setFileKey] = React.useState<string>("")
   const [csvHeaders, setCsvHeaders] = React.useState<string[]>([])
   const [mappings, setMappings] = React.useState<Record<string, string>>({

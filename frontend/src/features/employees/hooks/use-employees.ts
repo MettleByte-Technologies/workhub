@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query"
 import {
   getEmployees,
   getEmployeeById,
@@ -8,15 +8,33 @@ import {
   type Employee,
   type InviteEmployeePayload,
 } from "@/lib/employees"
+import { type GetEmployeesParams } from "@/lib/employees"
 
-export function useEmployees(status?: "active" | "inactive", options?: { enabled?: boolean }) {
-  return useQuery<Employee[]>({
-    queryKey: ["employees", status],
-    queryFn: () => getEmployees(status),
+export function useEmployees(
+  paramsOrStatus?: "active" | "inactive" | GetEmployeesParams,
+  options?: { enabled?: boolean }
+) {
+  const isLegacy = typeof paramsOrStatus === "string" || !paramsOrStatus
+  const params: GetEmployeesParams = typeof paramsOrStatus === "string"
+    ? { status: paramsOrStatus, limit: 100 }
+    : paramsOrStatus || {}
+
+  const query = useQuery<{ employees: Employee[]; total: number }>({
+    queryKey: ["employees", params],
+    queryFn: () => getEmployees(params),
+    placeholderData: keepPreviousData,
     ...options,
   })
-}
 
+  if (isLegacy) {
+    return {
+      ...query,
+      data: query.data?.employees,
+    } as unknown as Omit<typeof query, "data"> & { data: Employee[] | undefined }
+  }
+
+  return query
+}
 export function useEmployeeDetails(id: string | null) {
   return useQuery<any>({
     queryKey: ["employee", id],

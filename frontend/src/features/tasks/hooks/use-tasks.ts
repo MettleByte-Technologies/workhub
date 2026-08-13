@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query"
 import {
   getTasks,
   getProjectTasks,
@@ -18,6 +18,7 @@ export function useTasks(params?: GetTasksParams, options?: { enabled?: boolean 
   return useQuery({
     queryKey: ["tasks", params],
     queryFn: () => getTasks(params),
+    placeholderData: keepPreviousData,
     ...options,
   })
 }

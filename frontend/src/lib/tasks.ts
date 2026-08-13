@@ -72,6 +72,8 @@ export interface GetTasksParams {
   fromDate?: string | null
   toDate?: string | null
   search?: string | null
+  sortBy?: "name" | "projectName" | "status" | "priority" | "dueDate" | null
+  sortOrder?: "asc" | "desc" | null
   limit?: number
   offset?: number
 }

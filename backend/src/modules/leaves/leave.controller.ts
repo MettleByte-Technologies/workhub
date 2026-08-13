@@ -117,7 +117,7 @@ export class LeaveController {
       throw new UnauthorizedError('User context is missing');
     }
     const { id: userId, role, companyId } = req.user;
-    const { status, employeeId, limit, offset } = req.query as any;
+    const { status, employeeId, limit, offset, year, month, search, sortBy, sortOrder } = req.query as any;
 
     const result = await this.service.getLeaves(
       userId,
@@ -125,6 +125,11 @@ export class LeaveController {
       companyId,
       employeeId || null,
       status || null,
+      year ? parseInt(year, 10) : null,
+      month ? parseInt(month, 10) : null,
+      search,
+      sortBy,
+      sortOrder,
       parseInt(limit, 10),
       parseInt(offset, 10)
     );

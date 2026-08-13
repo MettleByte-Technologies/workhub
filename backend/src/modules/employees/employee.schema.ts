@@ -55,7 +55,10 @@ export const completeOnboardingSchema = z.object({
 });
 
 export const getEmployeesQuerySchema = z.object({
-  status: z.enum(['active', 'inactive']).optional(),
+  status: z.enum(['active', 'inactive']).optional().nullable(),
+  search: z.string().optional().nullable(),
+  sortBy: z.enum(['firstName', 'email', 'designation', 'joiningDate', 'salary', 'status']).optional().nullable(),
+  sortOrder: z.enum(['asc', 'desc']).optional().nullable(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
 });

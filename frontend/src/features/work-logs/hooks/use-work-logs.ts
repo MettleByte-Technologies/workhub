@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query"
 import {
   getWorkLogs,
   getWorkLogById,
@@ -8,23 +8,17 @@ import {
   bulkUpdateWorkLogs,
   getMyProjects,
   type UpdateWorkLogPayload,
+  type GetWorkLogsParams,
 } from "@/lib/work-logs"
 
 export function useWorkLogs(
-  params?: {
-    employeeId?: string | null
-    fromDate?: string | null
-    toDate?: string | null
-    status?: string | null
-    search?: string | null
-    limit?: number
-    offset?: number
-  },
+  params?: GetWorkLogsParams,
   options?: { enabled?: boolean }
 ) {
   return useQuery({
     queryKey: ["workLogs", params],
     queryFn: () => getWorkLogs(params),
+    placeholderData: keepPreviousData,
     ...options,
   })
 }

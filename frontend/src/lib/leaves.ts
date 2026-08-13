@@ -28,12 +28,21 @@ export interface UpdateLeavePayload {
   reason: string | null
 }
 
-export async function getLeaves(params?: {
+export interface GetLeavesParams {
   status?: string | null
   employeeId?: string | null
+  year?: number | null
+  month?: number | null
+  search?: string | null
+  sortBy?: "fromDate" | "toDate" | "totalDays" | "status" | "employee" | null
+  sortOrder?: "asc" | "desc" | null
   limit?: number
   offset?: number
-}): Promise<{ leaves: Leave[]; total: number }> {
+}
+
+export async function getLeaves(
+  params?: GetLeavesParams
+): Promise<{ leaves: Leave[]; total: number }> {
   const res = await apiClient.get<{
     success: boolean
     data: {
@@ -42,14 +51,7 @@ export async function getLeaves(params?: {
       limit: number
       offset: number
     }
-  }>("/leaves", {
-    params: {
-      status: params?.status || undefined,
-      employeeId: params?.employeeId || undefined,
-      limit: params?.limit || 100, // Fetch up to 100 leaves for client-side pagination
-      offset: params?.offset || 0,
-    },
-  })
+  }>("/leaves", { params })
   return {
     leaves: res.data.data.leaves,
     total: res.data.data.total,

@@ -45,6 +45,7 @@ function readInitialState(): AuthState {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = React.useState<AuthState>(readInitialState)
+  const isFetchingRef = React.useRef(false)
 
   const fetchProfile = React.useCallback(async () => {
     const user = getStoredUser()
@@ -59,6 +60,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       })
       return
     }
+
+    if (isFetchingRef.current) return
+    isFetchingRef.current = true
 
     try {
       const profile = await getCurrentUserProfile()
@@ -75,6 +79,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         isLoadingProfile: false,
       }))
+    } finally {
+      isFetchingRef.current = false
     }
   }, [])
 
@@ -107,10 +113,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoadingProfile: false,
       })
     }
-  }, [state.status, state.profile])
+  }, [])
 
   React.useEffect(() => {
     if (state.status === "authenticated" && state.isLoadingProfile && !state.profile) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchProfile()
     }
   }, [state.status, state.isLoadingProfile, state.profile, fetchProfile])
@@ -120,6 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("storage", sync)
 
     // Trigger sync on mount to ensure we are up to date
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     sync()
 
     return () => {

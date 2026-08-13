@@ -23,6 +23,11 @@ export const leaveIdParamSchema = z.object({
 export const getLeavesQuerySchema = z.object({
   status: leaveStatusSchema.optional().nullable(),
   employeeId: z.string().uuid('Invalid employee ID format').optional().nullable(),
+  year: z.coerce.number().int().min(1900).max(2100).optional().nullable(),
+  month: z.coerce.number().int().min(1).max(12).optional().nullable(),
+  search: z.string().optional().nullable(),
+  sortBy: z.enum(['fromDate', 'toDate', 'totalDays', 'status', 'employee']).optional().nullable(),
+  sortOrder: z.enum(['asc', 'desc']).optional().nullable(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
 });
