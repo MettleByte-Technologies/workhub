@@ -58,6 +58,8 @@ export interface ILeaveRepository {
 
   bulkUpdateStatus(ids: string[], newStatus: 'approved' | 'rejected', updatedBy: string, companyId: string): Promise<void>;
 
+  bulkDeleteLeaves(ids: string[], modifiedBy: string, companyId: string): Promise<void>;
+
   getLeaveById(id: string): Promise<DbLeaveRow | null>;
 
   getLeaves(
@@ -177,6 +179,18 @@ export class LeaveRepository implements ILeaveRepository {
     await callProcedure(
       'sp_bulk_update_leave_requests',
       [ids, newStatus, updatedBy, companyId],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async bulkDeleteLeaves(
+    ids: string[],
+    modifiedBy: string,
+    companyId: string
+  ): Promise<void> {
+    await callProcedure(
+      'sp_bulk_delete_leave_requests',
+      [ids, modifiedBy, companyId],
       { type: 'procedure', outParamsCount: 0 }
     );
   }

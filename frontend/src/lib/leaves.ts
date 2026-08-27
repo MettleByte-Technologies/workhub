@@ -90,6 +90,10 @@ export async function bulkUpdateLeaveStatus(ids: string[], status: "approved" | 
   await apiClient.post("/leaves/bulk-status", { ids, status })
 }
 
+export async function bulkDeleteLeaves(ids: string[]): Promise<void> {
+  await apiClient.post("/leaves/bulk-delete", { ids })
+}
+
 export interface UploadCSVResponse {
   fileKey: string
   headers: string[]

@@ -52,6 +52,7 @@ import {
   useApproveLeave,
   useRejectLeave,
   useBulkUpdateLeaveStatus,
+  useBulkDeleteLeaves,
 } from "@/features/leaves/hooks/use-leaves"
 import { DatePicker } from "@/components/date-picker"
 import { DateRangePicker } from "@/components/date-range-picker"
@@ -111,6 +112,7 @@ export default function LeavesPage() {
   const [rowSelection, setRowSelection] = React.useState<Record<string, boolean>>({})
   const [isBulkApproveOpen, setIsBulkApproveOpen] = React.useState(false)
   const [isBulkRejectOpen, setIsBulkRejectOpen] = React.useState(false)
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = React.useState(false)
 
   const selectedIds = React.useMemo(() => {
     return Object.keys(rowSelection).filter((key) => rowSelection[key])
@@ -208,12 +210,14 @@ const leaveStatus: leaveStatus[] = [
   const approveLeaveMutation = useApproveLeave()
   const rejectLeaveMutation = useRejectLeave()
   const bulkUpdateLeaveStatusMutation = useBulkUpdateLeaveStatus()
+  const bulkDeleteLeavesMutation = useBulkDeleteLeaves()
 
   const isActionLoading =
     deleteLeaveMutation.isPending ||
     approveLeaveMutation.isPending ||
     rejectLeaveMutation.isPending ||
-    bulkUpdateLeaveStatusMutation.isPending
+    bulkUpdateLeaveStatusMutation.isPending ||
+    bulkDeleteLeavesMutation.isPending
 
   // --- Error Toast Effects ---
   React.useEffect(() => {
@@ -342,6 +346,18 @@ const leaveStatus: leaveStatus[] = [
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to bulk reject leave requests"))
+    }
+  }
+
+  const handleConfirmBulkDelete = async () => {
+    try {
+      await bulkDeleteLeavesMutation.mutateAsync(selectedIds)
+      toast.success(`Successfully deleted ${selectedIds.length} leave requests!`)
+      setRowSelection({})
+      setIsBulkDeleteOpen(false)
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to bulk delete leave requests"))
     }
   }
 
@@ -746,6 +762,15 @@ const leaveStatus: leaveStatus[] = [
             >
               Approve Selected
             </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={() => setIsBulkDeleteOpen(true)}
+              disabled={isActionLoading}
+              className="h-8 rounded-full"
+            >
+              Delete Selected
+            </Button>
           </div>
         </div>
       )}
@@ -805,6 +830,36 @@ const leaveStatus: leaveStatus[] = [
               disabled={isActionLoading}
             >
               {isActionLoading ? "Processing..." : "Reject All"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Delete Confirmation Modal */}
+      <Dialog open={isBulkDeleteOpen} onOpenChange={(open) => !open && setIsBulkDeleteOpen(false)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Bulk Delete Leave Requests</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to **delete** all the <strong>{selectedIds.length}</strong> selected leave requests? This action will immediately delete all selected applications of any status. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsBulkDeleteOpen(false)}
+              disabled={isActionLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmBulkDelete}
+              disabled={isActionLoading}
+            >
+              {isActionLoading ? "Processing..." : "Delete All"}
             </Button>
           </DialogFooter>
         </DialogContent>

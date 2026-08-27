@@ -51,12 +51,17 @@ export const bulkUpdateLeavesSchema = z.object({
   status: z.enum(['approved', 'rejected']),
 });
 
+export const bulkDeleteLeavesSchema = z.object({
+  ids: z.array(z.string().uuid('Invalid leave request ID format')).min(1, 'At least one leave request ID is required'),
+});
+
 export type CreateLeaveRequest = z.infer<typeof createLeaveRequestSchema>;
 export type UpdateLeaveRequest = z.infer<typeof updateLeaveRequestSchema>;
 export type LeaveIdParam = z.infer<typeof leaveIdParamSchema>;
 export type GetLeavesQuery = z.infer<typeof getLeavesQuerySchema>;
 export type LeaveResponse = z.infer<typeof leaveResponseSchema>;
 export type BulkUpdateLeaves = z.infer<typeof bulkUpdateLeavesSchema>;
+export type BulkDeleteLeaves = z.infer<typeof bulkDeleteLeavesSchema>;
 
 // CSV Import Schemas
 export const importLeavesStartSchema = z.object({

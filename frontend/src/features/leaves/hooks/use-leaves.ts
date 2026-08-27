@@ -8,6 +8,7 @@ import {
   approveLeave,
   rejectLeave,
   bulkUpdateLeaveStatus,
+  bulkDeleteLeaves,
   uploadCSVImportFile,
   startCSVImport,
   getCSVImportJobStatus,
@@ -94,6 +95,16 @@ export function useBulkUpdateLeaveStatus() {
   const queryClient = useQueryClient()
   return useMutation<void, Error, { ids: string[]; status: "approved" | "rejected" }>({
     mutationFn: ({ ids, status }) => bulkUpdateLeaveStatus(ids, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["leaves"] })
+    },
+  })
+}
+
+export function useBulkDeleteLeaves() {
+  const queryClient = useQueryClient()
+  return useMutation<void, Error, string[]>({
+    mutationFn: bulkDeleteLeaves,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["leaves"] })
     },

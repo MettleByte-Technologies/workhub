@@ -211,11 +211,13 @@ export function LeaveTable({
 
     cols.push({
       id: "actions",
+      header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) => {
         const { status } = row.original
         const isPending = status === "pending"
 
-        if (!isPending) return null // Hide actions for non-pending requests
+        // Employees only see actions on their own pending requests
+        if (!isAdmin && !isPending) return null
 
         return (
           <DropdownMenu>
@@ -232,15 +234,24 @@ export function LeaveTable({
             <DropdownMenuContent align="end" className="w-36">
               {isAdmin ? (
                 <>
-                  <DropdownMenuItem onClick={() => onApprove?.(row.original)}>
-                    Accept Leave
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
+                  {isPending && (
+                    <>
+                      <DropdownMenuItem onClick={() => onApprove?.(row.original)}>
+                        Accept Leave
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => onReject?.(row.original)}
+                      >
+                        Reject Leave
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
                   <DropdownMenuItem
                     variant="destructive"
-                    onClick={() => onReject?.(row.original)}
+                    onClick={() => onDelete?.(row.original)}
                   >
-                    Reject Leave
+                    Delete
                   </DropdownMenuItem>
                 </>
               ) : (

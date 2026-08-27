@@ -16,6 +16,7 @@ import {
   leaveIdParamSchema,
   getLeavesQuerySchema,
   bulkUpdateLeavesSchema,
+  bulkDeleteLeavesSchema,
   importLeavesStartSchema,
   importJobIdParamSchema,
 } from './leave.schema';
@@ -116,6 +117,14 @@ router.post(
   requireRole('admin'),
   validateRequest({ body: bulkUpdateLeavesSchema }),
   asyncHandler(controller.bulkUpdateStatus)
+);
+
+// POST /api/leaves/bulk-delete - Bulk delete leave requests (Admin only)
+router.post(
+  '/bulk-delete',
+  requireRole('admin'),
+  validateRequest({ body: bulkDeleteLeavesSchema }),
+  asyncHandler(controller.bulkDelete)
 );
 
 export default router;

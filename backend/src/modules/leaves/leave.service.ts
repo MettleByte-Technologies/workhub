@@ -47,6 +47,12 @@ export interface ILeaveService {
     userCompanyId: string
   ): Promise<void>;
 
+  bulkDeleteLeaves(
+    ids: string[],
+    userId: string,
+    userCompanyId: string
+  ): Promise<void>;
+
   getLeaveById(
     id: string,
     userId: string,
@@ -183,6 +189,14 @@ export class LeaveService implements ILeaveService {
     await this.repository.bulkUpdateStatus(ids, status, userId, userCompanyId);
   }
 
+  async bulkDeleteLeaves(
+    ids: string[],
+    userId: string,
+    userCompanyId: string
+  ): Promise<void> {
+    await this.repository.bulkDeleteLeaves(ids, userId, userCompanyId);
+  }
+
   async deleteLeave(
     id: string,
     userId: string,
@@ -207,8 +221,8 @@ export class LeaveService implements ILeaveService {
       }
     }
 
-    // Status check
-    if (basicLeave.status !== 'pending') {
+    // Status check (only enforced for non-admin)
+    if (userRole !== 'admin' && basicLeave.status !== 'pending') {
       throw new BadRequestError('Only pending leave requests can be deleted');
     }
 

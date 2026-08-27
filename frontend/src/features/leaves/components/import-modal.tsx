@@ -79,7 +79,6 @@ export function LeaveImportModal({ open, onOpenChange }: LeaveImportModalProps) 
       // Delay state reset to avoid layout flicker during dialog closing animation
       setTimeout(() => {
         setStep("upload")
-        setFile(null)
         setFileKey("")
         setCsvHeaders([])
         setMappings({
@@ -100,7 +99,6 @@ export function LeaveImportModal({ open, onOpenChange }: LeaveImportModalProps) 
     const selectedFile = e.target.files?.[0]
     if (!selectedFile) return
 
-    setFile(selectedFile)
     try {
       const response = await uploadMutation.mutateAsync(selectedFile)
       setFileKey(response.fileKey)
@@ -129,7 +127,6 @@ export function LeaveImportModal({ open, onOpenChange }: LeaveImportModalProps) 
     } catch (err: any) {
       console.error(err)
       toast.error(err.response?.data?.error?.message || "Failed to parse CSV file headers.")
-      setFile(null)
     }
   }
 

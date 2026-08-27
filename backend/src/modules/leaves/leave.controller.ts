@@ -87,6 +87,18 @@ export class LeaveController {
     );
   };
 
+  bulkDelete = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId, companyId } = req.user;
+    const { ids } = req.body;
+
+    await this.service.bulkDeleteLeaves(ids, userId, companyId);
+
+    sendSuccess(res, null, 'Leave requests deleted in bulk successfully');
+  };
+
   deleteLeave = async (req: Request, res: Response): Promise<void> => {
     if (!req.user) {
       throw new UnauthorizedError('User context is missing');
