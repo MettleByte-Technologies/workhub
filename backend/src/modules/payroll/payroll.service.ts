@@ -4,6 +4,7 @@ import { PdfService } from '../../shared/file-generation/pdf.service';
 import { sendEmailWithAttachment } from '../../shared/utils/email';
 import fs from 'fs/promises';
 import path from 'path';
+import { ZipArchive } from 'archiver';
 
 export interface CompanyPayrollData {
   company: {
@@ -33,6 +34,7 @@ export interface IPayrollService {
   getCompanyPayroll(companyId: string, year: number, month: number): Promise<DbPayrollRecord[]>;
   getCompanyPayrollReport(companyId: string, year: number, month: number): Promise<CompanyPayrollData>;
   processMonthlyPayslipsBatch(companyId: string, year: number, month: number): Promise<void>;
+  downloadPayrollSlipsAsZip(companyId: string, year: number, month: number): Promise<Buffer>;
 }
 
 const MONTH_NAMES = [
@@ -203,6 +205,108 @@ export class PayrollService implements IPayrollService {
       console.error('[PayrollService] Fatal error in batch payslip runner:', batchError);
     }
   }
+
+  async downloadPayrollSlipsAsZip(companyId: string, year: number, month: number): Promise<Buffer> {
+  console.log(
+    `[PayrollService] Generating payroll slips ZIP for Company: ${companyId}, Period: ${month}/${year}`
+  );
+
+  try {
+    // 1. Fetch Company details
+    const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
+    const companyName = companyDetails?.name || 'WorkHub';
+
+    // 2. Fetch Employee Payroll batch records
+    const employees = await this.payrollRepository.getPayrollSlipsBatch(companyId, year, month);
+    if (employees.length === 0) {
+      throw new Error(`No employee payroll records found for Period: ${month}/${year}`);
+    }
+
+    // 3. Read HTML template
+    const templatePath = path.join(process.cwd(), 'src/shared/templates/payslip-template.html');
+    const rawTemplate = await fs.readFile(templatePath, 'utf8');
+
+    // 4. Pre-compute period and payment date
+    const payPeriod = `${MONTH_NAMES[month - 1]} ${year}`;
+    const lastDay = new Date(year, month, 0).getDate();
+    const paymentDate = `${String(lastDay).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+
+    // 5. Launch shared Puppeteer browser
+    const browser = await this.pdfService.launchBrowser();
+
+    // 6. Create ZIP archive
+    const archive = new ZipArchive({ zlib: { level: 9 } });
+    const chunks: Buffer[] = [];
+
+    // Collect ZIP data chunks
+    archive.on('data', (chunk: Buffer) => {
+      chunks.push(chunk);
+    });
+
+    archive.on('error', (err: Error) => {
+      throw err;
+    });
+
+    try {
+      for (const employee of employees) {
+        const fullName = `${employee.firstName} ${employee.lastName}`.trim();
+
+        try {
+          console.log(`[PayrollService] Generating payslip for ${fullName} (${employee.employeeId})`);
+
+          // Substitute employee data into template
+       const htmlContent = this.compileTemplate(
+  rawTemplate,
+  employee,
+  companyName,
+  payPeriod,
+  paymentDate,
+  year,
+  month
+);
+
+          // Generate PDF
+          const pdfBuffer = await this.pdfService.generateFromHtml(browser, htmlContent);
+
+          // Add PDF to ZIP with filename: FirstName_LastName_Salary_Slip_Month_Year.pdf
+          const filename = `${employee.firstName}_${employee.lastName}_Salary_Slip_${MONTH_NAMES[month - 1]}_${year}.pdf`;
+          archive.append(pdfBuffer, { name: filename });
+
+          console.log(`[PayrollService] Added ${filename} to ZIP`);
+        } catch (error) {
+          console.error(`[PayrollService] Failed to process payslip for ${fullName}:`, error);
+          // Continue with next employee instead of failing entire ZIP
+        }
+      }
+
+      // Finalize archive
+      // await archive.finalize();
+
+      // // Convert chunks to buffer
+      // const zipBuffer = Buffer.concat(chunks);
+      // console.log(`[PayrollService] ZIP file generated successfully (${zipBuffer.length} bytes)`);
+      // return zipBuffer;
+
+      // Finalize archive and wait for completion
+await new Promise<void>((resolve, reject) => {
+  archive.on('finish', () => resolve());
+  archive.on('error', reject);
+  archive.finalize();
+});
+
+// Convert chunks to buffer
+const zipBuffer = Buffer.concat(chunks);
+console.log(`[PayrollService] ZIP file generated successfully (${zipBuffer.length} bytes)`);
+return zipBuffer;
+    } finally {
+      // Close browser
+      await browser.close();
+    }
+  } catch (error) {
+    console.error('[PayrollService] Error generating payroll slips ZIP:', error);
+    throw error;
+  }
+}
 
   private compileTemplate(
     template: string,

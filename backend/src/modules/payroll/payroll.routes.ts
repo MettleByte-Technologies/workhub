@@ -39,4 +39,10 @@ router.post(
   asyncHandler(payrollController.sendPayrollSlips)
 );
 
+router.get(
+  '/download-slips',
+  validateRequest({ query: getPayrollSchema }),
+  asyncHandler(payrollController.downloadPayrollSlips)
+);
+
 export default router;

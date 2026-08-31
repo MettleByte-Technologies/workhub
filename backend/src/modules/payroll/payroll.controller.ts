@@ -53,5 +53,24 @@ export class PayrollController {
 
     sendSuccess(res, null, 'Payslip generation and emailing process initiated successfully in the background');
   };
+
+  downloadPayrollSlips = async (req: Request, res: Response): Promise<void> => {
+  if (!req.user) {
+    throw new UnauthorizedError('User context is missing');
+  }
+  const { companyId } = req.user;
+  const year = Number(req.query.year);
+  const month = Number(req.query.month);
+
+  if (!year || !month) {
+    throw new BadRequestError('Year and month are required as query parameters');
+  }
+
+  const zipBuffer = await this.payrollService.downloadPayrollSlipsAsZip(companyId, year, month);
+
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename=payroll-slips-${year}-${month}.zip`);
+  res.send(zipBuffer);
+};
 }
 

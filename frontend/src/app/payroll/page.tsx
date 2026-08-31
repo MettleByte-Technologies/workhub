@@ -69,6 +69,10 @@ import {
   FieldSet,
   FieldDescription,
 } from "@/components/ui/field"
+import {
+  // ... existing imports
+  downloadPayrollSlips,
+} from "@/lib/finance"
 
 import { useNavigate, useLocation } from "react-router-dom"
 import {
@@ -275,6 +279,7 @@ export default function PayrollPage() {
   const [reportError, setReportError] = React.useState<string | null>(null)
   const [isDownloading, setIsDownloading] = React.useState(false)
   const [isSendingSlips, setIsSendingSlips] = React.useState(false)
+  const [isDownloadingSlips, setIsDownloadingSlips] = React.useState(false)
 
   // --- Bank Config View/Edit States ---
   const [isBankEditMode, setIsBankEditMode] = React.useState(false)
@@ -358,6 +363,27 @@ export default function PayrollPage() {
       setIsDownloading(false)
     }
   }
+
+  const handleDownloadPayrollSlips = async () => {
+  setIsDownloadingSlips(true)
+  try {
+    const blob = await downloadPayrollSlips(selectedYear, selectedMonth)
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `payroll-slips-${selectedYear}-${selectedMonth}.zip`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    window.URL.revokeObjectURL(url)
+    toast.success("Salary slips ZIP downloaded successfully!")
+  } catch (err: any) {
+    console.error(err)
+    toast.error(err?.response?.data?.message || "Failed to download salary slips.")
+  } finally {
+    setIsDownloadingSlips(false)
+  }
+}
 
   const handleSendSlips = async () => {
     setIsSendingSlips(true)
@@ -1321,6 +1347,24 @@ export default function PayrollPage() {
                       </>
                     )}
                   </Button>
+                  <Button
+  variant="outline"
+  size="sm"
+  onClick={handleDownloadPayrollSlips}
+  disabled={isDownloadingSlips}
+>
+  {isDownloadingSlips ? (
+    <>
+      <IconLoader className="animate-spin size-4 mr-2" />
+      Downloading...
+    </>
+  ) : (
+    <>
+      <IconDownload className="size-4 mr-2" />
+      Download All Slips (ZIP)
+    </>
+  )}
+</Button>
                   <Button size="sm" onClick={() => {
                     toast.success("Payroll run saved successfully!")
                     setIsRunOpen(false)

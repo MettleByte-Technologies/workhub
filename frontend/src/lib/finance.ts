@@ -207,3 +207,12 @@ export async function updateSalaryComponent(
 export async function deleteSalaryComponent(id: string): Promise<void> {
   await apiClient.delete(`/salary-components/${id}`)
 }
+
+  export async function downloadPayrollSlips(year: number, month: number): Promise<Blob> {
+  const res = await apiClient.get('/payroll/download-slips', {
+    params: { year, month },
+    responseType: 'blob',
+  })
+  return res.data
+}
+
