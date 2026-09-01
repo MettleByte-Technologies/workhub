@@ -72,6 +72,7 @@ import {
 import {
   // ... existing imports
   downloadPayrollSlips,
+  downloadSelectedPayrollSlips,
 } from "@/lib/finance"
 
 import { useNavigate, useLocation } from "react-router-dom"
@@ -81,6 +82,7 @@ import {
   getPayrollReport,
   downloadPayrollExcel,
   sendPayrollSlips,
+  sendSelectedPayrollSlips,
   getSalaryComponents,
   createSalaryComponent,
   updateSalaryComponent,
@@ -280,6 +282,9 @@ export default function PayrollPage() {
   const [isDownloading, setIsDownloading] = React.useState(false)
   const [isSendingSlips, setIsSendingSlips] = React.useState(false)
   const [isDownloadingSlips, setIsDownloadingSlips] = React.useState(false)
+  const [isSendingSelectedSlips, setIsSendingSelectedSlips] = React.useState(false)
+  const [isDownloadingSelectedSlips, setIsDownloadingSelectedSlips] = React.useState(false)
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([])
 
   // --- Bank Config View/Edit States ---
   const [isBankEditMode, setIsBankEditMode] = React.useState(false)
@@ -397,6 +402,71 @@ export default function PayrollPage() {
       toast.error(err?.response?.data?.message || "Failed to initiate sending salary slips.")
     } finally {
       setIsSendingSlips(false)
+    }
+  }
+
+  const handleToggleSelectedEmployee = (employeeId: string) => {
+    setSelectedEmployeeIds((prev) =>
+      prev.includes(employeeId)
+        ? prev.filter((id) => id !== employeeId)
+        : [...prev, employeeId]
+    )
+  }
+
+  const handleSelectAllEmployees = () => {
+    if (!reportData) return
+    const allEmployeeIds = reportData.employees.map((emp) => emp.employeeId)
+    const allSelected = allEmployeeIds.length > 0 && allEmployeeIds.every((id) => selectedEmployeeIds.includes(id))
+
+    setSelectedEmployeeIds((prev) => {
+      if (allSelected) {
+        return prev.filter((id) => !allEmployeeIds.includes(id))
+      }
+      return Array.from(new Set([...prev, ...allEmployeeIds]))
+    })
+  }
+
+  const handleDownloadSelectedSlips = async () => {
+    if (!reportData || selectedEmployeeIds.length === 0) {
+      toast.error("Please select at least one employee to download a payslip.")
+      return
+    }
+
+    setIsDownloadingSelectedSlips(true)
+    try {
+      const blob = await downloadSelectedPayrollSlips(selectedYear, selectedMonth, selectedEmployeeIds)
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `payroll-selected-slips-${selectedYear}-${selectedMonth}.zip`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      window.URL.revokeObjectURL(url)
+      toast.success("Selected salary slips downloaded successfully!")
+    } catch (err: any) {
+      console.error(err)
+      toast.error(err?.response?.data?.message || "Failed to download selected salary slips.")
+    } finally {
+      setIsDownloadingSelectedSlips(false)
+    }
+  }
+
+  const handleSendSelectedSlips = async () => {
+    if (!reportData || selectedEmployeeIds.length === 0) {
+      toast.error("Please select at least one employee to send a payslip.")
+      return
+    }
+
+    setIsSendingSelectedSlips(true)
+    try {
+      await sendSelectedPayrollSlips(selectedYear, selectedMonth, selectedEmployeeIds)
+      toast.success("Selected payslips are being generated and emailed in the background.")
+    } catch (err: any) {
+      console.error(err)
+      toast.error(err?.response?.data?.message || "Failed to send selected payslips.")
+    } finally {
+      setIsSendingSelectedSlips(false)
     }
   }
 
@@ -1228,6 +1298,17 @@ export default function PayrollPage() {
                 <Table>
                   <TableHeader className="bg-muted sticky top-0 z-10">
                     <TableRow>
+                      <TableHead className="whitespace-nowrap w-10">
+                        <Checkbox
+                          checked={
+                            !!reportData &&
+                            reportData.employees.length > 0 &&
+                            reportData.employees.every((emp) => selectedEmployeeIds.includes(emp.employeeId))
+                          }
+                          onCheckedChange={handleSelectAllEmployees}
+                          aria-label="Select all employees"
+                        />
+                      </TableHead>
                       <TableHead className="whitespace-nowrap">Transaction Type</TableHead>
                       <TableHead className="whitespace-nowrap">Beneficiary Code</TableHead>
                       <TableHead className="whitespace-nowrap">Value Date</TableHead>
@@ -1249,6 +1330,13 @@ export default function PayrollPage() {
                     {reportData.employees.length ? (
                       reportData.employees.map((emp) => (
                         <TableRow key={emp.employeeId}>
+                          <TableCell className="w-10">
+                            <Checkbox
+                              checked={selectedEmployeeIds.includes(emp.employeeId)}
+                              onCheckedChange={() => handleToggleSelectedEmployee(emp.employeeId)}
+                              aria-label={`Select ${emp.beneficiaryName}`}
+                            />
+                          </TableCell>
                           <TableCell className="font-mono text-xs">{reportData.company.transactionType}</TableCell>
                           <TableCell className="font-mono text-xs">{reportData.company.beneficiaryCode || "-"}</TableCell>
                           <TableCell className="font-mono text-xs">{reportData.company.valueDate}</TableCell>
@@ -1348,23 +1436,59 @@ export default function PayrollPage() {
                     )}
                   </Button>
                   <Button
-  variant="outline"
-  size="sm"
-  onClick={handleDownloadPayrollSlips}
-  disabled={isDownloadingSlips}
->
-  {isDownloadingSlips ? (
-    <>
-      <IconLoader className="animate-spin size-4 mr-2" />
-      Downloading...
-    </>
-  ) : (
-    <>
-      <IconDownload className="size-4 mr-2" />
-      Download All Slips (ZIP)
-    </>
-  )}
-</Button>
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSendSelectedSlips}
+                    disabled={isSendingSelectedSlips || selectedEmployeeIds.length === 0}
+                  >
+                    {isSendingSelectedSlips ? (
+                      <>
+                        <IconLoader className="animate-spin size-4 mr-2" />
+                        Sending Selected...
+                      </>
+                    ) : (
+                      <>
+                        <IconSend className="size-4 mr-2" />
+                        Send Selected
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDownloadPayrollSlips}
+                    disabled={isDownloadingSlips}
+                  >
+                    {isDownloadingSlips ? (
+                      <>
+                        <IconLoader className="animate-spin size-4 mr-2" />
+                        Downloading...
+                      </>
+                    ) : (
+                      <>
+                        <IconDownload className="size-4 mr-2" />
+                        Download All Slips (ZIP)
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDownloadSelectedSlips}
+                    disabled={isDownloadingSelectedSlips || selectedEmployeeIds.length === 0}
+                  >
+                    {isDownloadingSelectedSlips ? (
+                      <>
+                        <IconLoader className="animate-spin size-4 mr-2" />
+                        Downloading Selected...
+                      </>
+                    ) : (
+                      <>
+                        <IconDownload className="size-4 mr-2" />
+                        Download Selected
+                      </>
+                    )}
+                  </Button>
                   <Button size="sm" onClick={() => {
                     toast.success("Payroll run saved successfully!")
                     setIsRunOpen(false)

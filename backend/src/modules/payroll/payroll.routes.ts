@@ -6,7 +6,7 @@ import { authenticate } from '../../shared/middleware/authenticate';
 import { requireRole } from '../../shared/middleware/authorize';
 import { validateRequest } from '../../shared/middleware/validate-request';
 import { asyncHandler } from '../../shared/utils/async-handler';
-import { getPayrollSchema } from './payroll.schema';
+import { getPayrollSchema, selectedPayrollSlipsSchema } from './payroll.schema';
 
 const router = Router();
 
@@ -39,10 +39,22 @@ router.post(
   asyncHandler(payrollController.sendPayrollSlips)
 );
 
+router.post(
+  '/send-slips-selected',
+  validateRequest({ body: selectedPayrollSlipsSchema }),
+  asyncHandler(payrollController.sendSelectedPayrollSlips)
+);
+
 router.get(
   '/download-slips',
   validateRequest({ query: getPayrollSchema }),
   asyncHandler(payrollController.downloadPayrollSlips)
+);
+
+router.post(
+  '/download-slips-selected',
+  validateRequest({ body: selectedPayrollSlipsSchema }),
+  asyncHandler(payrollController.downloadSelectedPayrollSlips)
 );
 
 export default router;

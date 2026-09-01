@@ -159,6 +159,10 @@ export async function sendPayrollSlips(year: number, month: number): Promise<voi
   await apiClient.post("/payroll/send-slips", { year, month })
 }
 
+export async function sendSelectedPayrollSlips(year: number, month: number, employeeIds: string[]): Promise<void> {
+  await apiClient.post("/payroll/send-slips-selected", { year, month, employeeIds })
+}
+
 export interface SalaryComponent {
   id: string
   name: string
@@ -208,9 +212,16 @@ export async function deleteSalaryComponent(id: string): Promise<void> {
   await apiClient.delete(`/salary-components/${id}`)
 }
 
-  export async function downloadPayrollSlips(year: number, month: number): Promise<Blob> {
+export async function downloadPayrollSlips(year: number, month: number): Promise<Blob> {
   const res = await apiClient.get('/payroll/download-slips', {
     params: { year, month },
+    responseType: 'blob',
+  })
+  return res.data
+}
+
+export async function downloadSelectedPayrollSlips(year: number, month: number, employeeIds: string[]): Promise<Blob> {
+  const res = await apiClient.post('/payroll/download-slips-selected', { year, month, employeeIds }, {
     responseType: 'blob',
   })
   return res.data

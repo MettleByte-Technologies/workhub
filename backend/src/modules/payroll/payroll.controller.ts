@@ -54,23 +54,73 @@ export class PayrollController {
     sendSuccess(res, null, 'Payslip generation and emailing process initiated successfully in the background');
   };
 
+  sendSelectedPayrollSlips = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+
+    const { companyId } = req.user;
+    const year = Number(req.body.year);
+    const month = Number(req.body.month);
+    const employeeIds = Array.isArray(req.body.employeeIds) ? req.body.employeeIds : [];
+
+    if (!year || !month) {
+      throw new BadRequestError('Year and month are required in body parameters');
+    }
+
+    if (!employeeIds.length) {
+      throw new BadRequestError('Please select at least one employee');
+    }
+
+    this.payrollService.processSelectedPayslipsBatch(companyId, year, month, employeeIds).catch((err) => {
+      console.error('[PayrollController] Error processing selected payslips in background:', err);
+    });
+
+    sendSuccess(res, null, 'Selected payslips generation and emailing process initiated successfully in the background');
+  };
+
   downloadPayrollSlips = async (req: Request, res: Response): Promise<void> => {
-  if (!req.user) {
-    throw new UnauthorizedError('User context is missing');
-  }
-  const { companyId } = req.user;
-  const year = Number(req.query.year);
-  const month = Number(req.query.month);
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { companyId } = req.user;
+    const year = Number(req.query.year);
+    const month = Number(req.query.month);
 
-  if (!year || !month) {
-    throw new BadRequestError('Year and month are required as query parameters');
-  }
+    if (!year || !month) {
+      throw new BadRequestError('Year and month are required as query parameters');
+    }
 
-  const zipBuffer = await this.payrollService.downloadPayrollSlipsAsZip(companyId, year, month);
+    const zipBuffer = await this.payrollService.downloadPayrollSlipsAsZip(companyId, year, month);
 
-  res.setHeader('Content-Type', 'application/zip');
-  res.setHeader('Content-Disposition', `attachment; filename=payroll-slips-${year}-${month}.zip`);
-  res.send(zipBuffer);
-};
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename=payroll-slips-${year}-${month}.zip`);
+    res.send(zipBuffer);
+  };
+
+  downloadSelectedPayrollSlips = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+
+    const { companyId } = req.user;
+    const year = Number(req.body.year);
+    const month = Number(req.body.month);
+    const employeeIds = Array.isArray(req.body.employeeIds) ? req.body.employeeIds : [];
+
+    if (!year || !month) {
+      throw new BadRequestError('Year and month are required in body parameters');
+    }
+
+    if (!employeeIds.length) {
+      throw new BadRequestError('Please select at least one employee');
+    }
+
+    const zipBuffer = await this.payrollService.downloadSelectedPayrollSlipsAsZip(companyId, year, month, employeeIds);
+
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename=payroll-selected-slips-${year}-${month}.zip`);
+    res.send(zipBuffer);
+  };
 }
 

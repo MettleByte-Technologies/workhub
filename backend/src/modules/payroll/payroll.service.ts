@@ -34,7 +34,9 @@ export interface IPayrollService {
   getCompanyPayroll(companyId: string, year: number, month: number): Promise<DbPayrollRecord[]>;
   getCompanyPayrollReport(companyId: string, year: number, month: number): Promise<CompanyPayrollData>;
   processMonthlyPayslipsBatch(companyId: string, year: number, month: number): Promise<void>;
+  processSelectedPayslipsBatch(companyId: string, year: number, month: number, employeeIds: string[]): Promise<void>;
   downloadPayrollSlipsAsZip(companyId: string, year: number, month: number): Promise<Buffer>;
+  downloadSelectedPayrollSlipsAsZip(companyId: string, year: number, month: number, employeeIds: string[]): Promise<Buffer>;
 }
 
 const MONTH_NAMES = [
@@ -120,131 +122,176 @@ export class PayrollService implements IPayrollService {
     );
 
     try {
-      // 1. Fetch Company details
       const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
       const companyName = companyDetails?.name || 'WorkHub';
-
-      // 2. Fetch Employee Payroll batch records
       const employees = await this.payrollRepository.getPayrollSlipsBatch(companyId, year, month);
+
       if (employees.length === 0) {
         console.log(`[PayrollService] No employee payroll records found for Period: ${month}/${year}`);
         return;
       }
 
-      // 3. Read HTML template
-      const templatePath = path.join(process.cwd(), 'src/shared/templates/payslip-template.html');
-      const rawTemplate = await fs.readFile(templatePath, 'utf8');
-
-      // 4. Pre-compute period and payment date
-      const payPeriod = `${MONTH_NAMES[month - 1]} ${year}`;
-      const lastDay = new Date(year, month, 0).getDate();
-      const paymentDate = `${String(lastDay).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
-
-      // 5. Launch shared Puppeteer browser
-      const browser = await this.pdfService.launchBrowser();
-
-      let successCount = 0;
-      let failCount = 0;
-      const failures: Array<{ employeeId: string; name: string; error: string }> = [];
-
-      try {
-        for (const employee of employees) {
-          const fullName = `${employee.firstName} ${employee.lastName}`.trim();
-          try {
-            console.log(`[PayrollService] Generating payslip for ${fullName} (${employee.employeeId})`);
-
-            // Generate compiled HTML template
-            const compiledHtml = this.compileTemplate(
-              rawTemplate,
-              employee,
-              companyName,
-              payPeriod,
-              paymentDate,
-              year,
-              month
-            );
-
-            // Generate PDF Buffer
-            const pdfBuffer = await this.pdfService.generateFromHtml(browser, compiledHtml);
-
-            // Send Email with PDF attachment
-            const subject = `Salary Slip - ${payPeriod}`;
-            const emailText = `Dear ${fullName},\n\nPlease find attached your salary slip for the month of ${payPeriod}.\n\nBest regards,\nPayroll Department`;
-            const filename = `Salary_Slip_${MONTH_NAMES[month - 1]}_${year}.pdf`;
-
-            await sendEmailWithAttachment(
-              employee.email,
-              subject,
-              `<p>Dear ${fullName},</p><p>Please find attached your salary slip for the month of <strong>${payPeriod}</strong>.</p><p>Best regards,<br/>Payroll Department</p>`,
-              emailText,
-              [{ filename, content: pdfBuffer, contentType: 'application/pdf' }]
-            );
-
-            successCount++;
-          } catch (error) {
-            console.error(`[PayrollService] Failed to process payslip for ${fullName}:`, error);
-            failCount++;
-            failures.push({
-              employeeId: employee.employeeId,
-              name: fullName,
-              error: error instanceof Error ? error.message : String(error),
-            });
-          }
-        }
-      } finally {
-        // Ensure browser is always closed
-        await browser.close();
-        console.log('[PayrollService] Puppeteer browser instance closed.');
-      }
-
-      console.log(`[PayrollService] Batch complete. Success: ${successCount}, Failures: ${failCount}`);
-      if (failures.length > 0) {
-        console.log('[PayrollService] Failed employees list:', JSON.stringify(failures, null, 2));
-      }
+      await this.sendPayslipsForEmployees(employees, companyName, year, month);
     } catch (batchError) {
       console.error('[PayrollService] Fatal error in batch payslip runner:', batchError);
     }
   }
 
-  async downloadPayrollSlipsAsZip(companyId: string, year: number, month: number): Promise<Buffer> {
-  console.log(
-    `[PayrollService] Generating payroll slips ZIP for Company: ${companyId}, Period: ${month}/${year}`
-  );
+  async processSelectedPayslipsBatch(
+    companyId: string,
+    year: number,
+    month: number,
+    employeeIds: string[]
+  ): Promise<void> {
+    console.log(
+      `[PayrollService] Starting background selected payslip processing for Company: ${companyId}, Period: ${month}/${year}, employees: ${employeeIds.length}`
+    );
 
-  try {
-    // 1. Fetch Company details
+    try {
+      const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
+      const companyName = companyDetails?.name || 'WorkHub';
+      const employees = (await this.payrollRepository.getPayrollSlipsBatch(companyId, year, month)).filter((employee) =>
+        employeeIds.includes(employee.employeeId)
+      );
+
+      if (employees.length === 0) {
+        console.log(`[PayrollService] No matching selected employee payroll records found for Period: ${month}/${year}`);
+        return;
+      }
+
+      await this.sendPayslipsForEmployees(employees, companyName, year, month);
+    } catch (batchError) {
+      console.error('[PayrollService] Fatal error in selected payslip runner:', batchError);
+    }
+  }
+
+  async downloadPayrollSlipsAsZip(companyId: string, year: number, month: number): Promise<Buffer> {
+    console.log(
+      `[PayrollService] Generating payroll slips ZIP for Company: ${companyId}, Period: ${month}/${year}`
+    );
+
+    try {
+      const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
+      const companyName = companyDetails?.name || 'WorkHub';
+      const employees = await this.payrollRepository.getPayrollSlipsBatch(companyId, year, month);
+
+      if (employees.length === 0) {
+        throw new Error(`No employee payroll records found for Period: ${month}/${year}`);
+      }
+
+      return await this.buildPayrollSlipsZip(employees, companyName, year, month);
+    } catch (error) {
+      console.error('[PayrollService] Error generating payroll slips ZIP:', error);
+      throw error;
+    }
+  }
+
+  async downloadSelectedPayrollSlipsAsZip(
+    companyId: string,
+    year: number,
+    month: number,
+    employeeIds: string[]
+  ): Promise<Buffer> {
+    console.log(
+      `[PayrollService] Generating selected payroll slips ZIP for Company: ${companyId}, Period: ${month}/${year}, employees: ${employeeIds.length}`
+    );
+
     const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
     const companyName = companyDetails?.name || 'WorkHub';
+    const employees = (await this.payrollRepository.getPayrollSlipsBatch(companyId, year, month)).filter((employee) =>
+      employeeIds.includes(employee.employeeId)
+    );
 
-    // 2. Fetch Employee Payroll batch records
-    const employees = await this.payrollRepository.getPayrollSlipsBatch(companyId, year, month);
     if (employees.length === 0) {
-      throw new Error(`No employee payroll records found for Period: ${month}/${year}`);
+      throw new Error(`No selected employee payroll records found for Period: ${month}/${year}`);
     }
 
-    // 3. Read HTML template
+    return await this.buildPayrollSlipsZip(employees, companyName, year, month);
+  }
+
+  private async sendPayslipsForEmployees(
+    employees: DbPayslipBatchEmployee[],
+    companyName: string,
+    year: number,
+    month: number
+  ): Promise<void> {
     const templatePath = path.join(process.cwd(), 'src/shared/templates/payslip-template.html');
     const rawTemplate = await fs.readFile(templatePath, 'utf8');
-
-    // 4. Pre-compute period and payment date
     const payPeriod = `${MONTH_NAMES[month - 1]} ${year}`;
     const lastDay = new Date(year, month, 0).getDate();
     const paymentDate = `${String(lastDay).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
-
-    // 5. Launch shared Puppeteer browser
     const browser = await this.pdfService.launchBrowser();
 
-    // 6. Create ZIP archive
+    let successCount = 0;
+    let failCount = 0;
+    const failures: Array<{ employeeId: string; name: string; error: string }> = [];
+
+    try {
+      for (const employee of employees) {
+        const fullName = `${employee.firstName} ${employee.lastName}`.trim();
+        try {
+          console.log(`[PayrollService] Generating payslip for ${fullName} (${employee.employeeId})`);
+          const compiledHtml = this.compileTemplate(
+            rawTemplate,
+            employee,
+            companyName,
+            payPeriod,
+            paymentDate,
+            year,
+            month
+          );
+          const pdfBuffer = await this.pdfService.generateFromHtml(browser, compiledHtml);
+          const subject = `Salary Slip - ${payPeriod}`;
+          const emailText = `Dear ${fullName},\n\nPlease find attached your salary slip for the month of ${payPeriod}.\n\nBest regards,\nPayroll Department`;
+          const filename = `Salary_Slip_${MONTH_NAMES[month - 1]}_${year}.pdf`;
+
+          await sendEmailWithAttachment(
+            employee.email,
+            subject,
+            `<p>Dear ${fullName},</p><p>Please find attached your salary slip for the month of <strong>${payPeriod}</strong>.</p><p>Best regards,<br/>Payroll Department</p>`,
+            emailText,
+            [{ filename, content: pdfBuffer, contentType: 'application/pdf' }]
+          );
+
+          successCount++;
+        } catch (error) {
+          console.error(`[PayrollService] Failed to process payslip for ${fullName}:`, error);
+          failCount++;
+          failures.push({
+            employeeId: employee.employeeId,
+            name: fullName,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+    } finally {
+      await browser.close();
+      console.log('[PayrollService] Puppeteer browser instance closed.');
+    }
+
+    console.log(`[PayrollService] Batch complete. Success: ${successCount}, Failures: ${failCount}`);
+    if (failures.length > 0) {
+      console.log('[PayrollService] Failed employees list:', JSON.stringify(failures, null, 2));
+    }
+  }
+
+  private async buildPayrollSlipsZip(
+    employees: DbPayslipBatchEmployee[],
+    companyName: string,
+    year: number,
+    month: number
+  ): Promise<Buffer> {
+    const templatePath = path.join(process.cwd(), 'src/shared/templates/payslip-template.html');
+    const rawTemplate = await fs.readFile(templatePath, 'utf8');
+    const payPeriod = `${MONTH_NAMES[month - 1]} ${year}`;
+    const lastDay = new Date(year, month, 0).getDate();
+    const paymentDate = `${String(lastDay).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+    const browser = await this.pdfService.launchBrowser();
     const archive = new ZipArchive({ zlib: { level: 9 } });
     const chunks: Buffer[] = [];
 
-    // Collect ZIP data chunks
     archive.on('data', (chunk: Buffer) => {
       chunks.push(chunk);
-    });
-
-    archive.on('error', (err: Error) => {
-      throw err;
     });
 
     try {
@@ -253,60 +300,36 @@ export class PayrollService implements IPayrollService {
 
         try {
           console.log(`[PayrollService] Generating payslip for ${fullName} (${employee.employeeId})`);
-
-          // Substitute employee data into template
-       const htmlContent = this.compileTemplate(
-  rawTemplate,
-  employee,
-  companyName,
-  payPeriod,
-  paymentDate,
-  year,
-  month
-);
-
-          // Generate PDF
+          const htmlContent = this.compileTemplate(
+            rawTemplate,
+            employee,
+            companyName,
+            payPeriod,
+            paymentDate,
+            year,
+            month
+          );
           const pdfBuffer = await this.pdfService.generateFromHtml(browser, htmlContent);
-
-          // Add PDF to ZIP with filename: FirstName_LastName_Salary_Slip_Month_Year.pdf
           const filename = `${employee.firstName}_${employee.lastName}_Salary_Slip_${MONTH_NAMES[month - 1]}_${year}.pdf`;
           archive.append(pdfBuffer, { name: filename });
-
-          console.log(`[PayrollService] Added ${filename} to ZIP`);
         } catch (error) {
           console.error(`[PayrollService] Failed to process payslip for ${fullName}:`, error);
-          // Continue with next employee instead of failing entire ZIP
         }
       }
 
-      // Finalize archive
-      // await archive.finalize();
+      await new Promise<void>((resolve, reject) => {
+        archive.on('finish', () => resolve());
+        archive.on('error', reject);
+        archive.finalize();
+      });
 
-      // // Convert chunks to buffer
-      // const zipBuffer = Buffer.concat(chunks);
-      // console.log(`[PayrollService] ZIP file generated successfully (${zipBuffer.length} bytes)`);
-      // return zipBuffer;
-
-      // Finalize archive and wait for completion
-await new Promise<void>((resolve, reject) => {
-  archive.on('finish', () => resolve());
-  archive.on('error', reject);
-  archive.finalize();
-});
-
-// Convert chunks to buffer
-const zipBuffer = Buffer.concat(chunks);
-console.log(`[PayrollService] ZIP file generated successfully (${zipBuffer.length} bytes)`);
-return zipBuffer;
+      const zipBuffer = Buffer.concat(chunks);
+      console.log(`[PayrollService] ZIP file generated successfully (${zipBuffer.length} bytes)`);
+      return zipBuffer;
     } finally {
-      // Close browser
       await browser.close();
     }
-  } catch (error) {
-    console.error('[PayrollService] Error generating payroll slips ZIP:', error);
-    throw error;
   }
-}
 
   private compileTemplate(
     template: string,

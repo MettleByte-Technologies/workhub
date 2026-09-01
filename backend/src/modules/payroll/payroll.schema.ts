@@ -5,7 +5,14 @@ export const getPayrollSchema = z.object({
   month: z.coerce.number().int().min(1).max(12),
 });
 
+export const selectedPayrollSlipsSchema = z.object({
+  year: z.coerce.number().int().min(2000).max(2100),
+  month: z.coerce.number().int().min(1).max(12),
+  employeeIds: z.array(z.string().min(1)).min(1),
+});
+
 export type GetPayrollInput = z.infer<typeof getPayrollSchema>;
+export type SelectedPayrollSlipsInput = z.infer<typeof selectedPayrollSlipsSchema>;
 
 export type PayrollPreviewResponse = {
   company: {
