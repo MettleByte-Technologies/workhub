@@ -241,11 +241,15 @@ export default function EmployeesPage() {
       designation: "",
       joiningDate: new Date().toISOString().split("T")[0],
       password: pw,
+      employeeId: "",                             // NEW
+    panCard: "",                                // NEW
+    bankAccountNo: "",     
     })
     setIsInviteOpen(true)
   }
 
   const handleOpenEdit = (employee: Employee) => {
+    console.log("Editing employee:", employee, employee.id)
     setEditEmployeeId(employee.id)
     setCopied(false)
     setAllocatedComponents([])
@@ -261,6 +265,10 @@ export default function EmployeesPage() {
       designation: employee.designation || "",
       joiningDate: employee.joiningDate ? employee.joiningDate.split("T")[0] : "",
       password: "",
+      // ADD THESE THREE LINES
+    employeeId: employee.employeeId || "",
+    panCard: employee.panCard || "",
+    bankAccountNo: employee.bankAccountNo || "",
     })
     
     setIsInviteOpen(true)
@@ -319,19 +327,24 @@ export default function EmployeesPage() {
   }
 
   const onFormSubmit = async (data: any) => {
+    const isEditMode = Boolean(editEmployeeId)
+
     try {
       const payload: any = {
         firstName: data.firstName,
         lastName: data.lastName,
         designation: data.designation,
         joiningDate: data.joiningDate,
+        employeeId: data.employeeId,
+        panCard: data.panCard,
+        bankAccountNo: data.bankAccountNo,
         components: allocatedComponents.map((c) => ({
           componentId: c.componentId,
           amount: c.amount,
         })),
       }
 
-      if (editEmployeeId) {
+      if (isEditMode && editEmployeeId) {
         await updateEmployeeMutation.mutateAsync({ id: editEmployeeId, payload })
         toast.success("Employee updated successfully!")
       } else {
@@ -342,7 +355,9 @@ export default function EmployeesPage() {
         })
         toast.success("Employee invited successfully!")
       }
+
       setIsInviteOpen(false)
+      setEditEmployeeId(null)
     } catch (error) {
       console.error(error)
       toast.error(error instanceof Error ? error.message : "Failed to save employee details")
@@ -527,6 +542,42 @@ export default function EmployeesPage() {
                       />
                       {errors.email && <FieldError>{String(errors.email.message)}</FieldError>}
                     </Field>
+
+                   
+
+{/* NEW: Three Fields Below Email */}
+<div className="grid gap-4 sm:grid-cols-3">
+  <Field>
+    <FieldLabel htmlFor="invite-employeeId">Employee ID</FieldLabel>
+    <Input
+      id="invite-employeeId"
+      placeholder="EMP001"
+      {...register("employeeId")}
+    />
+    {errors.employeeId && <FieldError>{String(errors.employeeId.message)}</FieldError>}
+  </Field>
+
+  <Field>
+    <FieldLabel htmlFor="invite-panCard">PAN Card</FieldLabel>
+    <Input
+      id="invite-panCard"
+      placeholder="AAAAA1234A"
+      maxLength={10}
+      {...register("panCard")}
+    />
+    {errors.panCard && <FieldError>{String(errors.panCard.message)}</FieldError>}
+  </Field>
+
+  <Field>
+    <FieldLabel htmlFor="invite-bankAccountNo">Bank Account No.</FieldLabel>
+    <Input
+      id="invite-bankAccountNo"
+      placeholder="1234567890123456"
+      {...register("bankAccountNo")}
+    />
+    {errors.bankAccountNo && <FieldError>{String(errors.bankAccountNo.message)}</FieldError>}
+  </Field>
+</div>
 
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Field>

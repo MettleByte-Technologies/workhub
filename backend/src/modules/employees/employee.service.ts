@@ -75,17 +75,14 @@ export class EmployeeService implements IEmployeeService {
     createdBy: string,
     data: InviteEmployeeInput
   ): Promise<{ userId: string; employeeId: string }> {
-    // Check if user already exists
     const existingUser = await this.authRepository.getUserByEmail(data.email);
     if (existingUser) {
       throw new ConflictError('An account with this email address already exists');
     }
 
-    // Hash the password
     const saltRounds = config.bcrypt.saltRounds;
     const passwordHash = await bcrypt.hash(data.password, saltRounds);
 
-    // Invite the employee
     const inviteResult = await this.employeeRepository.inviteEmployee(
       companyId,
       data.email,
@@ -94,14 +91,15 @@ export class EmployeeService implements IEmployeeService {
       data.lastName,
       data.designation,
       data.joiningDate,
+      data.employeeId,
+      data.panCard,
+      data.bankAccountNo,
       data.components || null,
       createdBy
     );
 
-    // Retrieve company name for email template, fallback to general name if query fails
     const companyName = await this.employeeRepository.getCompanyName(companyId) || 'WorkHub';
 
-    // Send invitation email asynchronously so we do not block the API response
     sendInvitationEmail(data.email, data.password, companyName).catch((err) => {
       console.error('❌ Failed to trigger async invite email:', err);
     });
@@ -120,14 +118,11 @@ export class EmployeeService implements IEmployeeService {
       throw new NotFoundError('Employee not found');
     }
 
-    // Enforce multi-tenant and role boundaries
     if (userRole === 'employee') {
-      // Employees can only onboard themselves
       if (employee.user_id !== modifiedBy) {
         throw new ForbiddenError('You do not have permission to perform onboarding for this employee');
       }
     } else if (userRole === 'admin') {
-      // Admins can onboard employees belonging to their company
       if (employee.company_id !== userCompanyId) {
         throw new ForbiddenError('You can only onboard employees within your own company');
       }
@@ -188,7 +183,7 @@ export class EmployeeService implements IEmployeeService {
     const total = list.length > 0 ? parseInt(list[0].total_count, 10) : 0;
 
     const employees = list.map((item) => ({
-      id: item.employee_id,
+      id: item.id,
       userId: item.user_id,
       firstName: item.first_name,
       lastName: item.last_name,
@@ -198,6 +193,9 @@ export class EmployeeService implements IEmployeeService {
       salary: item.salary ? parseFloat(item.salary.toString()) : null,
       status: item.status,
       onboardingCompleted: item.onboarding_completed,
+      employeeId: item.employee_id,
+      panCard: item.pan_card,
+      bankAccountNo: item.bank_account_no,
     }));
 
     return { employees, total, limit, offset };
@@ -254,18 +252,15 @@ export class EmployeeService implements IEmployeeService {
     role: 'admin' | 'employee',
     reqUserId: string
   ): Promise<DbEmployeeDetail> {
-    // Retrieve basic employee details for tenant & user checks
     const basicEmployee = await this.employeeRepository.getEmployeeByIdBasic(employeeId);
     if (!basicEmployee) {
       throw new NotFoundError('Employee not found');
     }
 
-    // Tenant check
     if (basicEmployee.company_id !== companyId) {
       throw new ForbiddenError('Access denied: Employee belongs to a different company');
     }
 
-    // Role check: employees can only fetch their own data
     if (role === 'employee' && basicEmployee.user_id !== reqUserId) {
       throw new ForbiddenError('Access denied: Cannot view details of another employee');
     }
@@ -285,34 +280,32 @@ export class EmployeeService implements IEmployeeService {
     reqUserId: string,
     data: UpdateEmployeeRequest
   ): Promise<DbEmployeeDetail> {
-    // Check if user is admin (only admins can edit/update employee fields)
     if (role !== 'admin') {
       throw new ForbiddenError('Access denied: Only administrators can update employee details');
     }
 
-    // Retrieve basic employee details for tenant check
     const basicEmployee = await this.employeeRepository.getEmployeeByIdBasic(employeeId);
     if (!basicEmployee) {
       throw new NotFoundError('Employee not found');
     }
 
-    // Tenant check
     if (basicEmployee.company_id !== companyId) {
       throw new ForbiddenError('Access denied: Employee belongs to a different company');
     }
 
-    // Perform update
     await this.employeeRepository.updateEmployee(
       employeeId,
       data.firstName,
       data.lastName,
       data.designation,
       data.joiningDate,
+      data.employeeId,
+      data.panCard,
+      data.bankAccountNo,
       data.components || null,
       reqUserId
     );
 
-    // Retrieve and return updated employee details
     const updatedEmployee = await this.employeeRepository.getEmployeeById(employeeId);
     if (!updatedEmployee) {
       throw new NotFoundError('Employee not found after update');
@@ -327,18 +320,15 @@ export class EmployeeService implements IEmployeeService {
     role: 'admin' | 'employee',
     reqUserId: string
   ): Promise<void> {
-    // Only admin can delete employees
     if (role !== 'admin') {
       throw new ForbiddenError('Access denied: Only administrators can delete employees');
     }
 
-    // Retrieve basic employee details for tenant check
     const basicEmployee = await this.employeeRepository.getEmployeeByIdBasic(employeeId);
     if (!basicEmployee) {
       throw new NotFoundError('Employee not found');
     }
 
-    // Tenant check
     if (basicEmployee.company_id !== companyId) {
       throw new ForbiddenError('Access denied: Employee belongs to a different company');
     }

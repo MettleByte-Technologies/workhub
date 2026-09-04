@@ -21,6 +21,9 @@ export interface IEmployeeRepository {
     lastName: string,
     designation: string,
     joiningDate: string,
+    employeeId: string,
+    panCard: string,
+    bankAccountNo: string,
     components: Array<{ componentId: string; amount: number }> | null,
     createdBy: string
   ): Promise<{ userId: string; employeeId: string }>;
@@ -48,6 +51,9 @@ export interface IEmployeeRepository {
     lastName: string,
     designation: string,
     joiningDate: string,
+    employeeCode: string,
+    panCard: string,
+    bankAccountNo: string,
     components: Array<{ componentId: string; amount: number }> | null,
     modifiedBy: string
   ): Promise<void>;
@@ -82,7 +88,8 @@ export interface IEmployeeRepository {
 }
 
 export interface DbEmployeeProfile {
-  employee_id: string;
+  id: string;
+  employee_id: string | null;
   user_id: string;
   company_id: string;
   email: string;
@@ -92,6 +99,7 @@ export interface DbEmployeeProfile {
   joining_date: Date | null;
   salary: number | null;
   bank_account_no: string | null;
+  pan_card: string | null;
   ifsc_code: string | null;
   bank_customer_ref_no: string | null;
   date_of_birth: Date | null;
@@ -105,7 +113,8 @@ export interface DbEmployeeProfile {
 }
 
 export interface DbEmployeeListItem {
-  employee_id: string;
+  id: string;
+  employee_id: string | null;
   user_id: string;
   first_name: string;
   last_name: string;
@@ -113,13 +122,16 @@ export interface DbEmployeeListItem {
   designation: string | null;
   joining_date: Date | null;
   salary: number | null;
+  pan_card: string | null;
+  bank_account_no: string | null;
   status: 'active' | 'inactive';
   onboarding_completed: boolean;
   total_count: string;
 }
 
 export interface DbEmployeeDetail {
-  employee_id: string;
+  id: string;
+  employee_id: string | null;
   email: string;
   status: 'active' | 'inactive' | 'pending';
   first_name: string;
@@ -128,6 +140,7 @@ export interface DbEmployeeDetail {
   joining_date: Date | null;
   salary: number | null;
   bank_account_no: string | null;
+  pan_card: string | null;
   ifsc_code: string | null;
   bank_customer_ref_no: string | null;
   date_of_birth: Date | null;
@@ -153,6 +166,9 @@ export class EmployeeRepository implements IEmployeeRepository {
     lastName: string,
     designation: string,
     joiningDate: string,
+    employeeId: string,
+    panCard: string,
+    bankAccountNo: string,
     components: Array<{ componentId: string; amount: number }> | null,
     createdBy: string
   ): Promise<{ userId: string; employeeId: string }> {
@@ -170,6 +186,9 @@ export class EmployeeRepository implements IEmployeeRepository {
         lastName,
         designation,
         joiningDate,
+        employeeId,
+        panCard,
+        bankAccountNo,
         dbComponents,
         createdBy,
       ],
@@ -250,6 +269,9 @@ export class EmployeeRepository implements IEmployeeRepository {
     lastName: string,
     designation: string,
     joiningDate: string,
+    employeeCode: string,
+    panCard: string,
+    bankAccountNo: string,
     components: Array<{ componentId: string; amount: number }> | null,
     modifiedBy: string
   ): Promise<void> {
@@ -265,6 +287,9 @@ export class EmployeeRepository implements IEmployeeRepository {
         lastName,
         designation,
         joiningDate,
+        employeeCode,
+        panCard,
+        bankAccountNo,
         dbComponents,
         modifiedBy,
       ],
@@ -317,6 +342,7 @@ export class EmployeeRepository implements IEmployeeRepository {
         e.joining_date,
         e.salary,
         e.bank_account_no,
+        e.pan_card,
         e.ifsc_code,
         e.bank_customer_ref_no,
         e.date_of_birth,

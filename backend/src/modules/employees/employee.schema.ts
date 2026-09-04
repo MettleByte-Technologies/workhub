@@ -7,6 +7,19 @@ export const inviteEmployeeSchema = z.object({
   lastName: z.string().min(1, 'Last name is required'),
   designation: z.string().min(1, 'Designation is required'),
   joiningDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid joining date format (YYYY-MM-DD)'),
+  employeeId: z
+    .string()
+    .min(1, 'Employee ID is required')
+    .max(50, 'Employee ID must be at most 50 characters'),
+  panCard: z
+    .string()
+    .length(10, 'PAN card must be exactly 10 characters')
+    .regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN card format'),
+  bankAccountNo: z
+    .string()
+    .min(1, 'Bank account number is required')
+    .max(35, 'Bank account number must be at most 35 characters')
+    .regex(/^[a-zA-Z0-9]+$/, 'Bank account number must be alphanumeric'),
   components: z.array(
     z.object({
       componentId: z.string().uuid('Invalid component ID'),
@@ -72,6 +85,19 @@ export const updateEmployeeRequestSchema = z.object({
   lastName: z.string().min(1, 'Last name is required'),
   designation: z.string().min(1, 'Designation is required'),
   joiningDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid joining date format (YYYY-MM-DD)'),
+  employeeId: z
+    .string()
+    .min(1, 'Employee ID is required')
+    .max(50, 'Employee ID must be at most 50 characters'),
+  panCard: z
+    .string()
+    .length(10, 'PAN card must be exactly 10 characters')
+    .regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN card format'),
+  bankAccountNo: z
+    .string()
+    .min(1, 'Bank account number is required')
+    .max(35, 'Bank account number must be at most 35 characters')
+    .regex(/^[a-zA-Z0-9]+$/, 'Bank account number must be alphanumeric'),
   components: z.array(
     z.object({
       componentId: z.string().uuid('Invalid component ID'),
@@ -93,6 +119,8 @@ export const employeeResponseSchema = z.object({
   designation: z.string().nullable(),
   joiningDate: z.string().nullable(),
   salary: z.number().nullable(),
+  employeeId: z.string().nullable(),
+  panCard: z.string().nullable(),
   bankAccountNo: z.string().nullable(),
   ifscCode: z.string().nullable(),
   bankCustomerRefNo: z.string().nullable(),

@@ -14,7 +14,7 @@ const formatDate = (date: Date | string | null | undefined): string | null => {
 export class EmployeeMapper {
   static toResponseDTO(row: DbEmployeeDetail): EmployeeResponse {
     return {
-      id: row.employee_id,
+      id: row.id,
       email: row.email,
       status: row.status,
       firstName: row.first_name,
@@ -22,6 +22,8 @@ export class EmployeeMapper {
       designation: row.designation,
       joiningDate: formatDate(row.joining_date),
       salary: row.salary ? parseFloat(row.salary.toString()) : null,
+      employeeId: row.employee_id,
+      panCard: row.pan_card,
       bankAccountNo: row.bank_account_no,
       ifscCode: row.ifsc_code,
       bankCustomerRefNo: row.bank_customer_ref_no,

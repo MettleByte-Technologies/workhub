@@ -9,6 +9,11 @@ export const inviteEmployeeSchema = z.object({
   joiningDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
+     // NEW FIELDS
+  employeeId: z.string().min(1, 'Employee ID is required').max(50),
+  panCard: z.string().length(10, 'PAN card must be exactly 10 characters').regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN card format'),
+  bankAccountNo: z.string().min(1, 'Bank account number is required').max(35).regex(/^[a-zA-Z0-9]+$/, 'Bank account number must be alphanumeric'),
+  components: z.array(z.any()).optional().nullable(),
 })
 
 export const updateEmployeeSchema = z.object({
@@ -19,6 +24,11 @@ export const updateEmployeeSchema = z.object({
   joiningDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
+    // NEW FIELDS
+  employeeId: z.string().min(1, 'Employee ID is required').max(50),
+  panCard: z.string().length(10, 'PAN card must be exactly 10 characters').regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN card format'),
+  bankAccountNo: z.string().min(1, 'Bank account number is required').max(35).regex(/^[a-zA-Z0-9]+$/, 'Bank account number must be alphanumeric'),
+  components: z.array(z.any()).optional().nullable(),
 })
 
 export const completeOnboardingSchema = z.object({

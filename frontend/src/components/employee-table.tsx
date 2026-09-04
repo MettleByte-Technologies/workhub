@@ -178,6 +178,32 @@ export function EmployeeTable({
       },
     },
     {
+    accessorKey: "employeeId",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Employee ID" />
+    ),
+    cell: ({ row }) => row.original.employeeId || "-",
+  },
+  {
+    accessorKey: "panCard",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="PAN Card" />
+    ),
+    cell: ({ row }) => row.original.panCard || "-",
+  },
+  {
+    accessorKey: "bankAccountNo",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Bank Account" />
+    ),
+    cell: ({ row }) => {
+      const account = row.original.bankAccountNo
+      if (!account) return "-"
+      // Mask for security: show last 4 digits only
+      return "****" + account.slice(-4)
+    },
+  },
+    {
       id: "actions",
       cell: ({ row }) => (
         <DropdownMenu>

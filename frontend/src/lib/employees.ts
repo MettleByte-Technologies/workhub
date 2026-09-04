@@ -11,6 +11,9 @@ export interface Employee {
   salary: number | null
   status: "active" | "inactive"
   onboardingCompleted: boolean
+  employeeId: string | null
+  panCard: string | null
+  bankAccountNo: string | null
 }
 
 export interface InviteEmployeePayload {
@@ -20,6 +23,10 @@ export interface InviteEmployeePayload {
   designation: string
   joiningDate: string
   password?: string
+  // NEW FIELDS (2 only)
+  employeeId: string
+  panCard: string
+  bankAccountNo: string
   components?: Array<{ componentId: string; amount: number }> | null
 }
 
