@@ -43,7 +43,7 @@ export default function DashboardPage() {
       <AppSidebar activeTab={activeTab} variant="inset" />
       <SidebarInset>
         <SiteHeader title={activeTab} />
-        <div className="flex flex-1 flex-col">
+        <div className="flex flex-1 flex-col min-w-0">
           <Outlet />
         </div>
       </SidebarInset>

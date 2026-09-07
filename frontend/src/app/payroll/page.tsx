@@ -1317,6 +1317,7 @@ export default function PayrollPage() {
                       <TableHead className="text-right whitespace-nowrap">Gross Salary</TableHead>
                       <TableHead className="text-center whitespace-nowrap">Total Leaves (LWP)</TableHead>
                       <TableHead className="text-right whitespace-nowrap">Total Deductions</TableHead>
+                      <TableHead className="whitespace-nowrap">Employee ID</TableHead>
                       <TableHead className="whitespace-nowrap">Beneficiary Name</TableHead>
                       <TableHead className="whitespace-nowrap">Beneficiary A/c No.</TableHead>
                       <TableHead className="whitespace-nowrap">IFSC Code</TableHead>
@@ -1365,6 +1366,11 @@ export default function PayrollPage() {
                               maximumFractionDigits: 0,
                             }).format(emp.totalDeductions)}
                           </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {emp.employeeCode !== null && emp.employeeCode !== undefined
+                              ? `#${emp.employeeCode}`
+                              : "-"}
+                          </TableCell>
                           <TableCell className="text-xs font-medium">{emp.beneficiaryName}</TableCell>
                           <TableCell className="font-mono text-xs">{emp.beneficiaryAccountNo}</TableCell>
                           <TableCell className="font-mono text-xs">{emp.ifscCode}</TableCell>
@@ -1383,7 +1389,7 @@ export default function PayrollPage() {
                       ))
                     ) : (
                       <TableRow>
-                        <TableCell colSpan={15} className="h-24 text-center text-muted-foreground text-sm">
+                        <TableCell colSpan={17} className="h-24 text-center text-muted-foreground text-sm">
                           No employee salary payouts calculated for this period.
                         </TableCell>
                       </TableRow>

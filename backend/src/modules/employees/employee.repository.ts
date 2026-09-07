@@ -21,7 +21,7 @@ export interface IEmployeeRepository {
     lastName: string,
     designation: string,
     joiningDate: string,
-    employeeId: string,
+    employeeId: number | null,
     panCard: string,
     bankAccountNo: string,
     components: Array<{ componentId: string; amount: number }> | null,
@@ -51,7 +51,7 @@ export interface IEmployeeRepository {
     lastName: string,
     designation: string,
     joiningDate: string,
-    employeeCode: string,
+    employeeCode: number | null,
     panCard: string,
     bankAccountNo: string,
     components: Array<{ componentId: string; amount: number }> | null,
@@ -85,11 +85,12 @@ export interface IEmployeeRepository {
     beneficiaryMobile: string | null,
     modifiedBy: string
   ): Promise<void>;
+  getNextEmployeeId(companyId: string): Promise<number>;
 }
 
 export interface DbEmployeeProfile {
   id: string;
-  employee_id: string | null;
+  employee_id: number | null;
   user_id: string;
   company_id: string;
   email: string;
@@ -114,7 +115,7 @@ export interface DbEmployeeProfile {
 
 export interface DbEmployeeListItem {
   id: string;
-  employee_id: string | null;
+  employee_id: number | null;
   user_id: string;
   first_name: string;
   last_name: string;
@@ -131,7 +132,7 @@ export interface DbEmployeeListItem {
 
 export interface DbEmployeeDetail {
   id: string;
-  employee_id: string | null;
+  employee_id: number | null;
   email: string;
   status: 'active' | 'inactive' | 'pending';
   first_name: string;
@@ -166,7 +167,7 @@ export class EmployeeRepository implements IEmployeeRepository {
     lastName: string,
     designation: string,
     joiningDate: string,
-    employeeId: string,
+    employeeId: number | null,
     panCard: string,
     bankAccountNo: string,
     components: Array<{ componentId: string; amount: number }> | null,
@@ -186,7 +187,7 @@ export class EmployeeRepository implements IEmployeeRepository {
         lastName,
         designation,
         joiningDate,
-        employeeId,
+        employeeId ?? null,
         panCard,
         bankAccountNo,
         dbComponents,
@@ -269,7 +270,7 @@ export class EmployeeRepository implements IEmployeeRepository {
     lastName: string,
     designation: string,
     joiningDate: string,
-    employeeCode: string,
+    employeeCode: number | null,
     panCard: string,
     bankAccountNo: string,
     components: Array<{ componentId: string; amount: number }> | null,
@@ -287,7 +288,7 @@ export class EmployeeRepository implements IEmployeeRepository {
         lastName,
         designation,
         joiningDate,
-        employeeCode,
+        employeeCode ?? null,
         panCard,
         bankAccountNo,
         dbComponents,
@@ -404,5 +405,13 @@ export class EmployeeRepository implements IEmployeeRepository {
       ],
       { type: 'procedure', outParamsCount: 0 }
     );
+  }
+
+  async getNextEmployeeId(companyId: string): Promise<number> {
+    const result = await pool.query(
+      'SELECT COALESCE(last_employee_id, 0) + 1 AS next_id FROM company WHERE id = $1',
+      [companyId]
+    );
+    return result.rows[0]?.next_id ? parseInt(result.rows[0].next_id, 10) : 1;
   }
 }

@@ -150,4 +150,15 @@ export class EmployeeController {
 
     sendSuccess(res, null, 'Employee deleted successfully.', 200);
   };
+
+  getNextEmployeeId = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+
+    const { companyId } = req.user;
+    const result = await this.employeeService.getNextEmployeeId(companyId);
+
+    sendSuccess(res, result, 'Next employee ID fetched successfully.', 200);
+  };
 }

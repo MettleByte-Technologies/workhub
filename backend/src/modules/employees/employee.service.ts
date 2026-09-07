@@ -63,6 +63,8 @@ export interface IEmployeeService {
     role: 'admin' | 'employee',
     reqUserId: string
   ): Promise<void>;
+
+  getNextEmployeeId(companyId: string): Promise<{ nextEmployeeId: number }>;
 }
 
 export class EmployeeService implements IEmployeeService {
@@ -83,20 +85,28 @@ export class EmployeeService implements IEmployeeService {
     const saltRounds = config.bcrypt.saltRounds;
     const passwordHash = await bcrypt.hash(data.password, saltRounds);
 
-    const inviteResult = await this.employeeRepository.inviteEmployee(
-      companyId,
-      data.email,
-      passwordHash,
-      data.firstName,
-      data.lastName,
-      data.designation,
-      data.joiningDate,
-      data.employeeId,
-      data.panCard,
-      data.bankAccountNo,
-      data.components || null,
-      createdBy
-    );
+    let inviteResult;
+    try {
+      inviteResult = await this.employeeRepository.inviteEmployee(
+        companyId,
+        data.email,
+        passwordHash,
+        data.firstName,
+        data.lastName,
+        data.designation,
+        data.joiningDate,
+        data.employeeId ? Number(data.employeeId) : null,
+        data.panCard,
+        data.bankAccountNo,
+        data.components || null,
+        createdBy
+      );
+    } catch (err: any) {
+      if (err.code === '23505' || err.message?.includes('already assigned to another employee')) {
+        throw new ConflictError(err.message || 'Employee ID is already assigned to another employee');
+      }
+      throw err;
+    }
 
     const companyName = await this.employeeRepository.getCompanyName(companyId) || 'WorkHub';
 
@@ -293,18 +303,25 @@ export class EmployeeService implements IEmployeeService {
       throw new ForbiddenError('Access denied: Employee belongs to a different company');
     }
 
-    await this.employeeRepository.updateEmployee(
-      employeeId,
-      data.firstName,
-      data.lastName,
-      data.designation,
-      data.joiningDate,
-      data.employeeId,
-      data.panCard,
-      data.bankAccountNo,
-      data.components || null,
-      reqUserId
-    );
+    try {
+      await this.employeeRepository.updateEmployee(
+        employeeId,
+        data.firstName,
+        data.lastName,
+        data.designation,
+        data.joiningDate,
+        data.employeeId ? Number(data.employeeId) : null,
+        data.panCard,
+        data.bankAccountNo,
+        data.components || null,
+        reqUserId
+      );
+    } catch (err: any) {
+      if (err.code === '23505' || err.message?.includes('already assigned to another employee')) {
+        throw new ConflictError(err.message || 'Employee ID is already assigned to another employee');
+      }
+      throw err;
+    }
 
     const updatedEmployee = await this.employeeRepository.getEmployeeById(employeeId);
     if (!updatedEmployee) {
@@ -334,5 +351,10 @@ export class EmployeeService implements IEmployeeService {
     }
 
     await this.employeeRepository.deleteEmployee(employeeId, reqUserId);
+  }
+
+  async getNextEmployeeId(companyId: string): Promise<{ nextEmployeeId: number }> {
+    const nextEmployeeId = await this.employeeRepository.getNextEmployeeId(companyId);
+    return { nextEmployeeId };
   }
 }

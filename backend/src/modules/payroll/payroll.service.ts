@@ -15,6 +15,7 @@ export interface CompanyPayrollData {
   };
   employees: Array<{
     employeeId: string;
+    employeeCode?: number | null;
     beneficiaryName: string;
     beneficiaryAccountNo: string;
     ifscCode: string;
@@ -96,6 +97,7 @@ export class PayrollService implements IPayrollService {
       },
       employees: payrollRecords.map((r) => ({
         employeeId: r.employee_id,
+        employeeCode: r.employee_code,
         beneficiaryName: `${r.first_name} ${r.last_name}`.trim(),
         beneficiaryAccountNo: r.bank_account_no,
         ifscCode: r.ifsc_code,
@@ -151,7 +153,7 @@ export class PayrollService implements IPayrollService {
       const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
       const companyName = companyDetails?.name || 'WorkHub';
       const employees = (await this.payrollRepository.getPayrollSlipsBatch(companyId, year, month)).filter((employee) =>
-        employeeIds.includes(employee.employeeId)
+        employeeIds.includes(employee.id) || (employee.employeeId !== null && employee.employeeId !== undefined && employeeIds.includes(String(employee.employeeId)))
       );
 
       if (employees.length === 0) {
@@ -199,7 +201,7 @@ export class PayrollService implements IPayrollService {
     const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
     const companyName = companyDetails?.name || 'WorkHub';
     const employees = (await this.payrollRepository.getPayrollSlipsBatch(companyId, year, month)).filter((employee) =>
-      employeeIds.includes(employee.employeeId)
+      employeeIds.includes(employee.id) || (employee.employeeId !== null && employee.employeeId !== undefined && employeeIds.includes(String(employee.employeeId)))
     );
 
     if (employees.length === 0) {
@@ -230,7 +232,7 @@ export class PayrollService implements IPayrollService {
       for (const employee of employees) {
         const fullName = `${employee.firstName} ${employee.lastName}`.trim();
         try {
-          console.log(`[PayrollService] Generating payslip for ${fullName} (${employee.employeeId})`);
+          console.log(`[PayrollService] Generating payslip for ${fullName} (${employee.employeeId !== null && employee.employeeId !== undefined ? employee.employeeId : employee.id})`);
           const compiledHtml = this.compileTemplate(
             rawTemplate,
             employee,
@@ -258,7 +260,7 @@ export class PayrollService implements IPayrollService {
           console.error(`[PayrollService] Failed to process payslip for ${fullName}:`, error);
           failCount++;
           failures.push({
-            employeeId: employee.employeeId,
+            employeeId: employee.employeeId !== null && employee.employeeId !== undefined ? String(employee.employeeId) : employee.id,
             name: fullName,
             error: error instanceof Error ? error.message : String(error),
           });
@@ -299,7 +301,7 @@ export class PayrollService implements IPayrollService {
         const fullName = `${employee.firstName} ${employee.lastName}`.trim();
 
         try {
-          console.log(`[PayrollService] Generating payslip for ${fullName} (${employee.employeeId})`);
+          console.log(`[PayrollService] Generating payslip for ${fullName} (${employee.employeeId !== null && employee.employeeId !== undefined ? employee.employeeId : employee.id})`);
           const htmlContent = this.compileTemplate(
             rawTemplate,
             employee,
@@ -405,10 +407,15 @@ export class PayrollService implements IPayrollService {
       : '-';
 
     // 4. Interpolate text replacements
+    const displayEmpId =
+      employee.employeeId !== null && employee.employeeId !== undefined
+        ? String(employee.employeeId)
+        : '-';
+
     html = html.replace(/\{\{companyName\}\}/g, companyName);
     html = html.replace(/\{\{payPeriod\}\}/g, payPeriod);
     html = html.replace(/\{\{empName\}\}/g, `${employee.firstName} ${employee.lastName}`);
-    html = html.replace(/\{\{empId\}\}/g, employee.employeeId);
+    html = html.replace(/\{\{empId\}\}/g, displayEmpId);
     html = html.replace(/\{\{department\}\}/g, 'Operations'); // Department fallback
     html = html.replace(/\{\{designation\}\}/g, employee.designation);
     html = html.replace(/\{\{paymentDate\}\}/g, paymentDate);

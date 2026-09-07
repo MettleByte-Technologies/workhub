@@ -8,9 +8,12 @@ export const inviteEmployeeSchema = z.object({
   designation: z.string().min(1, 'Designation is required'),
   joiningDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid joining date format (YYYY-MM-DD)'),
   employeeId: z
-    .string()
-    .min(1, 'Employee ID is required')
-    .max(50, 'Employee ID must be at most 50 characters'),
+    .preprocess(
+      (val) => (val === '' || val === null || val === undefined ? undefined : val),
+      z.coerce.number().int('Employee ID must be an integer').positive('Employee ID must be a positive integer')
+    )
+    .optional()
+    .nullable(),
   panCard: z
     .string()
     .length(10, 'PAN card must be exactly 10 characters')
@@ -70,7 +73,7 @@ export const completeOnboardingSchema = z.object({
 export const getEmployeesQuerySchema = z.object({
   status: z.enum(['active', 'inactive']).optional().nullable(),
   search: z.string().optional().nullable(),
-  sortBy: z.enum(['firstName', 'email', 'designation', 'joiningDate', 'salary', 'status']).optional().nullable(),
+  sortBy: z.enum(['firstName', 'email', 'designation', 'joiningDate', 'salary', 'status', 'employeeId']).optional().nullable(),
   sortOrder: z.enum(['asc', 'desc']).optional().nullable(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
@@ -86,9 +89,12 @@ export const updateEmployeeRequestSchema = z.object({
   designation: z.string().min(1, 'Designation is required'),
   joiningDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid joining date format (YYYY-MM-DD)'),
   employeeId: z
-    .string()
-    .min(1, 'Employee ID is required')
-    .max(50, 'Employee ID must be at most 50 characters'),
+    .preprocess(
+      (val) => (val === '' || val === null || val === undefined ? undefined : val),
+      z.coerce.number().int('Employee ID must be an integer').positive('Employee ID must be a positive integer')
+    )
+    .optional()
+    .nullable(),
   panCard: z
     .string()
     .length(10, 'PAN card must be exactly 10 characters')
@@ -119,7 +125,7 @@ export const employeeResponseSchema = z.object({
   designation: z.string().nullable(),
   joiningDate: z.string().nullable(),
   salary: z.number().nullable(),
-  employeeId: z.string().nullable(),
+  employeeId: z.number().nullable(),
   panCard: z.string().nullable(),
   bankAccountNo: z.string().nullable(),
   ifscCode: z.string().nullable(),

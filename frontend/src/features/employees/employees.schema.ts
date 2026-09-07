@@ -10,7 +10,12 @@ export const inviteEmployeeSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
      // NEW FIELDS
-  employeeId: z.string().min(1, 'Employee ID is required').max(50),
+  employeeId: z
+    .union([z.string(), z.number(), z.null(), z.undefined()])
+    .optional()
+    .refine((val) => val === undefined || val === null || val === "" || /^[1-9]\d*$/.test(String(val)), {
+      message: "Employee ID must be a positive integer",
+    }),
   panCard: z.string().length(10, 'PAN card must be exactly 10 characters').regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN card format'),
   bankAccountNo: z.string().min(1, 'Bank account number is required').max(35).regex(/^[a-zA-Z0-9]+$/, 'Bank account number must be alphanumeric'),
   components: z.array(z.any()).optional().nullable(),
@@ -25,7 +30,12 @@ export const updateEmployeeSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
     // NEW FIELDS
-  employeeId: z.string().min(1, 'Employee ID is required').max(50),
+  employeeId: z
+    .union([z.string(), z.number(), z.null(), z.undefined()])
+    .optional()
+    .refine((val) => val === undefined || val === null || val === "" || /^[1-9]\d*$/.test(String(val)), {
+      message: "Employee ID must be a positive integer",
+    }),
   panCard: z.string().length(10, 'PAN card must be exactly 10 characters').regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN card format'),
   bankAccountNo: z.string().min(1, 'Bank account number is required').max(35).regex(/^[a-zA-Z0-9]+$/, 'Bank account number must be alphanumeric'),
   components: z.array(z.any()).optional().nullable(),

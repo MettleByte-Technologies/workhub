@@ -47,6 +47,14 @@ router.post(
   asyncHandler(employeeController.inviteEmployee)
 );
 
+// GET /api/employees/next-id - Get next suggested Employee ID (Admin only)
+router.get(
+  '/next-id',
+  authenticate,
+  requireRole('admin'),
+  asyncHandler(employeeController.getNextEmployeeId)
+);
+
 // POST /api/employees/onboard - Complete employee onboarding (Employee or Admin)
 router.post(
   '/onboard',

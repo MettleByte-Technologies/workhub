@@ -122,6 +122,7 @@ export interface PayrollReportResponse {
   }
   employees: Array<{
     employeeId: string
+    employeeCode?: number | null
     beneficiaryName: string
     beneficiaryAccountNo: string
     ifscCode: string

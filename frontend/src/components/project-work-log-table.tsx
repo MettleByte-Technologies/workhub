@@ -174,7 +174,7 @@ export function ProjectWorkLogTable({
   })
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 min-w-0">
       {/* Top search & Column control */}
       <div className="flex items-center justify-between gap-4">
         <Input
@@ -216,7 +216,7 @@ export function ProjectWorkLogTable({
       </div>
 
       {/* Main Table */}
-      <div className="overflow-hidden rounded-lg border bg-card text-card-foreground">
+      <div className="overflow-hidden rounded-lg border bg-card text-card-foreground min-w-0">
         <Table>
           <TableHeader className="bg-muted/50">
             {table.getHeaderGroups().map((headerGroup) => (

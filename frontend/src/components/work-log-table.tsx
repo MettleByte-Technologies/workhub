@@ -300,8 +300,8 @@ export function WorkLogTable({
         <DataTableViewOptions table={table} />
       </div>
 
-      <div className="relative flex flex-col gap-4 px-4 lg:px-6">
-        <div className="overflow-x-auto overflow-y-hidden rounded-lg border bg-background">
+      <div className="flex flex-col gap-4 px-4 lg:px-6 min-w-0">
+        <div className="overflow-x-auto overflow-y-hidden rounded-lg border bg-background min-w-0">
           <Table className="min-w-full">
             <TableHeader className="sticky top-0 z-10 bg-muted">
               {table.getHeaderGroups().map((headerGroup) => (

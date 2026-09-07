@@ -22,7 +22,7 @@ export class EmployeeMapper {
       designation: row.designation,
       joiningDate: formatDate(row.joining_date),
       salary: row.salary ? parseFloat(row.salary.toString()) : null,
-      employeeId: row.employee_id,
+      employeeId: row.employee_id !== null && row.employee_id !== undefined ? Number(row.employee_id) : null,
       panCard: row.pan_card,
       bankAccountNo: row.bank_account_no,
       ifscCode: row.ifsc_code,

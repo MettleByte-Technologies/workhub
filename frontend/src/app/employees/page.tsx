@@ -26,6 +26,7 @@ import {
   FieldLabel,
   FieldError,
   FieldSet,
+  FieldDescription,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -50,8 +51,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Badge } from "@/components/ui/badge"
 
-import { type Employee } from "@/lib/employees"
+import { type Employee, getNextEmployeeId } from "@/lib/employees"
 import { EmployeeTable } from "@/components/employee-table"
 import { inviteEmployeeSchema, updateEmployeeSchema } from "@/features/employees/employees.schema"
 import {
@@ -104,6 +106,7 @@ export default function EmployeesPage() {
 
   // --- Edit Mode States ---
   const [editEmployeeId, setEditEmployeeId] = React.useState<string | null>(null)
+  const [suggestedEmployeeId, setSuggestedEmployeeId] = React.useState<number | null>(null)
 
   // --- Delete Mode States ---
   const [employeeToDelete, setEmployeeToDelete] = React.useState<Employee | null>(null)
@@ -112,6 +115,8 @@ export default function EmployeesPage() {
   const [allocatedComponents, setAllocatedComponents] = React.useState<Array<{
     componentId: string
     name: string
+    category?: "addition" | "deduction"
+    schedule?: "every_month" | "annual"
     amount: number
   }>>([])
   const [selectedComponentId, setSelectedComponentId] = React.useState("")
@@ -156,6 +161,11 @@ export default function EmployeesPage() {
     const list = salaryComponentsData ?? []
     return list.filter((c) => c.isActive)
   }, [salaryComponentsData])
+
+  const selectedComponentDetails = React.useMemo(() => {
+    if (!selectedComponentId) return null
+    return availableComponents.find((c) => c.id === selectedComponentId) || null
+  }, [selectedComponentId, availableComponents])
 
   const inviteEmployeeMutation = useInviteEmployee()
   const updateEmployeeMutation = useUpdateEmployee()
@@ -215,18 +225,28 @@ export default function EmployeesPage() {
       })
       if (employeeDetails.components) {
         setAllocatedComponents(
-          employeeDetails.components.map((c: any) => ({
-            componentId: c.componentId,
-            name: c.name,
-            amount: c.amount,
-          }))
+          employeeDetails.components.map((c: any) => {
+            const catalogItem = availableComponents.find((comp) => comp.id === c.componentId)
+            return {
+              componentId: c.componentId,
+              name: c.name || catalogItem?.name || "Component",
+              category: (c.category || catalogItem?.category || "addition") as "addition" | "deduction",
+              schedule: (c.schedule || catalogItem?.schedule || "every_month") as "every_month" | "annual",
+              amount: c.amount,
+            }
+          })
         )
       }
     }
-  }, [editEmployeeId, employeeDetails, reset])
+  }, [editEmployeeId, employeeDetails, availableComponents, reset])
 
   const handleOpenInvite = () => {
     setEditEmployeeId(null)
+    setSuggestedEmployeeId(null)
+    getNextEmployeeId()
+      .then((res) => setSuggestedEmployeeId(res.nextEmployeeId))
+      .catch(() => setSuggestedEmployeeId(null))
+
     const pw = generateTemporaryPassword()
     setTempPassword(pw)
     setCopied(false)
@@ -241,15 +261,16 @@ export default function EmployeesPage() {
       designation: "",
       joiningDate: new Date().toISOString().split("T")[0],
       password: pw,
-      employeeId: "",                             // NEW
-    panCard: "",                                // NEW
-    bankAccountNo: "",     
+      employeeId: "",
+      panCard: "",
+      bankAccountNo: "",     
     })
     setIsInviteOpen(true)
   }
 
   const handleOpenEdit = (employee: Employee) => {
     console.log("Editing employee:", employee, employee.id)
+    setSuggestedEmployeeId(null)
     setEditEmployeeId(employee.id)
     setCopied(false)
     setAllocatedComponents([])
@@ -265,10 +286,9 @@ export default function EmployeesPage() {
       designation: employee.designation || "",
       joiningDate: employee.joiningDate ? employee.joiningDate.split("T")[0] : "",
       password: "",
-      // ADD THESE THREE LINES
-    employeeId: employee.employeeId || "",
-    panCard: employee.panCard || "",
-    bankAccountNo: employee.bankAccountNo || "",
+      employeeId: employee.employeeId !== null && employee.employeeId !== undefined ? String(employee.employeeId) : "",
+      panCard: employee.panCard || "",
+      bankAccountNo: employee.bankAccountNo || "",
     })
     
     setIsInviteOpen(true)
@@ -315,6 +335,8 @@ export default function EmployeesPage() {
       {
         componentId: selectedComponentId,
         name: componentDetails.name,
+        category: componentDetails.category,
+        schedule: componentDetails.schedule,
         amount: amountVal,
       },
     ])
@@ -330,12 +352,15 @@ export default function EmployeesPage() {
     const isEditMode = Boolean(editEmployeeId)
 
     try {
+      const rawId = data.employeeId !== undefined && data.employeeId !== null ? String(data.employeeId).trim() : ""
+      const parsedEmployeeId = rawId !== "" ? parseInt(rawId, 10) : null
+
       const payload: any = {
         firstName: data.firstName,
         lastName: data.lastName,
         designation: data.designation,
         joiningDate: data.joiningDate,
-        employeeId: data.employeeId,
+        employeeId: parsedEmployeeId,
         panCard: data.panCard,
         bankAccountNo: data.bankAccountNo,
         components: allocatedComponents.map((c) => ({
@@ -358,9 +383,10 @@ export default function EmployeesPage() {
 
       setIsInviteOpen(false)
       setEditEmployeeId(null)
-    } catch (error) {
+    } catch (error: any) {
       console.error(error)
-      toast.error(error instanceof Error ? error.message : "Failed to save employee details")
+      const message = error?.response?.data?.message || (error instanceof Error ? error.message : "Failed to save employee details")
+      toast.error(message)
     }
   }
 
@@ -377,7 +403,7 @@ export default function EmployeesPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col min-w-0">
       {/* Tab/Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 lg:px-6 py-4 md:py-6">
         <div className="flex flex-col gap-1">
@@ -398,7 +424,7 @@ export default function EmployeesPage() {
       <Tabs
         value={currentFilter}
         onValueChange={setCurrentFilter}
-        className="w-full flex-col justify-start gap-6"
+        className="w-full flex-col justify-start gap-6 min-w-0"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-4 lg:px-6">
           <div className="flex items-center gap-4">
@@ -433,13 +459,13 @@ export default function EmployeesPage() {
           />
         </div>
 
-        <TabsContent value="all" className="flex flex-col gap-4">
+        <TabsContent value="all" className="flex flex-col gap-4 min-w-0">
           {isLoading ? (
             <div className="flex h-32 items-center justify-center text-muted-foreground">
               Loading employees...
             </div>
           ) : (
-            <div className={isEmployeesFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+            <div className={`min-w-0 ${isEmployeesFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}`}>
               <EmployeeTable
                 data={employees}
                 totalCount={totalCount}
@@ -453,13 +479,13 @@ export default function EmployeesPage() {
             </div>
           )}
         </TabsContent>
-        <TabsContent value="active" className="flex flex-col gap-4">
+        <TabsContent value="active" className="flex flex-col gap-4 min-w-0">
           {isLoading ? (
             <div className="flex h-32 items-center justify-center text-muted-foreground">
               Loading employees...
             </div>
           ) : (
-            <div className={isEmployeesFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+            <div className={`min-w-0 ${isEmployeesFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}`}>
               <EmployeeTable
                 data={employees}
                 totalCount={totalCount}
@@ -473,13 +499,13 @@ export default function EmployeesPage() {
             </div>
           )}
         </TabsContent>
-        <TabsContent value="inactive" className="flex flex-col gap-4">
+        <TabsContent value="inactive" className="flex flex-col gap-4 min-w-0">
           {isLoading ? (
             <div className="flex h-32 items-center justify-center text-muted-foreground">
               Loading employees...
             </div>
           ) : (
-            <div className={isEmployeesFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+            <div className={`min-w-0 ${isEmployeesFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}`}>
               <EmployeeTable
                 data={employees}
                 totalCount={totalCount}
@@ -548,13 +574,32 @@ export default function EmployeesPage() {
 {/* NEW: Three Fields Below Email */}
 <div className="grid gap-4 sm:grid-cols-3">
   <Field>
-    <FieldLabel htmlFor="invite-employeeId">Employee ID</FieldLabel>
+    <FieldLabel htmlFor="invite-employeeId">
+      Id
+      <span className="ml-1 text-xs text-muted-foreground font-normal">
+        (Optional)
+      </span>
+    </FieldLabel>
     <Input
       id="invite-employeeId"
-      placeholder="EMP001"
+      type="number"
+      min={1}
+      placeholder={
+        editEmployeeId
+          ? "e.g. 102"
+          : suggestedEmployeeId
+            ? `Auto: #${suggestedEmployeeId}`
+            : "Auto-generated"
+      }
       {...register("employeeId")}
     />
-    {errors.employeeId && <FieldError>{String(errors.employeeId.message)}</FieldError>}
+    {errors.employeeId ? (
+      <FieldError>{String(errors.employeeId.message)}</FieldError>
+    ) : !editEmployeeId && suggestedEmployeeId ? (
+      <FieldDescription>
+        Auto-assigns #{suggestedEmployeeId} if left blank
+      </FieldDescription>
+    ) : null}
   </Field>
 
   <Field>
@@ -650,7 +695,7 @@ export default function EmployeesPage() {
 
                     {/* --- Salary Components Allocation Section --- */}
                     <div className="border-t pt-4 mt-2 flex flex-col gap-4">
-                      <h4 className="text-sm font-semibold text-foreground">Allocate Salary Components</h4>
+                      <h4 className="text-sm font-semibold text-foreground">Salary Components</h4>
                       
                       <div className="grid gap-4 sm:grid-cols-3 items-end">
                         <Field className="sm:col-span-2">
@@ -661,23 +706,40 @@ export default function EmployeesPage() {
                             </SelectTrigger>
                             <SelectContent>
                               <SelectGroup>
-                                {availableComponents.map((comp) => (
-                                  <SelectItem key={comp.id} value={comp.id}>
-                                    {comp.name} ({comp.category === 'addition' ? 'Earning' : 'Deduction'})
-                                  </SelectItem>
-                                ))}
+                                {availableComponents.map((comp) => {
+                                  const frequency = comp.schedule === "annual" ? "Annual" : "Monthly"
+                                  const type = comp.category === "addition" ? "Addition" : "Deduction"
+                                  return (
+                                    <SelectItem key={comp.id} value={comp.id}>
+                                      {comp.name} ({frequency} · {type})
+                                    </SelectItem>
+                                  )
+                                })}
                               </SelectGroup>
                             </SelectContent>
                           </Select>
                         </Field>
                         
                         <Field>
-                          <FieldLabel htmlFor="alloc-amount">Amount (INR)</FieldLabel>
+                          <FieldLabel htmlFor="alloc-amount">
+                            {selectedComponentDetails ? (
+                              <span>
+                                Amount ({selectedComponentDetails.schedule === "annual" ? "Annual" : "Monthly"}{" "}
+                                {selectedComponentDetails.category === "addition" ? "Addition" : "Deduction"})
+                              </span>
+                            ) : (
+                              <span>Amount (INR)</span>
+                            )}
+                          </FieldLabel>
                           <div className="flex gap-2">
                             <Input
                               id="alloc-amount"
                               type="number"
-                              placeholder="200"
+                              placeholder={
+                                selectedComponentDetails
+                                  ? `Enter ${selectedComponentDetails.schedule === "annual" ? "annual" : "monthly"} ${selectedComponentDetails.category === "addition" ? "addition" : "deduction"} amount`
+                                  : "Enter amount"
+                              }
                               value={componentAmount}
                               onChange={(e) => setComponentAmount(e.target.value)}
                             />
@@ -687,41 +749,100 @@ export default function EmployeesPage() {
                           </div>
                         </Field>
                       </div>
+
+                      {selectedComponentDetails && (
+                        <div className="flex flex-wrap items-center gap-2 text-xs bg-muted/40 rounded-md px-3 py-2 border">
+                          <span className="text-muted-foreground">Component:</span>
+                          <span className="font-medium text-foreground">{selectedComponentDetails.name}</span>
+                          <span className="text-muted-foreground/50">•</span>
+                          <span className="text-muted-foreground">Frequency:</span>
+                          <Badge variant="outline" className="text-[11px] h-5 px-1.5 font-normal">
+                            {selectedComponentDetails.schedule === "annual" ? "Annual" : "Monthly"}
+                          </Badge>
+                          <span className="text-muted-foreground/50">•</span>
+                          <span className="text-muted-foreground">Type:</span>
+                          <Badge
+                            variant="secondary"
+                            className={
+                              selectedComponentDetails.category === "addition"
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[11px] h-5 px-1.5 font-normal"
+                                : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 text-[11px] h-5 px-1.5 font-normal"
+                            }
+                          >
+                            {selectedComponentDetails.category === "addition" ? "Addition" : "Deduction"}
+                          </Badge>
+                        </div>
+                      )}
                       
                       {allocationError && <FieldError>{allocationError}</FieldError>}
 
-                      <div className="border rounded-md overflow-hidden bg-muted/10 max-h-40 overflow-y-auto">
+                      <div className="border rounded-md overflow-hidden bg-muted/10 max-h-48 overflow-y-auto">
                         <Table>
                           <TableHeader className="bg-muted">
                             <TableRow>
                               <TableHead className="py-2 text-xs font-semibold">Component</TableHead>
+                              <TableHead className="py-2 text-xs font-semibold">Frequency</TableHead>
+                              <TableHead className="py-2 text-xs font-semibold">Type</TableHead>
                               <TableHead className="py-2 text-xs font-semibold text-right">Amount</TableHead>
-                              <TableHead className="py-2 text-xs font-semibold text-right">Action</TableHead>
+                              <TableHead className="py-2 text-xs font-semibold text-right w-16">Action</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
                             {allocatedComponents.length ? (
-                              allocatedComponents.map((item) => (
-                                <TableRow key={item.componentId}>
-                                  <TableCell className="py-2 text-xs font-medium text-foreground">{item.name}</TableCell>
-                                  <TableCell className="py-2 text-xs font-mono text-right font-semibold">
-                                    {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(item.amount)}
-                                  </TableCell>
-                                  <TableCell className="py-2 text-xs text-right">
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      className="text-destructive hover:bg-destructive/10 h-7 px-2 py-1 text-xs"
-                                      onClick={() => handleRemoveAllocatedComponent(item.componentId)}
-                                    >
-                                      Remove
-                                    </Button>
-                                  </TableCell>
-                                </TableRow>
-                              ))
+                              allocatedComponents.map((item) => {
+                                const catalogItem = availableComponents.find((c) => c.id === item.componentId)
+                                const category = item.category || catalogItem?.category || "addition"
+                                const schedule = item.schedule || catalogItem?.schedule || "every_month"
+                                const frequencyLabel = schedule === "annual" ? "Annual" : "Monthly"
+                                const typeLabel = category === "deduction" ? "Deduction" : "Addition"
+                                const isAddition = category === "addition"
+
+                                return (
+                                  <TableRow key={item.componentId}>
+                                    <TableCell className="py-2 text-xs font-medium text-foreground">{item.name}</TableCell>
+                                    <TableCell className="py-2 text-xs">
+                                      <Badge variant="outline" className="text-[11px] h-5 px-1.5 font-normal">
+                                        {frequencyLabel}
+                                      </Badge>
+                                    </TableCell>
+                                    <TableCell className="py-2 text-xs">
+                                      <Badge
+                                        variant="secondary"
+                                        className={
+                                          isAddition
+                                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[11px] h-5 px-1.5 font-normal"
+                                            : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 text-[11px] h-5 px-1.5 font-normal"
+                                        }
+                                      >
+                                        {typeLabel}
+                                      </Badge>
+                                    </TableCell>
+                                    <TableCell className="py-2 text-xs text-right">
+                                      <div className="flex flex-col items-end">
+                                        <span className="font-semibold font-mono text-foreground">
+                                          {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(item.amount)}
+                                        </span>
+                                        <span className="text-[10px] text-muted-foreground font-sans">
+                                          {frequencyLabel} · {typeLabel}
+                                        </span>
+                                      </div>
+                                    </TableCell>
+                                    <TableCell className="py-2 text-xs text-right">
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        className="text-destructive hover:bg-destructive/10 h-7 px-2 py-1 text-xs"
+                                        onClick={() => handleRemoveAllocatedComponent(item.componentId)}
+                                      >
+                                        Remove
+                                      </Button>
+                                    </TableCell>
+                                  </TableRow>
+                                )
+                              })
                             ) : (
                               <TableRow>
-                                <TableCell colSpan={3} className="py-4 text-center text-xs text-muted-foreground">
+                                <TableCell colSpan={5} className="py-4 text-center text-xs text-muted-foreground">
                                   No salary components allocated yet.
                                 </TableCell>
                               </TableRow>

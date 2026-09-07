@@ -182,7 +182,10 @@ export function EmployeeTable({
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title="Employee ID" />
     ),
-    cell: ({ row }) => row.original.employeeId || "-",
+    cell: ({ row }) =>
+      row.original.employeeId !== null && row.original.employeeId !== undefined
+        ? `#${row.original.employeeId}`
+        : "-",
   },
   {
     accessorKey: "panCard",
@@ -257,8 +260,8 @@ export function EmployeeTable({
         <DataTableViewOptions table={table} />
       </div>
 
-      <div className="relative flex flex-col gap-4 overflow-auto px-4 lg:px-6">
-        <div className="overflow-hidden rounded-lg border bg-background">
+      <div className="flex flex-col gap-4 px-4 lg:px-6 min-w-0">
+        <div className="overflow-hidden rounded-lg border bg-background min-w-0">
           <Table>
             <TableHeader className="sticky top-0 z-10 bg-muted">
               {table.getHeaderGroups().map((headerGroup) => (

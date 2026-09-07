@@ -11,7 +11,7 @@ export interface Employee {
   salary: number | null
   status: "active" | "inactive"
   onboardingCompleted: boolean
-  employeeId: string | null
+  employeeId: number | null
   panCard: string | null
   bankAccountNo: string | null
 }
@@ -23,8 +23,7 @@ export interface InviteEmployeePayload {
   designation: string
   joiningDate: string
   password?: string
-  // NEW FIELDS (2 only)
-  employeeId: string
+  employeeId?: number | null
   panCard: string
   bankAccountNo: string
   components?: Array<{ componentId: string; amount: number }> | null
@@ -33,7 +32,7 @@ export interface InviteEmployeePayload {
 export interface GetEmployeesParams {
   status?: "active" | "inactive" | null
   search?: string | null
-  sortBy?: "firstName" | "email" | "designation" | "joiningDate" | "salary" | "status" | null
+  sortBy?: "firstName" | "email" | "designation" | "joiningDate" | "salary" | "status" | "employeeId" | null
   sortOrder?: "asc" | "desc" | null
   limit?: number
   offset?: number
@@ -62,6 +61,14 @@ export async function getEmployees(params?: GetEmployeesParams): Promise<{
 
 export async function inviteEmployee(payload: InviteEmployeePayload): Promise<void> {
   await apiClient.post("/employees/invite", payload)
+}
+
+export async function getNextEmployeeId(): Promise<{ nextEmployeeId: number }> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: { nextEmployeeId: number }
+  }>("/employees/next-id")
+  return res.data.data
 }
 
 export interface CompleteOnboardingPayload {

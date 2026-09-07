@@ -23,6 +23,7 @@ export type PayrollPreviewResponse = {
   };
   employees: Array<{
     employeeId: string;
+    employeeCode?: number | null;
     beneficiaryName: string;
     beneficiaryAccountNo: string;
     ifscCode: string;

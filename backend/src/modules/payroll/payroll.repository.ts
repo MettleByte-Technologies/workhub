@@ -9,6 +9,7 @@ export interface DbCompanyBankConfig {
 
 export interface DbPayrollRecord {
   employee_id: string;
+  employee_code: number | null;
   first_name: string;
   last_name: string;
   email: string;
@@ -37,7 +38,8 @@ export interface DbDeductionsRecord {
 }
 
 export interface DbPayslipBatchEmployee {
-  employeeId: string;
+  id: string;
+  employeeId: number | null;
   firstName: string;
   lastName: string;
   email: string;
