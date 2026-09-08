@@ -12,11 +12,20 @@ export class HolidayController {
       throw new UnauthorizedError('User context is missing');
     }
     const { companyId, id: userId } = req.user;
-    const { name, holidayDate } = req.body;
+    const { name, holidayDate, startDate, endDate } = req.body;
 
-    const id = await this.service.createHoliday(companyId, name, holidayDate, userId);
+    const result = await this.service.createHoliday(
+      companyId,
+      { name, holidayDate, startDate, endDate },
+      userId
+    );
 
-    sendSuccess(res, { id }, 'Holiday created successfully', 201);
+    const message =
+      result.count > 1
+        ? `${result.count} holidays created successfully`
+        : 'Holiday created successfully';
+
+    sendSuccess(res, result, message, 201);
   };
 
   getHolidays = async (req: Request, res: Response): Promise<void> => {

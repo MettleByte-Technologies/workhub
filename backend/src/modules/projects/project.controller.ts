@@ -68,10 +68,10 @@ export class ProjectController {
     if (!req.user) {
       throw new UnauthorizedError('User context is missing');
     }
-    const { companyId } = req.user;
+    const { companyId, id: userId, role } = req.user;
     const { id } = req.params;
 
-    const project = await this.service.getProjectById(id, companyId);
+    const project = await this.service.getProjectById(id, companyId, { userId, role });
     const dto = ProjectMapper.toResponseDTO(project);
 
     sendSuccess(res, dto, 'Project retrieved successfully');
@@ -81,7 +81,7 @@ export class ProjectController {
     if (!req.user) {
       throw new UnauthorizedError('User context is missing');
     }
-    const { companyId } = req.user;
+    const { companyId, id: userId, role } = req.user;
     const { status, search, employeeId, limit, offset } = req.query as any;
 
     const result = await this.service.getProjects(
@@ -90,7 +90,8 @@ export class ProjectController {
       search || null,
       employeeId || null,
       parseInt(limit, 10),
-      parseInt(offset, 10)
+      parseInt(offset, 10),
+      { userId, role }
     );
 
     const formattedProjects = ProjectMapper.toResponseDTOs(result.projects);
@@ -136,10 +137,10 @@ export class ProjectController {
     if (!req.user) {
       throw new UnauthorizedError('User context is missing');
     }
-    const { companyId } = req.user;
+    const { companyId, id: userId, role } = req.user;
     const { id } = req.params;
 
-    const members = await this.service.getProjectMembers(id, companyId);
+    const members = await this.service.getProjectMembers(id, companyId, { userId, role });
     const dtos = ProjectMapper.toMemberResponseDTOs(members);
 
     sendSuccess(res, dtos, 'Project members retrieved successfully');
@@ -149,7 +150,7 @@ export class ProjectController {
     if (!req.user) {
       throw new UnauthorizedError('User context is missing');
     }
-    const { companyId } = req.user;
+    const { companyId, id: userId, role } = req.user;
     const { id: projectId } = req.params;
     const { employeeId, fromDate, toDate, limit, offset } = req.query as any;
 
@@ -160,7 +161,8 @@ export class ProjectController {
       fromDate || null,
       toDate || null,
       parseInt(limit, 10),
-      parseInt(offset, 10)
+      parseInt(offset, 10),
+      { userId, role }
     );
 
     const formattedWorkLogs = ProjectMapper.toProjectWorkLogResponseDTOs(result.workLogs);

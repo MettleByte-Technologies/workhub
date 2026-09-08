@@ -27,6 +27,13 @@ export interface IHolidayRepository {
     createdBy: string
   ): Promise<string>;
 
+  createHolidays(
+    companyId: string,
+    name: string,
+    holidayDates: string[],
+    createdBy: string
+  ): Promise<string[]>;
+
   updateHoliday(
     id: string,
     name: string,
@@ -55,6 +62,12 @@ export interface IHolidayRepository {
     holidayDate: string,
     excludeId?: string
   ): Promise<boolean>;
+
+  checkDuplicateDates(
+    companyId: string,
+    holidayDates: string[],
+    excludeId?: string
+  ): Promise<string[]>;
 }
 
 export class HolidayRepository implements IHolidayRepository {
@@ -77,6 +90,44 @@ export class HolidayRepository implements IHolidayRepository {
       throw new Error('Failed to retrieve holiday ID from database procedure');
     }
     return result.p_id;
+  }
+
+  async createHolidays(
+    companyId: string,
+    name: string,
+    holidayDates: string[],
+    createdBy: string
+  ): Promise<string[]> {
+    if (holidayDates.length === 0) return [];
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const createdIds: string[] = [];
+
+      for (const holidayDate of holidayDates) {
+        interface Result {
+          p_id: string;
+        }
+        const results = await callProcedure<Result>(
+          'sp_add_holiday',
+          [companyId, name, holidayDate, createdBy],
+          { type: 'procedure', outParamsCount: 1, client }
+        );
+        const result = results[0];
+        if (result?.p_id) {
+          createdIds.push(result.p_id);
+        }
+      }
+
+      await client.query('COMMIT');
+      return createdIds;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async updateHoliday(
@@ -144,5 +195,25 @@ export class HolidayRepository implements IHolidayRepository {
     const params = excludeId ? [companyId, holidayDate, excludeId] : [companyId, holidayDate];
     const result = await pool.query(query, params);
     return (result.rowCount ?? 0) > 0;
+  }
+
+  async checkDuplicateDates(
+    companyId: string,
+    holidayDates: string[],
+    excludeId?: string
+  ): Promise<string[]> {
+    if (holidayDates.length === 0) return [];
+    const query = excludeId
+      ? `SELECT holiday_date FROM holiday WHERE company_id = $1 AND holiday_date = ANY($2::date[]) AND id != $3 AND is_deleted = false`
+      : `SELECT holiday_date FROM holiday WHERE company_id = $1 AND holiday_date = ANY($2::date[]) AND is_deleted = false`;
+    const params = excludeId ? [companyId, holidayDates, excludeId] : [companyId, holidayDates];
+    const result = await pool.query(query, params);
+    return result.rows.map((r: { holiday_date: Date | string }) => {
+      const d = new Date(r.holiday_date);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    });
   }
 }

@@ -57,6 +57,11 @@ export interface IEmployeeRepository {
     components: Array<{ componentId: string; amount: number }> | null,
     modifiedBy: string
   ): Promise<void>;
+  updateEmployeeStatus(
+    employeeId: string,
+    status: 'active' | 'inactive',
+    modifiedBy: string
+  ): Promise<void>;
   deleteEmployee(employeeId: string, modifiedBy: string): Promise<void>;
   getCompanyName(companyId: string): Promise<string | null>;
   getEmployeesByCompany(
@@ -298,6 +303,18 @@ export class EmployeeRepository implements IEmployeeRepository {
     );
   }
 
+  async updateEmployeeStatus(
+    employeeId: string,
+    status: 'active' | 'inactive',
+    modifiedBy: string
+  ): Promise<void> {
+    await callProcedure(
+      'sp_update_employee_status',
+      [employeeId, status, modifiedBy],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
   async deleteEmployee(employeeId: string, modifiedBy: string): Promise<void> {
     await callProcedure(
       'sp_delete_employee',
@@ -409,7 +426,7 @@ export class EmployeeRepository implements IEmployeeRepository {
 
   async getNextEmployeeId(companyId: string): Promise<number> {
     const result = await pool.query(
-      'SELECT COALESCE(last_employee_id, 0) + 1 AS next_id FROM company WHERE id = $1',
+      'SELECT COALESCE(MAX(employee_id), 0) + 1 AS next_id FROM employee WHERE company_id = $1',
       [companyId]
     );
     return result.rows[0]?.next_id ? parseInt(result.rows[0].next_id, 10) : 1;

@@ -61,6 +61,7 @@ import {
   useEmployeeDetails,
   useInviteEmployee,
   useUpdateEmployee,
+  useUpdateEmployeeStatus,
   useDeleteEmployee,
 } from "@/features/employees/hooks/use-employees"
 import { useSalaryComponents } from "@/features/finance/hooks/use-salary-components"
@@ -110,6 +111,12 @@ export default function EmployeesPage() {
 
   // --- Delete Mode States ---
   const [employeeToDelete, setEmployeeToDelete] = React.useState<Employee | null>(null)
+
+  // --- Status Toggle Mode States ---
+  const [employeeToToggleStatus, setEmployeeToToggleStatus] = React.useState<{
+    employee: Employee
+    nextStatus: "active" | "inactive"
+  } | null>(null)
 
   // --- Salary Components allocation local states ---
   const [allocatedComponents, setAllocatedComponents] = React.useState<Array<{
@@ -169,6 +176,7 @@ export default function EmployeesPage() {
 
   const inviteEmployeeMutation = useInviteEmployee()
   const updateEmployeeMutation = useUpdateEmployee()
+  const updateEmployeeStatusMutation = useUpdateEmployeeStatus()
   const deleteEmployeeMutation = useDeleteEmployee()
   const isDeleting = deleteEmployeeMutation.isPending
 
@@ -178,6 +186,7 @@ export default function EmployeesPage() {
     setValue,
     reset,
     control,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<any>({
     resolver: (values, context, options) => {
@@ -186,6 +195,7 @@ export default function EmployeesPage() {
     },
     defaultValues: {
       joiningDate: new Date().toISOString().split("T")[0],
+      components: [],
     },
   })
 
@@ -215,17 +225,8 @@ export default function EmployeesPage() {
   // --- Fetch detailed employee updates ---
   React.useEffect(() => {
     if (editEmployeeId && employeeDetails) {
-      reset({
-        email: employeeDetails.email,
-        firstName: employeeDetails.firstName,
-        lastName: employeeDetails.lastName,
-        designation: employeeDetails.designation || "",
-        joiningDate: employeeDetails.joiningDate ? employeeDetails.joiningDate.split("T")[0] : "",
-        password: "",
-      })
-      if (employeeDetails.components) {
-        setAllocatedComponents(
-          employeeDetails.components.map((c: any) => {
+      const mappedComponents = employeeDetails.components
+        ? employeeDetails.components.map((c: any) => {
             const catalogItem = availableComponents.find((comp) => comp.id === c.componentId)
             return {
               componentId: c.componentId,
@@ -235,8 +236,21 @@ export default function EmployeesPage() {
               amount: c.amount,
             }
           })
-        )
-      }
+        : []
+
+      reset({
+        email: employeeDetails.email,
+        firstName: employeeDetails.firstName,
+        lastName: employeeDetails.lastName,
+        designation: employeeDetails.designation || "",
+        joiningDate: employeeDetails.joiningDate ? employeeDetails.joiningDate.split("T")[0] : "",
+        password: "",
+        employeeId: employeeDetails.employeeId !== null && employeeDetails.employeeId !== undefined ? String(employeeDetails.employeeId) : "",
+        panCard: employeeDetails.panCard || "",
+        bankAccountNo: employeeDetails.bankAccountNo || "",
+        components: mappedComponents.map((c: any) => ({ componentId: c.componentId, amount: c.amount })),
+      })
+      setAllocatedComponents(mappedComponents)
     }
   }, [editEmployeeId, employeeDetails, availableComponents, reset])
 
@@ -263,7 +277,8 @@ export default function EmployeesPage() {
       password: pw,
       employeeId: "",
       panCard: "",
-      bankAccountNo: "",     
+      bankAccountNo: "",
+      components: [],
     })
     setIsInviteOpen(true)
   }
@@ -289,6 +304,7 @@ export default function EmployeesPage() {
       employeeId: employee.employeeId !== null && employee.employeeId !== undefined ? String(employee.employeeId) : "",
       panCard: employee.panCard || "",
       bankAccountNo: employee.bankAccountNo || "",
+      components: [],
     })
     
     setIsInviteOpen(true)
@@ -330,22 +346,33 @@ export default function EmployeesPage() {
     const componentDetails = availableComponents.find((c) => c.id === selectedComponentId)
     if (!componentDetails) return
 
-    setAllocatedComponents((prev) => [
-      ...prev,
-      {
-        componentId: selectedComponentId,
-        name: componentDetails.name,
-        category: componentDetails.category,
-        schedule: componentDetails.schedule,
-        amount: amountVal,
-      },
-    ])
+    const newComponent = {
+      componentId: selectedComponentId,
+      name: componentDetails.name,
+      category: componentDetails.category,
+      schedule: componentDetails.schedule,
+      amount: amountVal,
+    }
+    const updated = [...allocatedComponents, newComponent]
+    setAllocatedComponents(updated)
+    setValue(
+      "components",
+      updated.map((c) => ({ componentId: c.componentId, amount: c.amount })),
+      { shouldValidate: true }
+    )
+    clearErrors("components")
     setSelectedComponentId("")
     setComponentAmount("")
   }
 
   const handleRemoveAllocatedComponent = (compId: string) => {
-    setAllocatedComponents((prev) => prev.filter((c) => c.componentId !== compId))
+    const updated = allocatedComponents.filter((c) => c.componentId !== compId)
+    setAllocatedComponents(updated)
+    setValue(
+      "components",
+      updated.map((c) => ({ componentId: c.componentId, amount: c.amount })),
+      { shouldValidate: true }
+    )
   }
 
   const onFormSubmit = async (data: any) => {
@@ -390,15 +417,40 @@ export default function EmployeesPage() {
     }
   }
 
+  const handleToggleStatus = (employee: Employee, nextStatus: "active" | "inactive") => {
+    setEmployeeToToggleStatus({ employee, nextStatus })
+  }
+
+  const handleConfirmStatusChange = async () => {
+    if (!employeeToToggleStatus) return
+    const { employee, nextStatus } = employeeToToggleStatus
+    try {
+      await updateEmployeeStatusMutation.mutateAsync({
+        id: employee.id,
+        status: nextStatus,
+      })
+      toast.success(
+        nextStatus === "inactive"
+          ? `${employee.firstName} ${employee.lastName} marked as inactive.`
+          : `${employee.firstName} ${employee.lastName} marked as active.`
+      )
+      setEmployeeToToggleStatus(null)
+    } catch (error: any) {
+      console.error(error)
+      const message = error?.response?.data?.message || (error instanceof Error ? error.message : "Failed to update employee status")
+      toast.error(message)
+    }
+  }
+
   const handleConfirmDelete = async () => {
     if (!employeeToDelete) return
     try {
       await deleteEmployeeMutation.mutateAsync(employeeToDelete.id)
-      toast.success("Employee removed successfully!")
+      toast.success("Employee permanently deleted successfully!")
       setEmployeeToDelete(null)
     } catch (error) {
       console.error(error)
-      toast.error(error instanceof Error ? error.message : "Failed to remove employee")
+      toast.error(error instanceof Error ? error.message : "Failed to delete employee")
     }
   }
 
@@ -474,6 +526,7 @@ export default function EmployeesPage() {
                 sorting={sorting}
                 onSortingChange={setSorting}
                 onEdit={handleOpenEdit}
+                onToggleStatus={handleToggleStatus}
                 onDelete={setEmployeeToDelete}
               />
             </div>
@@ -494,6 +547,7 @@ export default function EmployeesPage() {
                 sorting={sorting}
                 onSortingChange={setSorting}
                 onEdit={handleOpenEdit}
+                onToggleStatus={handleToggleStatus}
                 onDelete={setEmployeeToDelete}
               />
             </div>
@@ -514,6 +568,7 @@ export default function EmployeesPage() {
                 sorting={sorting}
                 onSortingChange={setSorting}
                 onEdit={handleOpenEdit}
+                onToggleStatus={handleToggleStatus}
                 onDelete={setEmployeeToDelete}
               />
             </div>
@@ -695,7 +750,9 @@ export default function EmployeesPage() {
 
                     {/* --- Salary Components Allocation Section --- */}
                     <div className="border-t pt-4 mt-2 flex flex-col gap-4">
-                      <h4 className="text-sm font-semibold text-foreground">Salary Components</h4>
+                      <h4 className="text-sm font-semibold text-foreground">
+                        Salary Components <span className="text-destructive">*</span>
+                      </h4>
                       
                       <div className="grid gap-4 sm:grid-cols-3 items-end">
                         <Field className="sm:col-span-2">
@@ -776,7 +833,7 @@ export default function EmployeesPage() {
                       
                       {allocationError && <FieldError>{allocationError}</FieldError>}
 
-                      <div className="border rounded-md overflow-hidden bg-muted/10 max-h-48 overflow-y-auto">
+                      <div className={`border rounded-md overflow-hidden bg-muted/10 max-h-48 overflow-y-auto ${errors.components ? "border-destructive/60 ring-1 ring-destructive/30" : ""}`}>
                         <Table>
                           <TableHeader className="bg-muted">
                             <TableRow>
@@ -820,7 +877,7 @@ export default function EmployeesPage() {
                                     <TableCell className="py-2 text-xs text-right">
                                       <div className="flex flex-col items-end">
                                         <span className="font-semibold font-mono text-foreground">
-                                          {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(item.amount)}
+                                          {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Math.round(item.amount))}
                                         </span>
                                         <span className="text-[10px] text-muted-foreground font-sans">
                                           {frequencyLabel} · {typeLabel}
@@ -850,6 +907,11 @@ export default function EmployeesPage() {
                           </TableBody>
                         </Table>
                       </div>
+                      {errors.components && (
+                        <FieldError>
+                          {String(errors.components?.message || errors.components?.root?.message || "At least one salary component is required")}
+                        </FieldError>
+                      )}
                     </div>
                   </FieldSet>
                 </FieldGroup>
@@ -870,13 +932,72 @@ export default function EmployeesPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Toggle Status Confirmation Modal */}
+      <Dialog
+        open={!!employeeToToggleStatus}
+        onOpenChange={(open) => !open && setEmployeeToToggleStatus(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {employeeToToggleStatus?.nextStatus === "inactive"
+                ? "Mark Employee as Inactive"
+                : "Mark Employee as Active"}
+            </DialogTitle>
+            <DialogDescription>
+              {employeeToToggleStatus?.nextStatus === "inactive" ? (
+                <>
+                  Are you sure you want to mark{" "}
+                  <strong>
+                    {employeeToToggleStatus?.employee.firstName}{" "}
+                    {employeeToToggleStatus?.employee.lastName}
+                  </strong>{" "}
+                  as <strong>Inactive</strong>? Their employee data and records will remain in the database, but their login account will be disabled.
+                </>
+              ) : (
+                <>
+                  Are you sure you want to mark{" "}
+                  <strong>
+                    {employeeToToggleStatus?.employee.firstName}{" "}
+                    {employeeToToggleStatus?.employee.lastName}
+                  </strong>{" "}
+                  as <strong>Active</strong>? Their login account will be restored.
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="sm:justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEmployeeToToggleStatus(null)}
+              disabled={updateEmployeeStatusMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant={employeeToToggleStatus?.nextStatus === "inactive" ? "secondary" : "default"}
+              onClick={handleConfirmStatusChange}
+              disabled={updateEmployeeStatusMutation.isPending}
+            >
+              {updateEmployeeStatusMutation.isPending
+                ? "Updating..."
+                : employeeToToggleStatus?.nextStatus === "inactive"
+                ? "Mark as Inactive"
+                : "Mark as Active"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Delete Employee Confirmation Modal */}
       <Dialog open={!!employeeToDelete} onOpenChange={(open) => !open && setEmployeeToDelete(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Remove Employee</DialogTitle>
+            <DialogTitle>Delete Employee</DialogTitle>
             <DialogDescription>
-              Are you sure you want to remove <strong>{employeeToDelete?.firstName} {employeeToDelete?.lastName}</strong>? This action will soft-delete their profile, salary component assignments, and deactivate their login account. This cannot be undone.
+              Are you sure you want to permanently delete <strong>{employeeToDelete?.firstName} {employeeToDelete?.lastName}</strong>? This action will permanently remove this employee, their login account, salary component assignments, and all associated data. This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="sm:justify-end gap-2">
@@ -894,7 +1015,7 @@ export default function EmployeesPage() {
               onClick={handleConfirmDelete}
               disabled={isDeleting}
             >
-              {isDeleting ? "Removing..." : "Remove Employee"}
+              {isDeleting ? "Deleting..." : "Permanently Delete"}
             </Button>
           </DialogFooter>
         </DialogContent>

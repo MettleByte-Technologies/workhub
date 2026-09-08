@@ -68,6 +68,7 @@ import {
   useProjectMembers,
   useDeleteProject,
 } from "@/features/projects/hooks/use-projects"
+import { useAuth } from "@/hooks/use-auth"
 import { ProjectFormDrawer } from "@/components/project-form-drawer"
 import { useNavigate, useLocation } from "react-router-dom"
 
@@ -87,6 +88,9 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
 }
 
 export default function ProjectsPage() {
+  const auth = useAuth()
+  const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
+
   const navigate = useNavigate()
   const location = useLocation()
   // Filtering states (for grid list)
@@ -238,21 +242,23 @@ export default function ProjectsPage() {
                   <IconArrowLeft className="size-4 mr-1" />
                   <span>Back to Projects</span>
                 </Button>
-                <div className="flex items-center gap-2">
-                  <Button size="sm" variant="outline" onClick={() => handleOpenEdit(activeProject.id)}>
-                    <IconEdit className="size-4 mr-1" />
-                    <span>Edit Project</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="border-destructive/30 text-destructive hover:bg-destructive/10"
-                    onClick={() => setProjectToDelete(activeProject)}
-                  >
-                    <IconTrash className="size-4 mr-1" />
-                    <span>Delete</span>
-                  </Button>
-                </div>
+                {isAdmin && (
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="outline" onClick={() => handleOpenEdit(activeProject.id)}>
+                      <IconEdit className="size-4 mr-1" />
+                      <span>Edit Project</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-destructive/30 text-destructive hover:bg-destructive/10"
+                      onClick={() => setProjectToDelete(activeProject)}
+                    >
+                      <IconTrash className="size-4 mr-1" />
+                      <span>Delete</span>
+                    </Button>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mt-2">
@@ -340,12 +346,14 @@ export default function ProjectsPage() {
                 Monitor and manage organization projects, member assignments, and deliverables.
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button onClick={handleOpenAdd} className="w-full md:w-auto">
-                <IconPlus className="size-4 mr-1" />
-                <span>Add Project</span>
-              </Button>
-            </div>
+            {isAdmin && (
+              <div className="flex items-center gap-2">
+                <Button onClick={handleOpenAdd} className="w-full md:w-auto">
+                  <IconPlus className="size-4 mr-1" />
+                  <span>Add Project</span>
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Filters Bar */}
@@ -388,14 +396,20 @@ export default function ProjectsPage() {
             ) : projects.length === 0 ? (
               <div className="flex flex-col items-center justify-center p-12 text-center text-muted-foreground border border-dashed rounded-xl bg-card max-w-lg mx-auto mt-6">
                 <IconFolder className="size-12 text-muted-foreground/40 mb-3" />
-                <h3 className="font-semibold text-foreground text-lg">No Projects Found</h3>
+                <h3 className="font-semibold text-foreground text-lg">
+                  {isAdmin ? "No Projects Found" : "No Assigned Projects"}
+                </h3>
                 <p className="text-sm max-w-sm mt-1 mb-4">
-                  Create a new project workspace to assign employees and start recording work logs.
+                  {isAdmin
+                    ? "Create a new project workspace to assign employees and start recording work logs."
+                    : "You are not currently assigned to any projects. Please contact your administrator or project manager to get access."}
                 </p>
-                <Button onClick={handleOpenAdd}>
-                  <IconPlus className="size-4 mr-1" />
-                  <span>Create Project</span>
-                </Button>
+                {isAdmin && (
+                  <Button onClick={handleOpenAdd}>
+                    <IconPlus className="size-4 mr-1" />
+                    <span>Create Project</span>
+                  </Button>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
@@ -412,26 +426,28 @@ export default function ProjectsPage() {
                         </CardTitle>
                       </div>
                       {/* Actions Dropdown */}
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="size-7 text-muted-foreground">
-                            <IconDotsVertical className="size-4" />
-                            <span className="sr-only">Actions</span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-32">
-                          <DropdownMenuItem onClick={() => navigate(`/projects/${project.id}/tasks`)}>
-                            View Details
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleOpenEdit(project.id)}>
-                            Edit Project
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem variant="destructive" onClick={() => setProjectToDelete(project)}>
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      {isAdmin && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="size-7 text-muted-foreground">
+                              <IconDotsVertical className="size-4" />
+                              <span className="sr-only">Actions</span>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-32">
+                            <DropdownMenuItem onClick={() => navigate(`/projects/${project.id}/tasks`)}>
+                              View Details
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleOpenEdit(project.id)}>
+                              Edit Project
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem variant="destructive" onClick={() => setProjectToDelete(project)}>
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </CardHeader>
                     
                     <CardContent className="flex-1 py-1">

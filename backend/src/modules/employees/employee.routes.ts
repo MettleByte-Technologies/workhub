@@ -6,7 +6,7 @@ import { authenticate } from '../../shared/middleware/authenticate';
 import { requireRole } from '../../shared/middleware/authorize';
 import { validateRequest } from '../../shared/middleware/validate-request';
 import { asyncHandler } from '../../shared/utils/async-handler';
-import { inviteEmployeeSchema, completeOnboardingSchema, getEmployeesQuerySchema, employeeIdParamSchema, updateEmployeeRequestSchema, updateProfileRequestSchema } from './employee.schema';
+import { inviteEmployeeSchema, completeOnboardingSchema, getEmployeesQuerySchema, employeeIdParamSchema, updateEmployeeRequestSchema, updateProfileRequestSchema, updateEmployeeStatusSchema } from './employee.schema';
 
 const router = Router();
 
@@ -81,6 +81,18 @@ router.put(
     body: updateEmployeeRequestSchema,
   }),
   asyncHandler(employeeController.updateEmployee)
+);
+
+// PATCH /api/employees/:id/status - Update employee status (Admin only)
+router.patch(
+  '/:id/status',
+  authenticate,
+  requireRole('admin'),
+  validateRequest({
+    params: employeeIdParamSchema,
+    body: updateEmployeeStatusSchema,
+  }),
+  asyncHandler(employeeController.updateEmployeeStatus)
 );
 
 // DELETE /api/employees/:id - Delete employee (Admin only)

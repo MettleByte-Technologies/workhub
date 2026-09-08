@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Field,
   FieldGroup,
@@ -91,14 +92,35 @@ export default function HolidaysPage() {
     handleSubmit,
     reset,
     control,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<HolidayFormInput>({
     resolver: zodResolver(holidayFormSchema),
     defaultValues: {
+      mode: "single",
       name: "",
       holidayDate: new Date().toISOString().split("T")[0],
+      startDate: new Date().toISOString().split("T")[0],
+      endDate: new Date().toISOString().split("T")[0],
     },
   })
+
+  const currentMode = watch("mode")
+  const watchStartDate = watch("startDate")
+  const watchEndDate = watch("endDate")
+
+  const countDays = React.useMemo(() => {
+    if (currentMode !== "range" || !watchStartDate || !watchEndDate || watchStartDate > watchEndDate) {
+      return 0
+    }
+    const [sy, sm, sd] = watchStartDate.split("-").map(Number)
+    const [ey, em, ed] = watchEndDate.split("-").map(Number)
+    const s = new Date(Date.UTC(sy, sm - 1, sd))
+    const e = new Date(Date.UTC(ey, em - 1, ed))
+    const diffTime = Math.abs(e.getTime() - s.getTime())
+    return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1
+  }, [currentMode, watchStartDate, watchEndDate])
 
   // --- React Query Hooks ---
   const holidaysParams = React.useMemo(() => ({
@@ -129,18 +151,26 @@ export default function HolidaysPage() {
 
   const handleOpenAdd = () => {
     setEditHolidayId(null)
+    const today = new Date().toISOString().split("T")[0]
     reset({
+      mode: "single",
       name: "",
-      holidayDate: new Date().toISOString().split("T")[0],
+      holidayDate: today,
+      startDate: today,
+      endDate: today,
     })
     setIsModalOpen(true)
   }
 
   const handleOpenEdit = (holiday: Holiday) => {
     setEditHolidayId(holiday.id)
+    const dateStr = holiday.holidayDate ? holiday.holidayDate.split("T")[0] : ""
     reset({
+      mode: "single",
       name: holiday.name,
-      holidayDate: holiday.holidayDate ? holiday.holidayDate.split("T")[0] : "",
+      holidayDate: dateStr,
+      startDate: dateStr,
+      endDate: dateStr,
     })
     setIsModalOpen(true)
   }
@@ -148,11 +178,30 @@ export default function HolidaysPage() {
   const onFormSubmit = async (data: HolidayFormInput) => {
     try {
       if (editHolidayId) {
-        await updateHolidayMutation.mutateAsync({ id: editHolidayId, payload: data })
+        const payload = {
+          name: data.name,
+          holidayDate: data.holidayDate || data.startDate || "",
+        }
+        await updateHolidayMutation.mutateAsync({ id: editHolidayId, payload })
         toast.success("Holiday updated successfully!")
       } else {
-        await createHolidayMutation.mutateAsync(data)
-        toast.success("Holiday added successfully!")
+        const payload =
+          data.mode === "range"
+            ? {
+                name: data.name,
+                startDate: data.startDate,
+                endDate: data.endDate,
+              }
+            : {
+                name: data.name,
+                holidayDate: data.holidayDate,
+              }
+        await createHolidayMutation.mutateAsync(payload)
+        toast.success(
+          data.mode === "range" && countDays > 1
+            ? `${countDays} holidays added successfully!`
+            : "Holiday added successfully!"
+        )
       }
       setIsModalOpen(false)
     } catch (error) {
@@ -259,37 +308,104 @@ export default function HolidaysPage() {
               <DialogTitle>{editHolidayId ? "Edit Holiday" : "Add Holiday"}</DialogTitle>
               <DialogDescription>
                 {editHolidayId
-                  ? "Update the holiday name or scheduled calendar date below."
-                  : "Create a new company holiday in the system."}
+                  ? "Update the holiday title or scheduled calendar date below."
+                  : "Create single-day or multiple-day holidays for the company calendar."}
               </DialogDescription>
             </DialogHeader>
+
+            {!editHolidayId && (
+              <div className="pt-3">
+                <Tabs
+                  value={currentMode}
+                  onValueChange={(val) => {
+                    setValue("mode", val as "single" | "range", { shouldValidate: true })
+                  }}
+                  className="w-full"
+                >
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="single">Single Day</TabsTrigger>
+                    <TabsTrigger value="range">Date Range</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </div>
+            )}
 
             <FieldGroup className="py-4">
               <FieldSet>
                 <Field>
-                  <FieldLabel htmlFor="holiday-name">Holiday Name</FieldLabel>
+                  <FieldLabel htmlFor="holiday-name">Holiday Title</FieldLabel>
                   <Input
                     id="holiday-name"
-                    placeholder="e.g. Christmas Day"
+                    placeholder="e.g. Diwali Break / New Year"
                     {...register("name")}
                   />
                   {errors.name && <FieldError>{errors.name.message}</FieldError>}
                 </Field>
-                <Controller
-                  control={control}
-                  name="holidayDate"
-                  render={({ field }) => (
-                    <DatePicker
-                      id="holiday-date"
-                      label="Holiday Date"
-                      placeholder="Select holiday date"
-                      value={field.value}
-                      onChange={(_date, dateStr) => field.onChange(dateStr)}
-                      error={errors.holidayDate?.message}
-                      required
-                    />
-                  )}
-                />
+
+                {currentMode === "single" || editHolidayId ? (
+                  <Controller
+                    control={control}
+                    name="holidayDate"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="holiday-date"
+                        label="Holiday Date"
+                        placeholder="Select holiday date"
+                        value={field.value}
+                        onChange={(_date, dateStr) => field.onChange(dateStr)}
+                        error={errors.holidayDate?.message}
+                        required
+                      />
+                    )}
+                  />
+                ) : (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Controller
+                        control={control}
+                        name="startDate"
+                        render={({ field }) => (
+                          <DatePicker
+                            id="holiday-start-date"
+                            label="Start Date"
+                            placeholder="Select start date"
+                            value={field.value}
+                            onChange={(_date, dateStr) => {
+                              field.onChange(dateStr)
+                              if (watchEndDate && dateStr > watchEndDate) {
+                                setValue("endDate", dateStr, { shouldValidate: true })
+                              }
+                            }}
+                            error={errors.startDate?.message}
+                            required
+                          />
+                        )}
+                      />
+                      <Controller
+                        control={control}
+                        name="endDate"
+                        render={({ field }) => (
+                          <DatePicker
+                            id="holiday-end-date"
+                            label="End Date"
+                            placeholder="Select end date"
+                            value={field.value}
+                            onChange={(_date, dateStr) => field.onChange(dateStr)}
+                            minDate={watchStartDate ? new Date(watchStartDate) : undefined}
+                            error={errors.endDate?.message}
+                            required
+                          />
+                        )}
+                      />
+                    </div>
+
+                    {countDays > 0 && (
+                      <p className="text-xs text-muted-foreground bg-muted/50 rounded-md px-3 py-2 border border-border/50">
+                        This will create <strong>{countDays}</strong> holiday entries ({watchStartDate} to {watchEndDate}).
+                      </p>
+                    )}
+                  </div>
+                )}
               </FieldSet>
             </FieldGroup>
 
@@ -298,7 +414,13 @@ export default function HolidaysPage() {
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Saving..." : editHolidayId ? "Save Changes" : "Add Holiday"}
+                {isSubmitting
+                  ? "Saving..."
+                  : editHolidayId
+                  ? "Save Changes"
+                  : currentMode === "range" && countDays > 1
+                  ? `Add ${countDays} Holidays`
+                  : "Add Holiday"}
               </Button>
             </DialogFooter>
           </form>

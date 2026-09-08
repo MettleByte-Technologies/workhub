@@ -6,6 +6,7 @@ import axios from "axios"
 import { format, differenceInDays, parseISO } from "date-fns"
 import { IconPlus, IconUpload, IconSearch } from "@tabler/icons-react"
 import { type PaginationState, type SortingState } from "@tanstack/react-table"
+import { useNavigate, useLocation } from "react-router-dom"
 import { LeaveImportModal } from "@/features/leaves/components/import-modal"
 
 import { Button } from "@/components/ui/button"
@@ -33,12 +34,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs"
-
 import { useAuth } from "@/hooks/use-auth"
 import {
   type Leave,
@@ -57,6 +52,19 @@ import {
 import { DatePicker } from "@/components/date-picker"
 import { DateRangePicker } from "@/components/date-range-picker"
 import { LeaveTable } from "@/components/leave-table"
+import { LeaveAdjustmentTable } from "@/components/leave-adjustment-table"
+import {
+  useLeaveAdjustments,
+  useDeleteLeaveAdjustment,
+} from "@/features/leave-adjustments/hooks/use-leave-adjustments"
+import { AddAdjustmentModal } from "@/features/leave-adjustments/components/add-adjustment-modal"
+import type { LeaveAdjustment } from "@/lib/leave-adjustments"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs"
 import { leaveFormSchema, type LeaveFormInput } from "@/features/leaves/leaves.schema"
 import {
   Combobox,
@@ -65,7 +73,6 @@ import {
   ComboboxList,
   ComboboxItem,
   ComboboxEmpty,
-  ComboboxValue,
 } from "@/components/ui/combobox"
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
@@ -127,6 +134,7 @@ export default function LeavesPage() {
   // Dialog / Modal States
   const [isApplyOpen, setIsApplyOpen] = React.useState(false)
   const [isImportOpen, setIsImportOpen] = React.useState(false)
+  const [isAddAdjustmentOpen, setIsAddAdjustmentOpen] = React.useState(false)
   const [editLeaveId, setEditLeaveId] = React.useState<string | null>(null)
 
   // Confirm Actions States
@@ -203,6 +211,54 @@ const leaveStatus: leaveStatus[] = [
   const leaves = React.useMemo(() => leavesData?.leaves ?? [], [leavesData])
   const totalCount = leavesData?.total ?? 0
   const isLoading = isLeavesLoading
+
+  // --- Routing & Tab State ---
+  const navigate = useNavigate()
+  const location = useLocation()
+  const isAdjustmentRoute =
+    location.pathname.startsWith("/leave/adjustments") ||
+    location.pathname.startsWith("/leaves/adjustments")
+  const activeTab = isAdjustmentRoute ? "adjustments" : "leaves"
+
+  const handleTabChange = (value: string) => {
+    if (value === "adjustments") {
+      navigate("/leave/adjustments")
+    } else {
+      navigate("/leave")
+    }
+  }
+
+  // --- Leave Adjustment Tab States ---
+  const [adjustmentEmployeeId, setAdjustmentEmployeeId] = React.useState<string>("")
+  const [adjustmentYear, setAdjustmentYear] = React.useState<string>(String(new Date().getFullYear()))
+
+  const adjustmentEmployeeOptions = React.useMemo(
+    () => [
+      { value: "", label: "All Employees" },
+      ...employees.map((emp: { id: string; firstName: string; lastName: string }) => ({
+        value: emp.id,
+        label: `${emp.firstName} ${emp.lastName}`,
+      })),
+    ],
+    [employees]
+  )
+
+  const {
+    data: adjustmentsData,
+    isLoading: isAdjustmentsLoading,
+  } = useLeaveAdjustments(
+    {
+      employeeId: isAdmin ? (adjustmentEmployeeId || null) : null,
+      year: adjustmentYear ? Number(adjustmentYear) : null,
+    },
+    { enabled: activeTab === "adjustments" }
+  )
+  const adjustments = adjustmentsData ?? []
+
+  const [editingAdjustment, setEditingAdjustment] = React.useState<LeaveAdjustment | null>(null)
+  const [adjustmentToDelete, setAdjustmentToDelete] = React.useState<LeaveAdjustment | null>(null)
+
+  const deleteAdjustmentMutation = useDeleteLeaveAdjustment()
 
   const createLeaveMutation = useCreateLeave()
   const updateLeaveMutation = useUpdateLeave()
@@ -361,6 +417,28 @@ const leaveStatus: leaveStatus[] = [
     }
   }
 
+  const handleOpenAddAdjustment = () => {
+    setEditingAdjustment(null)
+    setIsAddAdjustmentOpen(true)
+  }
+
+  const handleOpenEditAdjustment = (adj: LeaveAdjustment) => {
+    setEditingAdjustment(adj)
+    setIsAddAdjustmentOpen(true)
+  }
+
+  const handleConfirmDeleteAdjustment = async () => {
+    if (!adjustmentToDelete) return
+    try {
+      await deleteAdjustmentMutation.mutateAsync(adjustmentToDelete.adjustmentId)
+      toast.success("Leave adjustment deleted successfully!")
+      setAdjustmentToDelete(null)
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to delete leave adjustment"))
+    }
+  }
+
   return (
     <div className="flex flex-1 flex-col min-w-0 w-full overflow-hidden">
       {/* Header Panel */}
@@ -370,158 +448,242 @@ const leaveStatus: leaveStatus[] = [
             <h2 className="text-2xl font-bold tracking-tight text-foreground">Leaves</h2>
           </div>
           <p className="text-sm text-muted-foreground">
-            {isAdmin
+            {activeTab === "adjustments"
+              ? isAdmin
+                ? "View monthly leave adjustments, credits, and deductions for employees."
+                : "View your monthly leave adjustments, credits, and deductions."
+              : isAdmin
               ? "Review, approve, and manage leave requests submitted by employees."
               : "Apply for leaves, track your request status, and cancel pending applications."}
           </p>
         </div>
-        {isAdmin ? (
+        {activeTab === "leaves" && (
+          isAdmin ? (
+            <div className="flex items-center gap-2">
+              <Button onClick={() => setIsImportOpen(true)} variant="outline" className="w-full md:w-auto">
+                <IconUpload className="size-4 mr-1" />
+                <span>Import Leaves</span>
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Button onClick={handleOpenApply} className="w-full md:w-auto">
+                <IconPlus className="size-4 mr-1" />
+                <span>Apply Leave</span>
+              </Button>
+            </div>
+          )
+        )}
+        {activeTab === "adjustments" && isAdmin && (
           <div className="flex items-center gap-2">
-            <Button onClick={() => setIsImportOpen(true)} variant="outline" className="w-full md:w-auto">
-              <IconUpload className="size-4 mr-1" />
-              <span>Import Leaves</span>
-            </Button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <Button onClick={handleOpenApply} className="w-full md:w-auto">
+            <Button onClick={handleOpenAddAdjustment} className="w-full md:w-auto">
               <IconPlus className="size-4 mr-1" />
-              <span>Apply Leave</span>
+              <span>Add Leave Adjustment</span>
             </Button>
           </div>
         )}
       </div>
 
-      {/* Tabs and Filters Bar */}
-      <div className="flex flex-col gap-4 min-w-0 w-full">
-        <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-left gap-4 px-4 lg:px-6">
-          <Combobox
-            items={leaveStatus}
-            value={currentFilter}
-            onValueChange={(selected) => setCurrentFilter(selected ?? "all")}
-            itemToStringLabel={(item) =>
-              leaveStatus.find((o) => o.value === item)?.label ?? ""
-            }
-          >
-            <ComboboxInput placeholder="Select a status" />
-            <ComboboxContent>
-              <ComboboxList>
-                {(status: leaveStatus) => (
-                  <ComboboxItem key={status.value} value={status.value}>
-                    {status.label}
-                  </ComboboxItem>
-                )}
-              </ComboboxList>
-              <ComboboxEmpty>No status found.</ComboboxEmpty>
-            </ComboboxContent>
-          </Combobox>
-
-          {/* Employee Filter Combobox for Admins */}
-          {isAdmin && (
-            <div className="w-full md:w-64">
-              <Combobox
-                items={employeeOptions}
-                value={selectedEmployeeId}
-                onValueChange={(val) => setSelectedEmployeeId(val ? val : "")}
-                itemToStringLabel={(item) =>
-                  employeeOptions.find((o) => o.value === item)?.label ?? ""
-                }
-              >
-                <ComboboxInput placeholder="All Employees" />
-                <ComboboxContent>
-                  <ComboboxList>
-                    {(item: { value: string; label: string }) => (
-                      <ComboboxItem key={item.value} value={item.value}>
-                        {item.label}
-                      </ComboboxItem>
-                    )}
-                  </ComboboxList>
-                  <ComboboxEmpty>No employees found.</ComboboxEmpty>
-                </ComboboxContent>
-              </Combobox>
-            </div>
-          )}
-
-          {/* Month Filter */}
-          <div className="w-full md:w-36">
-            <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger id="month-filter" className="w-full">
-                <SelectValue placeholder="All Months" />
-              </SelectTrigger>
-              <SelectContent side="bottom">
-                <SelectItem value="all">All Months</SelectItem>
-                <SelectItem value="1">January</SelectItem>
-                <SelectItem value="2">February</SelectItem>
-                <SelectItem value="3">March</SelectItem>
-                <SelectItem value="4">April</SelectItem>
-                <SelectItem value="5">May</SelectItem>
-                <SelectItem value="6">June</SelectItem>
-                <SelectItem value="7">July</SelectItem>
-                <SelectItem value="8">August</SelectItem>
-                <SelectItem value="9">September</SelectItem>
-                <SelectItem value="10">October</SelectItem>
-                <SelectItem value="11">November</SelectItem>
-                <SelectItem value="12">December</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Year Filter */}
-          <div className="w-full md:w-28">
-            <Select value={selectedYear} onValueChange={setSelectedYear}>
-              <SelectTrigger id="year-filter" className="w-full">
-                <SelectValue placeholder="Year" />
-              </SelectTrigger>
-              <SelectContent side="bottom">
-                <SelectItem value="all">All Years</SelectItem>
-                {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i).map((yr) => (
-                  <SelectItem key={yr} value={String(yr)}>
-                    {yr}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Search Input */}
-          <div className="relative w-full md:w-64 md:ml-auto">
-            <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Search leaves..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-8 h-9"
-            />
-          </div>
+      {/* Tabs Container */}
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="flex flex-1 flex-col min-w-0 w-full">
+        <div className="px-4 lg:px-6">
+          <TabsList>
+            <TabsTrigger value="leaves">Leave</TabsTrigger>
+            <TabsTrigger value="adjustments">Leave Adjustment</TabsTrigger>
+          </TabsList>
         </div>
 
-        {/* Leaves Table Grid */}
-        <div className="flex-1 pb-6 min-w-0 w-full overflow-hidden">
-          {isLoading ? (
-            <div className="flex h-32 items-center justify-center text-muted-foreground gap-2">
-              <span className="animate-pulse">Loading leave requests...</span>
+        {/* Tab 1: Leave Requests */}
+        <TabsContent value="leaves" className="flex flex-col gap-4 min-w-0 w-full mt-4">
+          {/* Filters Bar */}
+          <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-left gap-4 px-4 lg:px-6">
+            <Combobox
+              items={leaveStatus}
+              value={currentFilter}
+              onValueChange={(selected) => setCurrentFilter(selected ?? "all")}
+              itemToStringLabel={(item) =>
+                leaveStatus.find((o) => o.value === item)?.label ?? ""
+              }
+            >
+              <ComboboxInput placeholder="Select a status" />
+              <ComboboxContent>
+                <ComboboxList>
+                  {(status: leaveStatus) => (
+                    <ComboboxItem key={status.value} value={status.value}>
+                      {status.label}
+                    </ComboboxItem>
+                  )}
+                </ComboboxList>
+                <ComboboxEmpty>No status found.</ComboboxEmpty>
+              </ComboboxContent>
+            </Combobox>
+
+            {/* Employee Filter Combobox for Admins */}
+            {isAdmin && (
+              <div className="w-full md:w-64">
+                <Combobox
+                  items={employeeOptions}
+                  value={selectedEmployeeId}
+                  onValueChange={(val) => setSelectedEmployeeId(val ? val : "")}
+                  itemToStringLabel={(item) =>
+                    employeeOptions.find((o) => o.value === item)?.label ?? ""
+                  }
+                >
+                  <ComboboxInput placeholder="All Employees" />
+                  <ComboboxContent>
+                    <ComboboxList>
+                      {(item: { value: string; label: string }) => (
+                        <ComboboxItem key={item.value} value={item.value}>
+                          {item.label}
+                        </ComboboxItem>
+                      )}
+                    </ComboboxList>
+                    <ComboboxEmpty>No employees found.</ComboboxEmpty>
+                  </ComboboxContent>
+                </Combobox>
+              </div>
+            )}
+
+            {/* Month Filter */}
+            <div className="w-full md:w-36">
+              <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+                <SelectTrigger id="month-filter" className="w-full">
+                  <SelectValue placeholder="All Months" />
+                </SelectTrigger>
+                <SelectContent side="bottom">
+                  <SelectItem value="all">All Months</SelectItem>
+                  <SelectItem value="1">January</SelectItem>
+                  <SelectItem value="2">February</SelectItem>
+                  <SelectItem value="3">March</SelectItem>
+                  <SelectItem value="4">April</SelectItem>
+                  <SelectItem value="5">May</SelectItem>
+                  <SelectItem value="6">June</SelectItem>
+                  <SelectItem value="7">July</SelectItem>
+                  <SelectItem value="8">August</SelectItem>
+                  <SelectItem value="9">September</SelectItem>
+                  <SelectItem value="10">October</SelectItem>
+                  <SelectItem value="11">November</SelectItem>
+                  <SelectItem value="12">December</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-          ) : (
-            <div className={isLeavesFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
-              <LeaveTable
-                data={leaves}
-                totalCount={totalCount}
-                pagination={pagination}
-                onPaginationChange={setPagination}
-                sorting={sorting}
-                onSortingChange={setSorting}
-                isAdmin={isAdmin}
-                onEdit={handleOpenEdit}
-                onDelete={setLeaveToDelete}
-                onApprove={setLeaveToApprove}
-                onReject={setLeaveToReject}
-                rowSelection={rowSelection}
-                onRowSelectionChange={setRowSelection}
+
+            {/* Year Filter */}
+            <div className="w-full md:w-28">
+              <Select value={selectedYear} onValueChange={setSelectedYear}>
+                <SelectTrigger id="year-filter" className="w-full">
+                  <SelectValue placeholder="Year" />
+                </SelectTrigger>
+                <SelectContent side="bottom">
+                  <SelectItem value="all">All Years</SelectItem>
+                  {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i).map((yr) => (
+                    <SelectItem key={yr} value={String(yr)}>
+                      {yr}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Search Input */}
+            <div className="relative w-full md:w-64 md:ml-auto">
+              <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+              <Input
+                placeholder="Search leaves..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-8 h-9"
               />
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+
+          {/* Leaves Table Grid */}
+          <div className="flex-1 pb-6 min-w-0 w-full overflow-hidden">
+            {isLoading ? (
+              <div className="flex h-32 items-center justify-center text-muted-foreground gap-2">
+                <span className="animate-pulse">Loading leave requests...</span>
+              </div>
+            ) : (
+              <div className={isLeavesFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+                <LeaveTable
+                  data={leaves}
+                  totalCount={totalCount}
+                  pagination={pagination}
+                  onPaginationChange={setPagination}
+                  sorting={sorting}
+                  onSortingChange={setSorting}
+                  isAdmin={isAdmin}
+                  onEdit={handleOpenEdit}
+                  onDelete={setLeaveToDelete}
+                  onApprove={setLeaveToApprove}
+                  onReject={setLeaveToReject}
+                  rowSelection={rowSelection}
+                  onRowSelectionChange={setRowSelection}
+                />
+              </div>
+            )}
+          </div>
+        </TabsContent>
+
+        {/* Tab 2: Leave Adjustments */}
+        <TabsContent value="adjustments" className="flex flex-col gap-4 min-w-0 w-full mt-4">
+          {/* Filters Bar */}
+          <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-left gap-4 px-4 lg:px-6">
+            {/* Employee Filter Combobox for Admins */}
+            {isAdmin && (
+              <div className="w-full md:w-64">
+                <Combobox
+                  items={adjustmentEmployeeOptions}
+                  value={adjustmentEmployeeId}
+                  onValueChange={(val) => setAdjustmentEmployeeId(val ? val : "")}
+                  itemToStringLabel={(item) =>
+                    adjustmentEmployeeOptions.find((o) => o.value === item)?.label ?? ""
+                  }
+                >
+                  <ComboboxInput placeholder="All Employees" />
+                  <ComboboxContent>
+                    <ComboboxList>
+                      {(item: { value: string; label: string }) => (
+                        <ComboboxItem key={item.value} value={item.value}>
+                          {item.label}
+                        </ComboboxItem>
+                      )}
+                    </ComboboxList>
+                    <ComboboxEmpty>No employees found.</ComboboxEmpty>
+                  </ComboboxContent>
+                </Combobox>
+              </div>
+            )}
+
+            {/* Year Filter */}
+            <div className="w-full md:w-32">
+              <Select value={adjustmentYear} onValueChange={setAdjustmentYear}>
+                <SelectTrigger id="adjustment-year-filter" className="w-full">
+                  <SelectValue placeholder="Year" />
+                </SelectTrigger>
+                <SelectContent side="bottom">
+                  {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i).map((yr) => (
+                    <SelectItem key={yr} value={String(yr)}>
+                      {yr}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Adjustments Table */}
+          <div className="flex-1 pb-6 min-w-0 w-full overflow-hidden">
+            <LeaveAdjustmentTable
+              data={adjustments}
+              isLoading={isAdjustmentsLoading}
+              showEmployeeColumn={isAdmin && !adjustmentEmployeeId}
+              onEdit={handleOpenEditAdjustment}
+              onDelete={(adj) => setAdjustmentToDelete(adj)}
+            />
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {/* Apply / Edit Leave Dialog (Employees only) */}
       <Dialog open={isApplyOpen} onOpenChange={setIsApplyOpen}>
@@ -869,6 +1031,59 @@ const leaveStatus: leaveStatus[] = [
       {isAdmin && (
         <LeaveImportModal open={isImportOpen} onOpenChange={setIsImportOpen} />
       )}
+
+      {/* Add / Edit Leave Adjustment Modal (Admin only) */}
+      {isAdmin && (
+        <AddAdjustmentModal
+          open={isAddAdjustmentOpen}
+          onOpenChange={(open) => {
+            setIsAddAdjustmentOpen(open)
+            if (!open) {
+              setEditingAdjustment(null)
+            }
+          }}
+          employees={employees}
+          adjustment={editingAdjustment}
+          currentYear={Number(adjustmentYear)}
+        />
+      )}
+
+      {/* Delete Leave Adjustment Confirmation Modal */}
+      <Dialog
+        open={Boolean(adjustmentToDelete)}
+        onOpenChange={(open) => !open && setAdjustmentToDelete(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete Leave Adjustment</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete this leave adjustment
+              {adjustmentToDelete
+                ? ` of ${adjustmentToDelete.adjustmentDays > 0 ? "+" : ""}${adjustmentToDelete.adjustmentDays} days for ${adjustmentToDelete.employeeName || "the employee"}`
+                : ""}
+              ? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAdjustmentToDelete(null)}
+              disabled={deleteAdjustmentMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmDeleteAdjustment}
+              disabled={deleteAdjustmentMutation.isPending}
+            >
+              {deleteAdjustmentMutation.isPending ? "Deleting..." : "Delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

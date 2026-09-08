@@ -1,4 +1,5 @@
 import { callProcedure } from '../../shared/db/call-procedure';
+import pool from '../../shared/db/pool';
 import type {
   DbTaskRow,
   DbTaskListRow,
@@ -70,6 +71,12 @@ export interface ITaskRepository {
   ): Promise<DbProjectTaskRow[]>;
 
   updateTaskStatus(taskId: string, status: string, modifiedBy: string): Promise<void>;
+
+  getProjectCompanyId(projectId: string): Promise<string | null>;
+
+  getEmployeeByUserId(userId: string): Promise<{ id: string; company_id: string } | null>;
+
+  isProjectMember(projectId: string, employeeId: string): Promise<boolean>;
 }
 
 // --- Implementation ---
@@ -230,5 +237,29 @@ export class TaskRepository implements ITaskRepository {
       [taskId, status, modifiedBy],
       { type: 'procedure', outParamsCount: 0 }
     );
+  }
+
+  async getProjectCompanyId(projectId: string): Promise<string | null> {
+    const result = await pool.query(
+      'SELECT company_id FROM project WHERE id = $1 AND is_deleted = false',
+      [projectId]
+    );
+    return result.rows[0]?.company_id || null;
+  }
+
+  async getEmployeeByUserId(userId: string): Promise<{ id: string; company_id: string } | null> {
+    const result = await pool.query(
+      'SELECT id, company_id FROM employee WHERE user_id = $1 AND is_deleted = false',
+      [userId]
+    );
+    return result.rows[0] || null;
+  }
+
+  async isProjectMember(projectId: string, employeeId: string): Promise<boolean> {
+    const result = await pool.query(
+      'SELECT 1 FROM project_member WHERE project_id = $1 AND employee_id = $2 AND is_deleted = false',
+      [projectId, employeeId]
+    );
+    return (result.rowCount ?? 0) > 0;
   }
 }

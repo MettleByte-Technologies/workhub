@@ -23,12 +23,14 @@ export const inviteEmployeeSchema = z.object({
     .min(1, 'Bank account number is required')
     .max(35, 'Bank account number must be at most 35 characters')
     .regex(/^[a-zA-Z0-9]+$/, 'Bank account number must be alphanumeric'),
-  components: z.array(
-    z.object({
-      componentId: z.string().uuid('Invalid component ID'),
-      amount: z.coerce.number().min(0, 'Amount must be positive'),
-    })
-  ).optional().nullable(),
+  components: z
+    .array(
+      z.object({
+        componentId: z.string().uuid('Invalid component ID'),
+        amount: z.coerce.number().min(0, 'Amount must be positive'),
+      })
+    )
+    .min(1, 'At least one salary component is required'),
 });
 
 export const completeOnboardingSchema = z.object({
@@ -104,17 +106,25 @@ export const updateEmployeeRequestSchema = z.object({
     .min(1, 'Bank account number is required')
     .max(35, 'Bank account number must be at most 35 characters')
     .regex(/^[a-zA-Z0-9]+$/, 'Bank account number must be alphanumeric'),
-  components: z.array(
-    z.object({
-      componentId: z.string().uuid('Invalid component ID'),
-      amount: z.coerce.number().min(0, 'Amount must be positive'),
-    })
-  ).optional().nullable(),
+  components: z
+    .array(
+      z.object({
+        componentId: z.string().uuid('Invalid component ID'),
+        amount: z.coerce.number().min(0, 'Amount must be positive'),
+      })
+    )
+    .min(1, 'At least one salary component is required'),
 });
 
 export const employeeIdParamSchema = z.object({
   id: z.string().uuid('Invalid employee ID format'),
 });
+
+export const updateEmployeeStatusSchema = z.object({
+  status: z.enum(['active', 'inactive']),
+});
+
+export type UpdateEmployeeStatusInput = z.infer<typeof updateEmployeeStatusSchema>;
 
 export const employeeResponseSchema = z.object({
   id: z.string().uuid(),

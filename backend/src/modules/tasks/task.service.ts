@@ -1,4 +1,4 @@
-import { NotFoundError } from '../../shared/utils/errors';
+import { NotFoundError, ForbiddenError } from '../../shared/utils/errors';
 import type { ITaskRepository } from './task.repository';
 import {
   mapTaskRow,
@@ -22,7 +22,12 @@ import type {
 } from './task.schema';
 
 export interface ITaskService {
-  createTask(data: CreateTaskRequest, userId: string): Promise<{ id: string }>;
+  createTask(
+    data: CreateTaskRequest,
+    userId: string,
+    role: 'admin' | 'employee',
+    companyId: string
+  ): Promise<{ id: string }>;
   updateTask(id: string, data: UpdateTaskRequest, userId: string): Promise<void>;
   deleteTask(id: string, userId: string): Promise<void>;
   getTaskById(id: string): Promise<TaskResponse>;
@@ -31,7 +36,12 @@ export interface ITaskService {
   removeTaskAssignee(taskId: string, employeeId: string, userId: string): Promise<void>;
   updateTaskAssignees(taskId: string, data: UpdateTaskAssigneesRequest, userId: string): Promise<void>;
   getEmployeeTasks(employeeId: string, query: EmployeeTasksQuery): Promise<{ tasks: EmployeeTaskResponse[]; total: number; limit: number; offset: number }>;
-  getProjectTasks(projectId: string, query: ProjectTasksQuery): Promise<{ tasks: ProjectTaskResponse[]; total: number; limit: number; offset: number }>;
+  getProjectTasks(
+    projectId: string,
+    companyId: string,
+    query: ProjectTasksQuery,
+    userContext: { userId: string; role: 'admin' | 'employee' }
+  ): Promise<{ tasks: ProjectTaskResponse[]; total: number; limit: number; offset: number }>;
   updateTaskStatus(id: string, data: UpdateTaskStatusRequest, userId: string): Promise<void>;
 }
 
@@ -40,8 +50,29 @@ export class TaskService implements ITaskService {
 
   async createTask(
     data: CreateTaskRequest,
-    userId: string
+    userId: string,
+    role: 'admin' | 'employee',
+    companyId: string
   ): Promise<{ id: string }> {
+    const projCompanyId = await this.repository.getProjectCompanyId(data.projectId);
+    if (!projCompanyId) {
+      throw new NotFoundError('Project not found');
+    }
+    if (projCompanyId !== companyId) {
+      throw new ForbiddenError('Access denied: Project belongs to a different company');
+    }
+
+    if (role === 'employee') {
+      const emp = await this.repository.getEmployeeByUserId(userId);
+      if (!emp) {
+        throw new ForbiddenError('Employee record not found for user');
+      }
+      const isMember = await this.repository.isProjectMember(data.projectId, emp.id);
+      if (!isMember) {
+        throw new ForbiddenError('Access denied: You are not assigned to this project');
+      }
+    }
+
     const id = await this.repository.createTask(
       data.projectId,
       data.name,
@@ -169,8 +200,29 @@ export class TaskService implements ITaskService {
 
   async getProjectTasks(
     projectId: string,
-    query: ProjectTasksQuery
+    companyId: string,
+    query: ProjectTasksQuery,
+    userContext: { userId: string; role: 'admin' | 'employee' }
   ): Promise<{ tasks: ProjectTaskResponse[]; total: number; limit: number; offset: number }> {
+    const projCompanyId = await this.repository.getProjectCompanyId(projectId);
+    if (!projCompanyId) {
+      throw new NotFoundError('Project not found');
+    }
+    if (projCompanyId !== companyId) {
+      throw new ForbiddenError('Access denied: Project belongs to a different company');
+    }
+
+    if (userContext.role === 'employee') {
+      const emp = await this.repository.getEmployeeByUserId(userContext.userId);
+      if (!emp) {
+        throw new ForbiddenError('Employee record not found for user');
+      }
+      const isMember = await this.repository.isProjectMember(projectId, emp.id);
+      if (!isMember) {
+        throw new ForbiddenError('Access denied: You are not assigned to this project');
+      }
+    }
+
     const rows = await this.repository.getProjectTasks(
       projectId,
       query.status || null,

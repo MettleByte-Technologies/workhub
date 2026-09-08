@@ -29,6 +29,8 @@ export default function DashboardPage() {
     ? "Projects"
     : currentPath.startsWith("/settings")
     ? "Settings"
+    : currentPath.startsWith("/leave") || currentPath.startsWith("/leaves")
+    ? "Leaves"
     : pathToTitle[currentPath] || "Dashboard"
 
   return (

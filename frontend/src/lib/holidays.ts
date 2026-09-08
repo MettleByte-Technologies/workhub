@@ -8,7 +8,9 @@ export interface Holiday {
 
 export interface CreateHolidayPayload {
   name: string
-  holidayDate: string
+  holidayDate?: string
+  startDate?: string
+  endDate?: string
 }
 
 export interface UpdateHolidayPayload {

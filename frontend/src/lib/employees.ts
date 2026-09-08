@@ -139,6 +139,14 @@ export async function updateEmployeeProfile(payload: any): Promise<any> {
   return res.data.data
 }
 
+export async function updateEmployeeStatus(id: string, status: "active" | "inactive"): Promise<any> {
+  const res = await apiClient.patch<{
+    success: boolean
+    data: any
+  }>(`/employees/${id}/status`, { status })
+  return res.data.data
+}
+
 export async function deleteEmployee(id: string): Promise<any> {
   const res = await apiClient.delete<{
     success: boolean

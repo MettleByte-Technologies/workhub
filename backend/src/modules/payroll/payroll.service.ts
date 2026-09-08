@@ -104,12 +104,12 @@ export class PayrollService implements IPayrollService {
         beneficiaryEmail: r.email,
         beneMobileNo: r.phone || null,
         customerRefNo: r.bank_customer_ref_no,
-        grossSalary: Number(r.gross_salary),
-        totalAdditions: Number(r.total_additions),
-        totalDeductions: Number(r.total_deductions),
+        grossSalary: Math.round(Number(r.gross_salary)),
+        totalAdditions: Math.round(Number(r.total_additions)),
+        totalDeductions: Math.round(Number(r.total_deductions)),
         unpaidLeaveDays: Number(r.unpaid_leave_days),
-        unpaidLeaveDeduction: Number(r.unpaid_leave_deduction),
-        netSalary: Number(r.net_salary),
+        unpaidLeaveDeduction: Math.round(Number(r.unpaid_leave_deduction)),
+        netSalary: Math.round(Number(r.net_salary)),
       })),
     };
   }
@@ -348,9 +348,9 @@ export class PayrollService implements IPayrollService {
     let totalEarningsRate = 0;
     let totalEarningsAmount = 0;
     employee.earnings.forEach((e) => {
-      totalEarningsRate += e.rate ? Number(e.rate) : 0;
+      totalEarningsRate += e.rate ? Math.round(Number(e.rate)) : 0;
       if (e.amount !== null && !e.isInformational) {
-        totalEarningsAmount += Number(e.amount);
+        totalEarningsAmount += Math.round(Number(e.amount));
       }
     });
 
@@ -359,8 +359,8 @@ export class PayrollService implements IPayrollService {
       .map((e) => {
         const isInfo = e.isInformational === true;
         const rateText =
-          e.rate !== null && e.rate !== undefined ? `${Number(e.rate).toLocaleString('en-IN')}` : '-';
-        const amountText = e.amount === null || isInfo ? '-' : `${Number(e.amount).toLocaleString('en-IN')}`;
+          e.rate !== null && e.rate !== undefined ? `${Math.round(Number(e.rate)).toLocaleString('en-IN')}` : '-';
+        const amountText = e.amount === null || isInfo ? '-' : `${Math.round(Number(e.amount)).toLocaleString('en-IN')}`;
 
         return `<tr>
         <td>${e.label}</td>
@@ -371,19 +371,19 @@ export class PayrollService implements IPayrollService {
       .join('\n') +
       `\n<tr class="total-row">
         <td><strong>Total</strong></td>
-        <td class="right"><strong>₹${totalEarningsRate.toLocaleString('en-IN')}</strong></td>
-        <td class="right"><strong>₹${totalEarningsAmount.toLocaleString('en-IN')}</strong></td>
+        <td class="right"><strong>₹${Math.round(totalEarningsRate).toLocaleString('en-IN')}</strong></td>
+        <td class="right"><strong>₹${Math.round(totalEarningsAmount).toLocaleString('en-IN')}</strong></td>
       </tr>`;
 
     let totalDeductionsAmount = 0;
     employee.deductions.forEach((d) => {
-      totalDeductionsAmount += Number(d.amount);
+      totalDeductionsAmount += Math.round(Number(d.amount));
     });
 
     // 2. Calculate dynamic rows for Deductions
     const deductionsHtmlRows = employee.deductions
       .map((d) => {
-        const amountText = `${Number(d.amount).toLocaleString('en-IN')}`;
+        const amountText = `${Math.round(Number(d.amount)).toLocaleString('en-IN')}`;
         return `<tr>
         <td>${d.label}</td>
         <td class="right">${amountText}</td>
@@ -392,19 +392,39 @@ export class PayrollService implements IPayrollService {
       .join('\n') +
       `\n<tr class="total-row">
         <td><strong>Total</strong></td>
-        <td class="right"><strong>₹${totalDeductionsAmount.toLocaleString('en-IN')}</strong></td>
+        <td class="right"><strong>₹${Math.round(totalDeductionsAmount).toLocaleString('en-IN')}</strong></td>
       </tr>`;
 
     // 3. Final calculations
-    const netPay = Math.max(0, totalEarningsAmount - totalDeductionsAmount);
+    const netPay = Math.round(Math.max(0, totalEarningsAmount - totalDeductionsAmount));
     const netPayInWords = convertNumberToWords(netPay);
 
-    // Calculate paid days and bank details
+    // Calculate paid days, bank account, and employee fields
     const totalDays = new Date(year, month, 0).getDate();
     const paidDays = Math.max(0, totalDays - employee.unpaidLeaveDays);
-    const bankDetails = employee.bankAccount
-      ? `A/C: ${employee.bankAccount}${employee.ifscCode ? ` (IFSC: ${employee.ifscCode})` : ''}`
-      : '-';
+    const bankAccount = employee.bankAccount ? String(employee.bankAccount) : '';
+    const panNo = employee.panCard ? String(employee.panCard) : '';
+    const pfNo = '';
+    const esiNo = '';
+
+    let joinDate = '';
+    if (employee.joiningDate) {
+      const dateStr = String(employee.joiningDate).split('T')[0];
+      const parts = dateStr.split('-');
+      if (parts.length === 3 && parts[0].length === 4) {
+        joinDate = `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[0]}`;
+      } else {
+        const parsedDate = new Date(employee.joiningDate);
+        if (!isNaN(parsedDate.getTime())) {
+          const d = String(parsedDate.getDate()).padStart(2, '0');
+          const m = String(parsedDate.getMonth() + 1).padStart(2, '0');
+          const y = parsedDate.getFullYear();
+          joinDate = `${d}/${m}/${y}`;
+        } else {
+          joinDate = String(employee.joiningDate);
+        }
+      }
+    }
 
     // 4. Interpolate text replacements
     const displayEmpId =
@@ -421,9 +441,16 @@ export class PayrollService implements IPayrollService {
     html = html.replace(/\{\{paymentDate\}\}/g, paymentDate);
     html = html.replace(/\{\{netPay\}\}/g, netPay.toLocaleString('en-IN'));
     html = html.replace(/\{\{netPayInWords\}\}/g, netPayInWords);
-    html = html.replace(/\{\{bank\}\}/g, bankDetails);
+    html = html.replace(/\{\{bankAccount\}\}/g, bankAccount);
+    html = html.replace(/\{\{bank\}\}/g, bankAccount);
     html = html.replace(/\{\{paidDays\}\}/g, String(paidDays));
     html = html.replace(/\{\{unpaidLeaves\}\}/g, String(employee.unpaidLeaveDays));
+    html = html.replace(/\{\{panNo\}\}/g, panNo);
+    html = html.replace(/\{\{pan\}\}/g, panNo);
+    html = html.replace(/\{\{pfNo\}\}/g, pfNo);
+    html = html.replace(/\{\{esiNo\}\}/g, esiNo);
+    html = html.replace(/\{\{joinDate\}\}/g, joinDate);
+    html = html.replace(/\{\{joiningDate\}\}/g, joinDate);
 
     // 5. Interpolate table bodies using precise element IDs
     html = html.replace(
@@ -475,7 +502,7 @@ function convertNumberToWords(num: number): string {
   };
 
   let word = '';
-  let tempNum = Math.floor(num);
+  let tempNum = Math.round(num);
 
   // Crore
   const crore = Math.floor(tempNum / 10000000);

@@ -47,6 +47,7 @@ export interface DbPayslipBatchEmployee {
   joiningDate: string;
   bankAccount: string;
   ifscCode: string;
+  panCard?: string | null;
   grossSalary: number;
   unpaidLeaveDays: number;
   unpaidLeaveDeduction: number;

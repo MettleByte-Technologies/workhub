@@ -10,8 +10,8 @@ export class TaskController {
     if (!req.user) {
       throw new UnauthorizedError('User context is missing');
     }
-    const { id: userId } = req.user;
-    const result = await this.service.createTask(req.body, userId);
+    const { id: userId, role, companyId } = req.user;
+    const result = await this.service.createTask(req.body, userId, role, companyId);
     sendSuccess(res, result, 'Task created successfully', 201);
   };
 
@@ -83,8 +83,12 @@ export class TaskController {
   };
 
   getProjectTasks = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId, role, companyId } = req.user;
     const { projectId } = req.params;
-    const result = await this.service.getProjectTasks(projectId, req.query as any);
+    const result = await this.service.getProjectTasks(projectId, companyId, req.query as any, { userId, role });
     sendSuccess(res, result, 'Project tasks retrieved successfully');
   };
 

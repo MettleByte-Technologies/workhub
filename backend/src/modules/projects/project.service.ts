@@ -29,7 +29,11 @@ export interface IProjectService {
 
   deleteProject(id: string, companyId: string, modifiedBy: string): Promise<void>;
 
-  getProjectById(id: string, companyId: string): Promise<DbProjectRow>;
+  getProjectById(
+    id: string,
+    companyId: string,
+    userContext: { userId: string; role: 'admin' | 'employee' }
+  ): Promise<DbProjectRow>;
 
   getProjects(
     companyId: string,
@@ -37,7 +41,8 @@ export interface IProjectService {
     search: string | null,
     employeeId: string | null,
     limit: number,
-    offset: number
+    offset: number,
+    userContext: { userId: string; role: 'admin' | 'employee' }
   ): Promise<{
     projects: DbProjectRow[];
     total: number;
@@ -49,7 +54,11 @@ export interface IProjectService {
 
   removeProjectMember(projectId: string, companyId: string, employeeId: string, modifiedBy: string): Promise<void>;
 
-  getProjectMembers(projectId: string, companyId: string): Promise<DbProjectMemberListItem[]>;
+  getProjectMembers(
+    projectId: string,
+    companyId: string,
+    userContext: { userId: string; role: 'admin' | 'employee' }
+  ): Promise<DbProjectMemberListItem[]>;
 
   getProjectWorkLogs(
     projectId: string,
@@ -58,7 +67,8 @@ export interface IProjectService {
     fromDate: string | null,
     toDate: string | null,
     limit: number,
-    offset: number
+    offset: number,
+    userContext: { userId: string; role: 'admin' | 'employee' }
   ): Promise<{
     workLogs: DbProjectWorkLog[];
     total: number;
@@ -185,13 +195,28 @@ export class ProjectService implements IProjectService {
     }
   }
 
-  async getProjectById(id: string, companyId: string): Promise<DbProjectRow> {
+  async getProjectById(
+    id: string,
+    companyId: string,
+    userContext: { userId: string; role: 'admin' | 'employee' }
+  ): Promise<DbProjectRow> {
     const basic = await this.repository.getProjectByIdBasic(id);
     if (!basic) {
       throw new NotFoundError('Project not found');
     }
     if (basic.company_id !== companyId) {
       throw new ForbiddenError('Access denied: Project belongs to a different company');
+    }
+
+    if (userContext.role === 'employee') {
+      const emp = await this.repository.getEmployeeByUserId(userContext.userId);
+      if (!emp) {
+        throw new ForbiddenError('Employee record not found for user');
+      }
+      const isMember = await this.repository.isProjectMember(id, emp.id);
+      if (!isMember) {
+        throw new ForbiddenError('Access denied: You are not assigned to this project');
+      }
     }
 
     const project = await this.repository.getProjectById(id);
@@ -207,15 +232,25 @@ export class ProjectService implements IProjectService {
     search: string | null,
     employeeId: string | null,
     limit: number,
-    offset: number
+    offset: number,
+    userContext: { userId: string; role: 'admin' | 'employee' }
   ): Promise<{
     projects: DbProjectRow[];
     total: number;
     limit: number;
     offset: number;
   }> {
-    if (employeeId) {
-      const empCompanyId = await this.repository.getEmployeeCompanyId(employeeId);
+    let effectiveEmployeeId = employeeId;
+
+    if (userContext.role === 'employee') {
+      const emp = await this.repository.getEmployeeByUserId(userContext.userId);
+      if (!emp) {
+        throw new ForbiddenError('Employee record not found for user');
+      }
+      // Force filter to logged-in employee only
+      effectiveEmployeeId = emp.id;
+    } else if (effectiveEmployeeId) {
+      const empCompanyId = await this.repository.getEmployeeCompanyId(effectiveEmployeeId);
       if (!empCompanyId) {
         throw new NotFoundError('Employee not found');
       }
@@ -224,7 +259,7 @@ export class ProjectService implements IProjectService {
       }
     }
 
-    const list = await this.repository.getProjects(companyId, status, search, employeeId, limit, offset);
+    const list = await this.repository.getProjects(companyId, status, search, effectiveEmployeeId, limit, offset);
     const total = list.length > 0 ? parseInt(list[0].total_count, 10) : 0;
 
     return {
@@ -274,13 +309,28 @@ export class ProjectService implements IProjectService {
     }
   }
 
-  async getProjectMembers(projectId: string, companyId: string): Promise<DbProjectMemberListItem[]> {
+  async getProjectMembers(
+    projectId: string,
+    companyId: string,
+    userContext: { userId: string; role: 'admin' | 'employee' }
+  ): Promise<DbProjectMemberListItem[]> {
     const basic = await this.repository.getProjectByIdBasic(projectId);
     if (!basic) {
       throw new NotFoundError('Project not found');
     }
     if (basic.company_id !== companyId) {
       throw new ForbiddenError('Access denied: Project belongs to a different company');
+    }
+
+    if (userContext.role === 'employee') {
+      const emp = await this.repository.getEmployeeByUserId(userContext.userId);
+      if (!emp) {
+        throw new ForbiddenError('Employee record not found for user');
+      }
+      const isMember = await this.repository.isProjectMember(projectId, emp.id);
+      if (!isMember) {
+        throw new ForbiddenError('Access denied: You are not assigned to this project');
+      }
     }
 
     return await this.repository.getProjectMembers(projectId);
@@ -293,7 +343,8 @@ export class ProjectService implements IProjectService {
     fromDate: string | null,
     toDate: string | null,
     limit: number,
-    offset: number
+    offset: number,
+    userContext: { userId: string; role: 'admin' | 'employee' }
   ): Promise<{
     workLogs: DbProjectWorkLog[];
     total: number;
@@ -309,7 +360,19 @@ export class ProjectService implements IProjectService {
       throw new ForbiddenError('Access denied: Project belongs to a different company');
     }
 
-    // Validate employee ID if provided
+    // Verify employee assignment if employee role
+    if (userContext.role === 'employee') {
+      const emp = await this.repository.getEmployeeByUserId(userContext.userId);
+      if (!emp) {
+        throw new ForbiddenError('Employee record not found for user');
+      }
+      const isMember = await this.repository.isProjectMember(projectId, emp.id);
+      if (!isMember) {
+        throw new ForbiddenError('Access denied: You are not assigned to this project');
+      }
+    }
+
+    // Validate employee ID filter if provided
     if (employeeId) {
       const empCompanyId = await this.repository.getEmployeeCompanyId(employeeId);
       if (!empCompanyId) {

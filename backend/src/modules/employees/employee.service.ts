@@ -57,6 +57,14 @@ export interface IEmployeeService {
     data: UpdateEmployeeRequest
   ): Promise<DbEmployeeDetail>;
 
+  updateEmployeeStatus(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string,
+    status: 'active' | 'inactive'
+  ): Promise<void>;
+
   deleteEmployee(
     employeeId: string,
     companyId: string,
@@ -329,6 +337,29 @@ export class EmployeeService implements IEmployeeService {
     }
 
     return updatedEmployee;
+  }
+
+  async updateEmployeeStatus(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string,
+    status: 'active' | 'inactive'
+  ): Promise<void> {
+    if (role !== 'admin') {
+      throw new ForbiddenError('Access denied: Only administrators can update employee status');
+    }
+
+    const basicEmployee = await this.employeeRepository.getEmployeeByIdBasic(employeeId);
+    if (!basicEmployee) {
+      throw new NotFoundError('Employee not found');
+    }
+
+    if (basicEmployee.company_id !== companyId) {
+      throw new ForbiddenError('Access denied: Employee belongs to a different company');
+    }
+
+    await this.employeeRepository.updateEmployeeStatus(employeeId, status, reqUserId);
   }
 
   async deleteEmployee(

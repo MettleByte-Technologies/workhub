@@ -4,6 +4,7 @@ import {
   getEmployeeById,
   inviteEmployee,
   updateEmployee,
+  updateEmployeeStatus,
   deleteEmployee,
   type Employee,
   type InviteEmployeePayload,
@@ -11,9 +12,17 @@ import {
 import { type GetEmployeesParams } from "@/lib/employees"
 
 export function useEmployees(
+  status?: "active" | "inactive",
+  options?: { enabled?: boolean }
+): Omit<ReturnType<typeof useQuery<{ employees: Employee[]; total: number }>>, "data"> & { data: Employee[] | undefined }
+export function useEmployees(
+  params: GetEmployeesParams,
+  options?: { enabled?: boolean }
+): ReturnType<typeof useQuery<{ employees: Employee[]; total: number }>>
+export function useEmployees(
   paramsOrStatus?: "active" | "inactive" | GetEmployeesParams,
   options?: { enabled?: boolean }
-) {
+): any {
   const isLegacy = typeof paramsOrStatus === "string" || !paramsOrStatus
   const params: GetEmployeesParams = typeof paramsOrStatus === "string"
     ? { status: paramsOrStatus, limit: 100 }
@@ -30,7 +39,7 @@ export function useEmployees(
     return {
       ...query,
       data: query.data?.employees,
-    } as unknown as Omit<typeof query, "data"> & { data: Employee[] | undefined }
+    }
   }
 
   return query
@@ -57,6 +66,17 @@ export function useUpdateEmployee() {
   const queryClient = useQueryClient()
   return useMutation<any, Error, { id: string; payload: any }>({
     mutationFn: ({ id, payload }) => updateEmployee(id, payload),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["employees"] })
+      queryClient.invalidateQueries({ queryKey: ["employee", variables.id] })
+    },
+  })
+}
+
+export function useUpdateEmployeeStatus() {
+  const queryClient = useQueryClient()
+  return useMutation<any, Error, { id: string; status: "active" | "inactive" }>({
+    mutationFn: ({ id, status }) => updateEmployeeStatus(id, status),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["employees"] })
       queryClient.invalidateQueries({ queryKey: ["employee", variables.id] })

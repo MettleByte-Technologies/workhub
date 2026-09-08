@@ -67,6 +67,10 @@ export interface IProjectRepository {
 
   getEmployeeCompanyId(employeeId: string): Promise<string | null>;
 
+  getEmployeeByUserId(userId: string): Promise<{ id: string; company_id: string } | null>;
+
+  isProjectMember(projectId: string, employeeId: string): Promise<boolean>;
+
   getProjectWorkLogs(
     projectId: string,
     employeeId: string | null,
@@ -210,6 +214,22 @@ export class ProjectRepository implements IProjectRepository {
       [employeeId]
     );
     return result.rows[0]?.company_id || null;
+  }
+
+  async getEmployeeByUserId(userId: string): Promise<{ id: string; company_id: string } | null> {
+    const result = await pool.query(
+      'SELECT id, company_id FROM employee WHERE user_id = $1 AND is_deleted = false',
+      [userId]
+    );
+    return result.rows[0] || null;
+  }
+
+  async isProjectMember(projectId: string, employeeId: string): Promise<boolean> {
+    const result = await pool.query(
+      'SELECT 1 FROM project_member WHERE project_id = $1 AND employee_id = $2 AND is_deleted = false',
+      [projectId, employeeId]
+    );
+    return (result.rowCount ?? 0) > 0;
   }
 
   async getProjectWorkLogs(

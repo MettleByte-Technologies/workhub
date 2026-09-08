@@ -40,7 +40,7 @@ export function mapPayrollToExcelRows(data: PayrollPreviewResponse) {
     beneficiaryCode: data.company.beneficiaryCode ?? '',
     valueDate: data.company.valueDate,
     debitAccountNumber: data.company.debitAccountNumber,
-    transactionAmount: emp.netSalary,
+    transactionAmount: Math.round(emp.netSalary),
     beneficiaryName: emp.beneficiaryName,
     beneficiaryAccountNo: emp.beneficiaryAccountNo,
     ifscCode: emp.ifscCode,

@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { useAuth } from "@/hooks/use-auth"
 import {
   type ProjectMemberDetail,
 } from "@/lib/projects"
@@ -57,12 +58,15 @@ interface ProjectMembersTabProps {
 }
 
 export function ProjectMembersTab({ projectId, members }: ProjectMembersTabProps) {
+  const auth = useAuth()
+  const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
+
   const [isAddMemberOpen, setIsAddMemberOpen] = React.useState(false)
   const [selectedEmployeeId, setSelectedEmployeeId] = React.useState("")
   const [memberToRemove, setMemberToRemove] = React.useState<ProjectMemberDetail | null>(null)
 
   // --- React Query Hooks ---
-  const { data: employeesData, error: employeesError } = useEmployees("active", { enabled: isAddMemberOpen })
+  const { data: employeesData, error: employeesError } = useEmployees("active", { enabled: isAddMemberOpen && isAdmin })
   const employees = React.useMemo(() => employeesData ?? [], [employeesData])
 
   const addProjectMemberMutation = useAddProjectMember()
@@ -116,10 +120,12 @@ export function ProjectMembersTab({ projectId, members }: ProjectMembersTabProps
             Manage employee associations assigned to the project and track roles.
           </p>
         </div>
-        <Button size="sm" onClick={() => setIsAddMemberOpen(true)}>
-          <IconUserPlus className="size-4 mr-1" />
-          <span>Add Member</span>
-        </Button>
+        {isAdmin && (
+          <Button size="sm" onClick={() => setIsAddMemberOpen(true)}>
+            <IconUserPlus className="size-4 mr-1" />
+            <span>Add Member</span>
+          </Button>
+        )}
       </div>
 
       <Separator />
@@ -140,7 +146,7 @@ export function ProjectMembersTab({ projectId, members }: ProjectMembersTabProps
                 <TableHead>Member</TableHead>
                 <TableHead>Designation</TableHead>
                 <TableHead>Email</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                {isAdmin && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -164,17 +170,19 @@ export function ProjectMembersTab({ projectId, members }: ProjectMembersTabProps
                   <TableCell className="text-muted-foreground text-sm">
                     {member.email}
                   </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setMemberToRemove(member)}
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive h-8 px-2"
-                    >
-                      <IconTrash className="size-4" />
-                      <span className="sr-only">Remove</span>
-                    </Button>
-                  </TableCell>
+                  {isAdmin && (
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setMemberToRemove(member)}
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive h-8 px-2"
+                      >
+                        <IconTrash className="size-4" />
+                        <span className="sr-only">Remove</span>
+                      </Button>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>

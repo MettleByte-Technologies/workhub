@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/table"
 import {
   IconCircleCheckFilled,
-  IconLoader,
+  IconCircleXFilled,
   IconDotsVertical,
 } from "@tabler/icons-react"
 import type { Employee } from "@/lib/employees"
@@ -45,6 +45,7 @@ export function EmployeeTable({
   sorting,
   onSortingChange,
   onEdit,
+  onToggleStatus,
   onDelete,
 }: {
   data: Employee[]
@@ -54,6 +55,7 @@ export function EmployeeTable({
   sorting: SortingState
   onSortingChange: React.Dispatch<React.SetStateAction<SortingState>>
   onEdit?: (employee: Employee) => void
+  onToggleStatus?: (employee: Employee, nextStatus: "active" | "inactive") => void
   onDelete?: (employee: Employee) => void
 }) {
   const columns = React.useMemo<ColumnDef<Employee>[]>(() => [
@@ -166,11 +168,18 @@ export function EmployeeTable({
         const status = row.original.status
         const isActive = status === "active"
         return (
-          <Badge variant="outline" className="px-1.5 text-muted-foreground">
+          <Badge
+            variant="outline"
+            className={
+              isActive
+                ? "px-1.5 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 bg-emerald-500/10 font-normal"
+                : "px-1.5 text-muted-foreground border-muted-foreground/30 bg-muted/40 font-normal"
+            }
+          >
             {isActive ? (
-              <IconCircleCheckFilled className="fill-green-500 dark:fill-green-400" />
+              <IconCircleCheckFilled className="size-3.5 fill-emerald-500 dark:fill-emerald-400 mr-1 shrink-0" />
             ) : (
-              <IconLoader className="animate-spin text-amber-500" />
+              <IconCircleXFilled className="size-3.5 fill-muted-foreground/60 mr-1 shrink-0" />
             )}
             {isActive ? "Active" : "Inactive"}
           </Badge>
@@ -208,28 +217,44 @@ export function EmployeeTable({
   },
     {
       id: "actions",
-      cell: ({ row }) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              className="flex size-8 text-muted-foreground data-[state=open]:bg-muted"
-              size="icon"
-            >
-              <IconDotsVertical />
-              <span className="sr-only">Open menu</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-32">
-            <DropdownMenuItem>View profile</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onEdit?.(row.original)}>Edit details</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={() => onDelete?.(row.original)}>Remove</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ),
+      cell: ({ row }) => {
+        const emp = row.original
+        const isActive = emp.status === "active"
+
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                className="flex size-8 text-muted-foreground data-[state=open]:bg-muted"
+                size="icon"
+              >
+                <IconDotsVertical />
+                <span className="sr-only">Open menu</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
+              <DropdownMenuItem>View profile</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onEdit?.(emp)}>Edit details</DropdownMenuItem>
+              {isActive ? (
+                <DropdownMenuItem onClick={() => onToggleStatus?.(emp, "inactive")}>
+                  Mark as Inactive
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onClick={() => onToggleStatus?.(emp, "active")}>
+                  Mark as Active
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={() => onDelete?.(emp)}>
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )
+      },
     },
-  ], [onEdit, onDelete])
+  ], [onEdit, onToggleStatus, onDelete])
 
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
   const [rowSelection, setRowSelection] = React.useState({})

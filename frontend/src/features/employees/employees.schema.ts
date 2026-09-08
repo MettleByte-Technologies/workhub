@@ -18,7 +18,14 @@ export const inviteEmployeeSchema = z.object({
     }),
   panCard: z.string().length(10, 'PAN card must be exactly 10 characters').regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN card format'),
   bankAccountNo: z.string().min(1, 'Bank account number is required').max(35).regex(/^[a-zA-Z0-9]+$/, 'Bank account number must be alphanumeric'),
-  components: z.array(z.any()).optional().nullable(),
+  components: z
+    .array(
+      z.object({
+        componentId: z.string().min(1, "Component is required"),
+        amount: z.coerce.number().min(0, "Amount must be positive"),
+      })
+    )
+    .min(1, "At least one salary component is required"),
 })
 
 export const updateEmployeeSchema = z.object({
@@ -38,7 +45,14 @@ export const updateEmployeeSchema = z.object({
     }),
   panCard: z.string().length(10, 'PAN card must be exactly 10 characters').regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN card format'),
   bankAccountNo: z.string().min(1, 'Bank account number is required').max(35).regex(/^[a-zA-Z0-9]+$/, 'Bank account number must be alphanumeric'),
-  components: z.array(z.any()).optional().nullable(),
+  components: z
+    .array(
+      z.object({
+        componentId: z.string().min(1, "Component is required"),
+        amount: z.coerce.number().min(0, "Amount must be positive"),
+      })
+    )
+    .min(1, "At least one salary component is required"),
 })
 
 export const completeOnboardingSchema = z.object({
