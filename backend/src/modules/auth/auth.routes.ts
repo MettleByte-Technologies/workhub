@@ -5,7 +5,13 @@ import { AuthController } from './auth.controller';
 import { authenticate } from '../../shared/middleware/authenticate';
 import { validateRequest } from '../../shared/middleware/validate-request';
 import { asyncHandler } from '../../shared/utils/async-handler';
-import { adminSignupRequestSchema, loginRequestSchema, changePasswordRequestSchema, updateCompanyRequestSchema } from './auth.schema';
+import {
+  adminSignupRequestSchema,
+  loginRequestSchema,
+  changePasswordRequestSchema,
+  forceChangePasswordRequestSchema,
+  updateCompanyRequestSchema,
+} from './auth.schema';
 
 const router = Router();
 
@@ -28,11 +34,19 @@ router.post(
   asyncHandler(authController.login)
 );
 
+// POST /api/auth/force-change-password - Force password change on first login
+router.post(
+  '/force-change-password',
+  validateRequest({ body: forceChangePasswordRequestSchema }),
+  asyncHandler(authController.forceChangePassword)
+);
+
 // POST /api/auth/refresh - Refresh access token
 router.post(
   '/refresh',
   asyncHandler(authController.refresh)
 );
+
 
 // GET /api/auth/me - Get current user profile
 router.get(

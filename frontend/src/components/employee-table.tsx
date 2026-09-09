@@ -45,6 +45,7 @@ export function EmployeeTable({
   sorting,
   onSortingChange,
   onEdit,
+  onResendInvite,
   onToggleStatus,
   onDelete,
 }: {
@@ -55,6 +56,7 @@ export function EmployeeTable({
   sorting: SortingState
   onSortingChange: React.Dispatch<React.SetStateAction<SortingState>>
   onEdit?: (employee: Employee) => void
+  onResendInvite?: (employee: Employee) => void
   onToggleStatus?: (employee: Employee, nextStatus: "active" | "inactive") => void
   onDelete?: (employee: Employee) => void
 }) {
@@ -220,6 +222,7 @@ export function EmployeeTable({
       cell: ({ row }) => {
         const emp = row.original
         const isActive = emp.status === "active"
+        const canResendInvite = !emp.lastLoginAt
 
         return (
           <DropdownMenu>
@@ -236,6 +239,11 @@ export function EmployeeTable({
             <DropdownMenuContent align="end" className="w-40">
               <DropdownMenuItem>View profile</DropdownMenuItem>
               <DropdownMenuItem onClick={() => onEdit?.(emp)}>Edit details</DropdownMenuItem>
+              {canResendInvite && (
+                <DropdownMenuItem onClick={() => onResendInvite?.(emp)}>
+                  Resend invite
+                </DropdownMenuItem>
+              )}
               {isActive ? (
                 <DropdownMenuItem onClick={() => onToggleStatus?.(emp, "inactive")}>
                   Mark as Inactive
@@ -254,7 +262,8 @@ export function EmployeeTable({
         )
       },
     },
-  ], [onEdit, onToggleStatus, onDelete])
+  ], [onEdit, onResendInvite, onToggleStatus, onDelete])
+
 
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
   const [rowSelection, setRowSelection] = React.useState({})

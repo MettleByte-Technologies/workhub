@@ -91,7 +91,25 @@ export interface IEmployeeRepository {
     modifiedBy: string
   ): Promise<void>;
   getNextEmployeeId(companyId: string): Promise<number>;
+  getEmployeeForInvite(employeeId: string): Promise<DbEmployeeInviteInfo | null>;
+  resendEmployeeInvite(
+    employeeId: string,
+    passwordHash: string,
+    modifiedBy: string
+  ): Promise<void>;
 }
+
+export interface DbEmployeeInviteInfo {
+  id: string;
+  company_id: string;
+  user_id: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  status: 'active' | 'inactive';
+  last_login_at: Date | null;
+}
+
 
 export interface DbEmployeeProfile {
   id: string;
@@ -132,6 +150,8 @@ export interface DbEmployeeListItem {
   bank_account_no: string | null;
   status: 'active' | 'inactive';
   onboarding_completed: boolean;
+  must_change_password: boolean;
+  last_login_at: Date | null;
   total_count: string;
 }
 
@@ -431,4 +451,36 @@ export class EmployeeRepository implements IEmployeeRepository {
     );
     return result.rows[0]?.next_id ? parseInt(result.rows[0].next_id, 10) : 1;
   }
+
+  async getEmployeeForInvite(employeeId: string): Promise<DbEmployeeInviteInfo | null> {
+    const result = await pool.query(
+      `SELECT 
+        e.id, 
+        e.company_id, 
+        e.user_id, 
+        e.first_name, 
+        e.last_name, 
+        u.email, 
+        u.status, 
+        u.last_login_at
+      FROM employee e
+      JOIN app_user u ON u.id = e.user_id
+      WHERE e.id = $1 AND e.is_deleted = false`,
+      [employeeId]
+    );
+    return result.rows[0] || null;
+  }
+
+  async resendEmployeeInvite(
+    employeeId: string,
+    passwordHash: string,
+    modifiedBy: string
+  ): Promise<void> {
+    await callProcedure(
+      'sp_resend_employee_invite',
+      [employeeId, passwordHash, modifiedBy],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
 }
+

@@ -3,6 +3,7 @@ import {
   getEmployees,
   getEmployeeById,
   inviteEmployee,
+  resendEmployeeInvite,
   updateEmployee,
   updateEmployeeStatus,
   deleteEmployee,
@@ -93,3 +94,14 @@ export function useDeleteEmployee() {
     },
   })
 }
+
+export function useResendEmployeeInvite() {
+  const queryClient = useQueryClient()
+  return useMutation<any, Error, { id: string; password?: string }>({
+    mutationFn: ({ id, password }) => resendEmployeeInvite(id, password ? { password } : undefined),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["employees"] })
+    },
+  })
+}
+

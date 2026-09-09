@@ -42,7 +42,7 @@ export class TaskController {
   };
 
   getTasks = async (req: Request, res: Response): Promise<void> => {
-    const result = await this.service.getTasks(req.query as any);
+    const result = await this.service.getTasks(req.user?.companyId || '', req.query as any);
     sendSuccess(res, result, 'Tasks retrieved successfully');
   };
 

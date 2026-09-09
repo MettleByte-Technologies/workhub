@@ -1,8 +1,16 @@
+import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import config from '../../config/index';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../shared/utils/errors';
+import { ConflictError, ForbiddenError, NotFoundError, BadRequestError } from '../../shared/utils/errors';
 import type { IEmployeeRepository, DbEmployeeProfile, DbEmployeeDetail } from './employee.repository';
-import type { InviteEmployeeInput, CompleteOnboardingInput, UpdateEmployeeRequest, UpdateProfileRequest } from './employee.schema';
+import type {
+  InviteEmployeeInput,
+  CompleteOnboardingInput,
+  UpdateEmployeeRequest,
+  UpdateProfileRequest,
+  ResendInviteInput,
+  ResendInviteResponse,
+} from './employee.schema';
 import { AuthRepository } from '../auth/auth.repository';
 import { sendInvitationEmail } from '../../shared/utils/email';
 
@@ -12,6 +20,15 @@ export interface IEmployeeService {
     createdBy: string,
     data: InviteEmployeeInput
   ): Promise<{ userId: string; employeeId: string }>;
+
+  resendInvite(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    modifiedBy: string,
+    data?: ResendInviteInput
+  ): Promise<ResendInviteResponse>;
+
 
   completeOnboarding(
     modifiedBy: string,
@@ -214,6 +231,8 @@ export class EmployeeService implements IEmployeeService {
       employeeId: item.employee_id,
       panCard: item.pan_card,
       bankAccountNo: item.bank_account_no,
+      lastLoginAt: item.last_login_at,
+      mustChangePassword: item.must_change_password,
     }));
 
     return { employees, total, limit, offset };
@@ -388,4 +407,67 @@ export class EmployeeService implements IEmployeeService {
     const nextEmployeeId = await this.employeeRepository.getNextEmployeeId(companyId);
     return { nextEmployeeId };
   }
+
+  async resendInvite(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    modifiedBy: string,
+    data?: ResendInviteInput
+  ): Promise<ResendInviteResponse> {
+    if (role !== 'admin') {
+      throw new ForbiddenError('Access denied: Only administrators can resend invitations');
+    }
+
+    const employee = await this.employeeRepository.getEmployeeForInvite(employeeId);
+    if (!employee) {
+      throw new NotFoundError('Employee not found');
+    }
+
+    if (employee.company_id !== companyId) {
+      throw new ForbiddenError('Access denied: Employee belongs to a different company');
+    }
+
+    if (employee.last_login_at !== null) {
+      throw new BadRequestError('Cannot resend invite. Employee has already logged in.');
+    }
+
+    if (employee.status === 'inactive') {
+      throw new BadRequestError('Cannot resend invite to an inactive employee');
+    }
+
+    // Generate temporary password if not explicitly supplied
+    const rawPassword =
+      data?.password && data.password.trim() !== ''
+        ? data.password.trim()
+        : `${crypto.randomBytes(4).toString('hex')}Aa1!`;
+
+    const saltRounds = config.bcrypt.saltRounds;
+    const passwordHash = await bcrypt.hash(rawPassword, saltRounds);
+
+    try {
+      await this.employeeRepository.resendEmployeeInvite(
+        employeeId,
+        passwordHash,
+        modifiedBy
+      );
+    } catch (err: any) {
+      if (err.message?.includes('already logged in')) {
+        throw new BadRequestError('Cannot resend invite. Employee has already logged in.');
+      }
+      throw err;
+    }
+
+    const companyName = (await this.employeeRepository.getCompanyName(companyId)) || 'WorkHub';
+
+    sendInvitationEmail(employee.email, rawPassword, companyName).catch((err) => {
+      console.error('❌ Failed to trigger async resend invite email:', err);
+    });
+
+    return {
+      email: employee.email,
+      employeeId: employee.id,
+    };
+  }
 }
+

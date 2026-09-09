@@ -60,7 +60,7 @@ async function refreshAccessToken(): Promise<string> {
     )
     .then((res) => {
       const parsed = authResponseSchema.safeParse(res.data)
-      if (!parsed.success || !parsed.data.data) {
+      if (!parsed.success || !parsed.data.data || !parsed.data.data.accessToken) {
         throw new Error("Invalid refresh response")
       }
       const { user, accessToken } = parsed.data.data
@@ -71,7 +71,7 @@ async function refreshAccessToken(): Promise<string> {
       refreshPromise = null
     })
 
-  return refreshPromise
+  return refreshPromise!
 }
 
 // ------------------------------------------------------------------

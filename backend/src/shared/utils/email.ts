@@ -145,3 +145,89 @@ function logMockEmailWithAttachment(
   console.log('======================================================\n');
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+export interface TaskAssignmentEmailData {
+  toEmail: string;
+  employeeName: string;
+  projectName: string;
+  taskName: string;
+  dueDate: string | null;
+  description: string | null;
+}
+
+/**
+ * Sends a notification email to an employee when they are assigned to a task.
+ * Uses SMTP if configured; otherwise logs a mock email representation to the console.
+ */
+export async function sendTaskAssignmentEmail(
+  data: TaskAssignmentEmailData
+): Promise<void> {
+  const taskLink = `${config.frontendUrl}/tasks`;
+  const subject = `New Task Assigned - ${data.taskName}`;
+  const dueDateDisplay = data.dueDate || 'No due date';
+  const descriptionDisplay = data.description || 'No description provided';
+
+  const htmlContent = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px; color: #1e293b; background-color: #ffffff;">
+      <h2 style="color: #4f46e5; margin-top: 0; margin-bottom: 16px;">New Task Assigned</h2>
+      <p style="font-size: 15px; line-height: 1.5; margin-bottom: 12px;">Hi ${escapeHtml(data.employeeName)},</p>
+      <p style="font-size: 15px; line-height: 1.5; margin-bottom: 20px;">You have been assigned to a new task in <strong>${escapeHtml(data.projectName)}</strong>.</p>
+      
+      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin-bottom: 24px;">
+        <p style="margin: 0 0 10px 0; font-size: 14px;"><strong>Task:</strong> ${escapeHtml(data.taskName)}</p>
+        <p style="margin: 0 0 10px 0; font-size: 14px;"><strong>Due Date:</strong> ${escapeHtml(dueDateDisplay)}</p>
+        <p style="margin: 0; font-size: 14px;"><strong>Description:</strong> ${escapeHtml(descriptionDisplay)}</p>
+      </div>
+
+      <p style="margin-bottom: 24px;">
+        <a href="${taskLink}" style="display: inline-block; background-color: #4f46e5; color: #ffffff; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px;">
+          View in WorkHub
+        </a>
+      </p>
+
+      <p style="font-size: 14px; line-height: 1.5; color: #64748b; margin-top: 24px; margin-bottom: 0;">
+        Thanks,<br />
+        WorkHub Team
+      </p>
+    </div>
+  `;
+
+  const textContent = `Hi ${data.employeeName},
+
+You have been assigned to a new task in ${data.projectName}.
+
+**Task:** ${data.taskName}
+**Due Date:** ${dueDateDisplay}
+**Description:** ${descriptionDisplay}
+
+**View in WorkHub:** ${taskLink}
+
+Thanks,
+WorkHub Team`;
+
+  if (transporter) {
+    try {
+      await transporter.sendMail({
+        from: config.mail.from,
+        to: data.toEmail,
+        subject: subject,
+        text: textContent,
+        html: htmlContent,
+      });
+      console.log(`✉️ Task assignment email sent successfully to: ${data.toEmail}`);
+    } catch (error) {
+      console.error(`❌ Failed to send task assignment email via SMTP to ${data.toEmail}:`, error);
+      logMockEmail(data.toEmail, subject, textContent);
+    }
+  } else {
+    logMockEmail(data.toEmail, subject, textContent);
+  }
+}

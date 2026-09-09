@@ -11,6 +11,12 @@ import type { LoginRequest, AdminSignupRequest, AuthUser, ChangePasswordRequest,
 export type { AuthUser }
 export type { LoginRequest as LoginPayload, AdminSignupRequest as SignupPayload }
 
+export interface LoginResult {
+  mustChangePassword?: boolean
+  user: AuthUser
+  accessToken?: string
+}
+
 // ------------------------------------------------------------------
 // Internal helper — parse and persist auth response
 // ------------------------------------------------------------------
@@ -28,20 +34,69 @@ async function handleAuthResponse(
   }
 
   const { user, accessToken } = parsed.data.data
-  storeAuthData(user, accessToken)
+  if (accessToken) {
+    storeAuthData(user, accessToken)
+  }
   return user
 }
 
 // ------------------------------------------------------------------
 // Public API
 // ------------------------------------------------------------------
-export function login(payload: LoginRequest): Promise<AuthUser> {
-  return handleAuthResponse(apiClient.post("/auth/login", payload))
+export async function login(payload: LoginRequest): Promise<LoginResult> {
+  const res = await apiClient.post("/auth/login", payload)
+  const parsed = authResponseSchema.safeParse(res.data)
+
+  if (!parsed.success || !parsed.data.success || !parsed.data.data) {
+    const msg =
+      (parsed.success ? parsed.data.error?.message : undefined) ??
+      "Authentication failed"
+    throw new Error(msg)
+  }
+
+  if (parsed.data.data.mustChangePassword) {
+    return {
+      mustChangePassword: true,
+      user: parsed.data.data.user,
+    }
+  }
+
+  const { user, accessToken } = parsed.data.data
+  if (accessToken) {
+    storeAuthData(user, accessToken)
+  }
+  return {
+    mustChangePassword: false,
+    user,
+    accessToken,
+  }
 }
 
 export function signup(payload: AdminSignupRequest): Promise<AuthUser> {
   return handleAuthResponse(apiClient.post("/auth/signup", payload))
 }
+
+export async function forceChangePassword(payload: {
+  email: string
+  tempPassword: string
+  newPassword: string
+  confirmPassword: string
+}): Promise<AuthUser> {
+  const res = await apiClient.post("/auth/force-change-password", payload)
+  const parsed = authResponseSchema.safeParse(res.data)
+
+  if (!parsed.success || !parsed.data.success || !parsed.data.data || !parsed.data.data.accessToken) {
+    const msg =
+      (parsed.success ? parsed.data.error?.message : undefined) ??
+      "Failed to set new password"
+    throw new Error(msg)
+  }
+
+  const { user, accessToken } = parsed.data.data
+  storeAuthData(user, accessToken)
+  return user
+}
+
 
 export async function logout(): Promise<void> {
   try {

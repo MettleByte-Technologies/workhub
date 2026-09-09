@@ -3,7 +3,7 @@ import config from '../../config/index';
 import { setRefreshTokenCookie, clearRefreshTokenCookie } from '../../shared/utils/cookie';
 import { UnauthorizedError, ForbiddenError } from '../../shared/utils/errors';
 import { sendSuccess } from '../../shared/utils/response';
-import type { IAuthService } from './auth.service';
+import type { IAuthService, AuthServiceResult } from './auth.service';
 
 export class AuthController {
   constructor(private readonly authService: IAuthService) {}
@@ -15,10 +15,23 @@ export class AuthController {
   };
 
   login = async (req: Request, res: Response): Promise<void> => {
-    const { user, accessToken, refreshToken } = await this.authService.login(req.body);
+    const result = await this.authService.login(req.body);
+    if ('mustChangePassword' in result && result.mustChangePassword) {
+      sendSuccess(res, result, 'Password change required before login', 200);
+      return;
+    }
+
+    const { user, accessToken, refreshToken } = result as AuthServiceResult;
     setRefreshTokenCookie(res, refreshToken);
     sendSuccess(res, { user, accessToken }, 'Login successful', 200);
   };
+
+  forceChangePassword = async (req: Request, res: Response): Promise<void> => {
+    const { user, accessToken, refreshToken } = await this.authService.forceChangePassword(req.body);
+    setRefreshTokenCookie(res, refreshToken);
+    sendSuccess(res, { user, accessToken }, 'Password changed successfully. Welcome to WorkHub!', 200);
+  };
+
 
   refresh = async (req: Request, res: Response): Promise<void> => {
     const tokenName = config.cookie.refreshTokenName;

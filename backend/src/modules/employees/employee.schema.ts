@@ -210,4 +210,19 @@ export type EmployeeIdParam = z.infer<typeof employeeIdParamSchema>;
 export type EmployeeResponse = z.infer<typeof employeeResponseSchema>;
 export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;
 
+export const resendInviteSchema = z.object({
+  employeeId: z.string().uuid('Invalid employee ID format').optional(),
+  password: z
+    .string()
+    .min(6, 'Password must be at least 6 characters')
+    .optional(),
+});
+
+export type ResendInviteInput = z.infer<typeof resendInviteSchema>;
+export interface ResendInviteResponse {
+  email: string;
+  employeeId: string;
+}
+
+
 

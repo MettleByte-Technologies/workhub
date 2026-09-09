@@ -3,7 +3,15 @@ import jwt from 'jsonwebtoken';
 import config from '../../config/index';
 import { ConflictError, UnauthorizedError, ForbiddenError, NotFoundError, BadRequestError } from '../../shared/utils/errors';
 import type { IAuthRepository, DbCompany } from './auth.repository';
-import type { AdminSignupRequest, LoginRequest, UserResponse, ChangePasswordRequest, UpdateCompanyRequest, UserProfileResponse } from './auth.schema';
+import type {
+  AdminSignupRequest,
+  LoginRequest,
+  UserResponse,
+  ChangePasswordRequest,
+  ForceChangePasswordRequest,
+  UpdateCompanyRequest,
+  UserProfileResponse,
+} from './auth.schema';
 
 export interface AuthServiceResult {
   user: UserResponse;
@@ -11,9 +19,14 @@ export interface AuthServiceResult {
   refreshToken: string;
 }
 
+export type LoginServiceResult =
+  | AuthServiceResult
+  | { mustChangePassword: true; user: UserResponse };
+
 export interface IAuthService {
   signupAdmin(data: AdminSignupRequest): Promise<AuthServiceResult>;
-  login(data: LoginRequest): Promise<AuthServiceResult>;
+  login(data: LoginRequest): Promise<LoginServiceResult>;
+  forceChangePassword(data: ForceChangePasswordRequest): Promise<AuthServiceResult>;
   refreshAccessToken(refreshToken: string): Promise<AuthServiceResult>;
   changePassword(userId: string, data: ChangePasswordRequest): Promise<void>;
   getCompany(companyId: string): Promise<DbCompany>;
@@ -66,13 +79,14 @@ export class AuthService implements IAuthService {
         role: 'admin',
         status: 'active',
         onboardingCompleted: true,
+        mustChangePassword: false,
       },
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
   }
 
-  async login(data: LoginRequest): Promise<AuthServiceResult> {
+  async login(data: LoginRequest): Promise<LoginServiceResult> {
     // Retrieve user by email
     const dbUser = await this.authRepository.getUserByEmail(data.email);
     if (!dbUser) {
@@ -96,6 +110,25 @@ export class AuthService implements IAuthService {
       onboardingCompleted = await this.authRepository.getOnboardingStatus(dbUser.id);
     }
 
+    // If user must change password (e.g. newly invited employee), require password change first
+    if (dbUser.must_change_password) {
+      return {
+        mustChangePassword: true,
+        user: {
+          id: dbUser.id,
+          companyId: dbUser.company_id,
+          email: dbUser.email,
+          role: dbUser.role,
+          status: dbUser.status,
+          onboardingCompleted,
+          mustChangePassword: true,
+        },
+      };
+    }
+
+    // Update last login timestamp
+    await this.authRepository.updateLastLogin(dbUser.id);
+
     // Generate JWT access and refresh tokens
     const tokens = this.generateTokens({
       userId: dbUser.id,
@@ -111,11 +144,67 @@ export class AuthService implements IAuthService {
         role: dbUser.role,
         status: dbUser.status,
         onboardingCompleted,
+        mustChangePassword: false,
       },
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
   }
+
+  async forceChangePassword(data: ForceChangePasswordRequest): Promise<AuthServiceResult> {
+    const dbUser = await this.authRepository.getUserByEmail(data.email);
+    if (!dbUser) {
+      throw new NotFoundError('User not found');
+    }
+
+    const isPasswordValid = await bcrypt.compare(data.tempPassword, dbUser.password_hash);
+    if (!isPasswordValid) {
+      throw new UnauthorizedError('Invalid current/temporary password');
+    }
+
+    if (dbUser.status !== 'active') {
+      throw new ForbiddenError('Your account has been deactivated. Please contact your administrator.');
+    }
+
+    if (!dbUser.must_change_password) {
+      throw new BadRequestError('Password change is not required for this account.');
+    }
+
+    // Hash new password
+    const saltRounds = config.bcrypt.saltRounds;
+    const passwordHash = await bcrypt.hash(data.newPassword, saltRounds);
+
+    // Update in database
+    await this.authRepository.forceChangePassword(dbUser.id, passwordHash);
+
+    // Check onboarding status for employees
+    let onboardingCompleted = true;
+    if (dbUser.role === 'employee') {
+      onboardingCompleted = await this.authRepository.getOnboardingStatus(dbUser.id);
+    }
+
+    // Generate JWT access and refresh tokens
+    const tokens = this.generateTokens({
+      userId: dbUser.id,
+      companyId: dbUser.company_id,
+      role: dbUser.role,
+    });
+
+    return {
+      user: {
+        id: dbUser.id,
+        companyId: dbUser.company_id,
+        email: dbUser.email,
+        role: dbUser.role,
+        status: dbUser.status,
+        onboardingCompleted,
+        mustChangePassword: false,
+      },
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    };
+  }
+
 
   async refreshAccessToken(refreshToken: string): Promise<AuthServiceResult> {
     interface TokenPayload {

@@ -14,6 +14,8 @@ export interface Employee {
   employeeId: number | null
   panCard: string | null
   bankAccountNo: string | null
+  lastLoginAt?: string | null
+  mustChangePassword?: boolean
 }
 
 export interface InviteEmployeePayload {
@@ -61,6 +63,18 @@ export async function getEmployees(params?: GetEmployeesParams): Promise<{
 
 export async function inviteEmployee(payload: InviteEmployeePayload): Promise<void> {
   await apiClient.post("/employees/invite", payload)
+}
+
+export async function resendEmployeeInvite(
+  id: string,
+  payload?: { password?: string }
+): Promise<{ success: boolean; data: any; message: string }> {
+  const res = await apiClient.post<{
+    success: boolean
+    data: any
+    message: string
+  }>(`/employees/${id}/resend-invite`, payload || {})
+  return res.data
 }
 
 export async function getNextEmployeeId(): Promise<{ nextEmployeeId: number }> {

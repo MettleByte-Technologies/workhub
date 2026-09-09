@@ -8,6 +8,7 @@ export interface DbUser {
   password_hash: string;
   role: 'admin' | 'employee';
   status: 'active' | 'inactive';
+  must_change_password?: boolean;
 }
 
 export interface DbCompany {
@@ -55,6 +56,11 @@ export interface IAuthRepository {
     newPasswordHash: string,
     modifiedBy: string
   ): Promise<void>;
+  forceChangePassword(
+    userId: string,
+    newPasswordHash: string
+  ): Promise<void>;
+  updateLastLogin(userId: string): Promise<void>;
   getCompany(companyId: string): Promise<DbCompany | null>;
   updateCompany(
     companyId: string,
@@ -66,6 +72,7 @@ export interface IAuthRepository {
   ): Promise<void>;
   getCurrentUserProfile(userId: string): Promise<DbUserProfile | null>;
 }
+
 
 export class AuthRepository implements IAuthRepository {
   async signupAdmin(
@@ -142,6 +149,24 @@ export class AuthRepository implements IAuthRepository {
       'sp_update_password',
       [userId, newPasswordHash, modifiedBy],
       { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async forceChangePassword(
+    userId: string,
+    newPasswordHash: string
+  ): Promise<void> {
+    await callProcedure(
+      'sp_force_change_password',
+      [userId, newPasswordHash],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async updateLastLogin(userId: string): Promise<void> {
+    await pool.query(
+      'UPDATE app_user SET last_login_at = now() WHERE id = $1',
+      [userId]
     );
   }
 

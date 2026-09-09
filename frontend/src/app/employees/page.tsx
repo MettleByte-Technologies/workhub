@@ -60,6 +60,7 @@ import {
   useEmployees,
   useEmployeeDetails,
   useInviteEmployee,
+  useResendEmployeeInvite,
   useUpdateEmployee,
   useUpdateEmployeeStatus,
   useDeleteEmployee,
@@ -111,6 +112,9 @@ export default function EmployeesPage() {
 
   // --- Delete Mode States ---
   const [employeeToDelete, setEmployeeToDelete] = React.useState<Employee | null>(null)
+
+  // --- Resend Invite Mode States ---
+  const [employeeToResendInvite, setEmployeeToResendInvite] = React.useState<Employee | null>(null)
 
   // --- Status Toggle Mode States ---
   const [employeeToToggleStatus, setEmployeeToToggleStatus] = React.useState<{
@@ -175,6 +179,7 @@ export default function EmployeesPage() {
   }, [selectedComponentId, availableComponents])
 
   const inviteEmployeeMutation = useInviteEmployee()
+  const resendInviteMutation = useResendEmployeeInvite()
   const updateEmployeeMutation = useUpdateEmployee()
   const updateEmployeeStatusMutation = useUpdateEmployeeStatus()
   const deleteEmployeeMutation = useDeleteEmployee()
@@ -442,6 +447,21 @@ export default function EmployeesPage() {
     }
   }
 
+  const handleConfirmResendInvite = async () => {
+    if (!employeeToResendInvite) return
+    try {
+      await resendInviteMutation.mutateAsync({ id: employeeToResendInvite.id })
+      toast.success(`Invitation email resent to ${employeeToResendInvite.email} successfully!`)
+      setEmployeeToResendInvite(null)
+    } catch (error: any) {
+      console.error(error)
+      const message =
+        error?.response?.data?.message ||
+        (error instanceof Error ? error.message : "Failed to resend invitation")
+      toast.error(message)
+    }
+  }
+
   const handleConfirmDelete = async () => {
     if (!employeeToDelete) return
     try {
@@ -526,6 +546,7 @@ export default function EmployeesPage() {
                 sorting={sorting}
                 onSortingChange={setSorting}
                 onEdit={handleOpenEdit}
+                onResendInvite={setEmployeeToResendInvite}
                 onToggleStatus={handleToggleStatus}
                 onDelete={setEmployeeToDelete}
               />
@@ -547,6 +568,7 @@ export default function EmployeesPage() {
                 sorting={sorting}
                 onSortingChange={setSorting}
                 onEdit={handleOpenEdit}
+                onResendInvite={setEmployeeToResendInvite}
                 onToggleStatus={handleToggleStatus}
                 onDelete={setEmployeeToDelete}
               />
@@ -568,6 +590,7 @@ export default function EmployeesPage() {
                 sorting={sorting}
                 onSortingChange={setSorting}
                 onEdit={handleOpenEdit}
+                onResendInvite={setEmployeeToResendInvite}
                 onToggleStatus={handleToggleStatus}
                 onDelete={setEmployeeToDelete}
               />
@@ -986,6 +1009,42 @@ export default function EmployeesPage() {
                 : employeeToToggleStatus?.nextStatus === "inactive"
                 ? "Mark as Inactive"
                 : "Mark as Active"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Resend Invite Confirmation Modal */}
+      <Dialog
+        open={!!employeeToResendInvite}
+        onOpenChange={(open) => !open && setEmployeeToResendInvite(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Resend Employee Invitation</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to resend the invitation to{" "}
+              <strong>
+                {employeeToResendInvite?.firstName} {employeeToResendInvite?.lastName}
+              </strong>{" "}
+              ({employeeToResendInvite?.email})? A new temporary password will be generated and emailed to them.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="sm:justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEmployeeToResendInvite(null)}
+              disabled={resendInviteMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmResendInvite}
+              disabled={resendInviteMutation.isPending}
+            >
+              {resendInviteMutation.isPending ? "Sending..." : "Resend Invitation"}
             </Button>
           </DialogFooter>
         </DialogContent>

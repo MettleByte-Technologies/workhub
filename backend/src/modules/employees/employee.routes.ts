@@ -6,7 +6,16 @@ import { authenticate } from '../../shared/middleware/authenticate';
 import { requireRole } from '../../shared/middleware/authorize';
 import { validateRequest } from '../../shared/middleware/validate-request';
 import { asyncHandler } from '../../shared/utils/async-handler';
-import { inviteEmployeeSchema, completeOnboardingSchema, getEmployeesQuerySchema, employeeIdParamSchema, updateEmployeeRequestSchema, updateProfileRequestSchema, updateEmployeeStatusSchema } from './employee.schema';
+import {
+  inviteEmployeeSchema,
+  completeOnboardingSchema,
+  getEmployeesQuerySchema,
+  employeeIdParamSchema,
+  updateEmployeeRequestSchema,
+  updateProfileRequestSchema,
+  updateEmployeeStatusSchema,
+  resendInviteSchema,
+} from './employee.schema';
 
 const router = Router();
 
@@ -47,6 +56,27 @@ router.post(
   asyncHandler(employeeController.inviteEmployee)
 );
 
+// POST /api/employees/resend-invite - Resend invite to employee with payload (Admin only)
+router.post(
+  '/resend-invite',
+  authenticate,
+  requireRole('admin'),
+  validateRequest({ body: resendInviteSchema }),
+  asyncHandler(employeeController.resendInvite)
+);
+
+// POST /api/employees/:id/resend-invite - Resend invite to employee by ID (Admin only)
+router.post(
+  '/:id/resend-invite',
+  authenticate,
+  requireRole('admin'),
+  validateRequest({
+    params: employeeIdParamSchema,
+    body: resendInviteSchema,
+  }),
+  asyncHandler(employeeController.resendInvite)
+);
+
 // GET /api/employees/next-id - Get next suggested Employee ID (Admin only)
 router.get(
   '/next-id',
@@ -54,6 +84,7 @@ router.get(
   requireRole('admin'),
   asyncHandler(employeeController.getNextEmployeeId)
 );
+
 
 // POST /api/employees/onboard - Complete employee onboarding (Employee or Admin)
 router.post(

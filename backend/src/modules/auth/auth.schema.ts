@@ -23,6 +23,7 @@ export const userResponseSchema = z.object({
   role: z.enum(['admin', 'employee']),
   status: z.enum(['active', 'inactive']),
   onboardingCompleted: z.boolean(),
+  mustChangePassword: z.boolean().optional(),
 });
 
 export const userProfileResponseSchema = z.object({
@@ -40,7 +41,8 @@ export const userProfileResponseSchema = z.object({
 
 export const authResponseSchema = z.object({
   user: userResponseSchema,
-  accessToken: z.string(),
+  accessToken: z.string().optional(),
+  mustChangePassword: z.boolean().optional(),
 });
 
 export type AdminSignupRequest = z.infer<typeof adminSignupRequestSchema>;
@@ -65,6 +67,25 @@ export const changePasswordRequestSchema = z
   });
 
 export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
+
+export const forceChangePasswordRequestSchema = z
+  .object({
+    email: z.string().email('Invalid email address'),
+    tempPassword: z.string().min(1, 'Current/temporary password is required'),
+    newPassword: z.string().min(6, 'New password must be at least 6 characters'),
+    confirmPassword: z.string().min(1, 'Confirm password is required'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  })
+  .refine((data) => data.newPassword !== data.tempPassword, {
+    message: 'New password should not be the same as the temporary password',
+    path: ['newPassword'],
+  });
+
+export type ForceChangePasswordRequest = z.infer<typeof forceChangePasswordRequestSchema>;
+
 
 export const updateCompanyRequestSchema = z.object({
   name: z.string().min(2, 'Company name must be at least 2 characters'),

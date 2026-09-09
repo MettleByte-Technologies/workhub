@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { sendSuccess } from '../../shared/utils/response';
-import { UnauthorizedError } from '../../shared/utils/errors';
+import { UnauthorizedError, BadRequestError } from '../../shared/utils/errors';
 import type { IEmployeeService } from './employee.service';
 import { EmployeeMapper } from './employee.mapper';
 
@@ -22,6 +22,35 @@ export class EmployeeController {
       201
     );
   };
+
+  resendInvite = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+
+    const { companyId, role, id: userId } = req.user;
+    const employeeId = req.params.id || req.body?.employeeId;
+
+    if (!employeeId) {
+      throw new BadRequestError('Employee ID is required');
+    }
+
+    const result = await this.employeeService.resendInvite(
+      employeeId,
+      companyId,
+      role,
+      userId,
+      req.body
+    );
+
+    sendSuccess(
+      res,
+      result,
+      'Employee invitation resent successfully.',
+      200
+    );
+  };
+
 
   completeOnboarding = async (req: Request, res: Response): Promise<void> => {
     if (!req.user) {

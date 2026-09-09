@@ -35,6 +35,7 @@ export interface ITaskRepository {
   getTaskById(id: string): Promise<DbTaskRow | null>;
 
   getTasks(
+    companyId: string,
     projectId: string | null,
     status: string | null,
     priority: string | null,
@@ -73,6 +74,8 @@ export interface ITaskRepository {
   updateTaskStatus(taskId: string, status: string, modifiedBy: string): Promise<void>;
 
   getProjectCompanyId(projectId: string): Promise<string | null>;
+
+  getProjectDetails(projectId: string): Promise<{ id: string; name: string; company_id: string } | null>;
 
   getEmployeeByUserId(userId: string): Promise<{ id: string; company_id: string } | null>;
 
@@ -144,6 +147,7 @@ export class TaskRepository implements ITaskRepository {
   }
 
   async getTasks(
+    companyId: string,
     projectId: string | null,
     status: string | null,
     priority: string | null,
@@ -158,7 +162,7 @@ export class TaskRepository implements ITaskRepository {
   ): Promise<DbTaskListRow[]> {
     return await callProcedure<DbTaskListRow>(
       'sp_get_tasks',
-      [projectId, status, priority, assigneeId, fromDate, toDate, search, sortBy, sortOrder, limit, offset],
+      [companyId, projectId, status, priority, assigneeId, fromDate, toDate, search, sortBy, sortOrder, limit, offset],
       { type: 'function' }
     );
   }
@@ -245,6 +249,14 @@ export class TaskRepository implements ITaskRepository {
       [projectId]
     );
     return result.rows[0]?.company_id || null;
+  }
+
+  async getProjectDetails(projectId: string): Promise<{ id: string; name: string; company_id: string } | null> {
+    const result = await pool.query(
+      'SELECT id, name, company_id FROM project WHERE id = $1 AND is_deleted = false',
+      [projectId]
+    );
+    return result.rows[0] || null;
   }
 
   async getEmployeeByUserId(userId: string): Promise<{ id: string; company_id: string } | null> {

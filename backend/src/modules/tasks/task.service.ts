@@ -1,4 +1,5 @@
 import { NotFoundError, ForbiddenError } from '../../shared/utils/errors';
+import { sendTaskAssignmentEmail } from '../../shared/utils/email';
 import type { ITaskRepository } from './task.repository';
 import {
   mapTaskRow,
@@ -31,7 +32,7 @@ export interface ITaskService {
   updateTask(id: string, data: UpdateTaskRequest, userId: string): Promise<void>;
   deleteTask(id: string, userId: string): Promise<void>;
   getTaskById(id: string): Promise<TaskResponse>;
-  getTasks(query: TaskQuery): Promise<{ tasks: TaskListResponse[]; total: number; limit: number; offset: number }>;
+  getTasks(companyId: string, query: TaskQuery): Promise<{ tasks: TaskListResponse[]; total: number; limit: number; offset: number }>;
   addTaskAssignee(taskId: string, data: AddTaskAssigneeRequest, userId: string): Promise<void>;
   removeTaskAssignee(taskId: string, employeeId: string, userId: string): Promise<void>;
   updateTaskAssignees(taskId: string, data: UpdateTaskAssigneesRequest, userId: string): Promise<void>;
@@ -54,11 +55,11 @@ export class TaskService implements ITaskService {
     role: 'admin' | 'employee',
     companyId: string
   ): Promise<{ id: string }> {
-    const projCompanyId = await this.repository.getProjectCompanyId(data.projectId);
-    if (!projCompanyId) {
+    const project = await this.repository.getProjectDetails(data.projectId);
+    if (!project) {
       throw new NotFoundError('Project not found');
     }
-    if (projCompanyId !== companyId) {
+    if (project.company_id !== companyId) {
       throw new ForbiddenError('Access denied: Project belongs to a different company');
     }
 
@@ -82,7 +83,56 @@ export class TaskService implements ITaskService {
       userId,
       data.assigneeIds || null
     );
+
+    // If assignees were assigned, send notification email to each assignee
+    if (data.assigneeIds && data.assigneeIds.length > 0) {
+      this.sendTaskAssignmentNotifications(id, project.name).catch((err) => {
+        console.error('❌ Failed to send task assignment notification emails:', err);
+      });
+    }
+
     return { id };
+  }
+
+  private async sendTaskAssignmentNotifications(
+    taskId: string,
+    projectName: string
+  ): Promise<void> {
+    try {
+      const task = await this.getTaskById(taskId);
+      if (!task || !task.assignees || task.assignees.length === 0) {
+        return;
+      }
+
+      const emailPromises = task.assignees.map(async (assignee) => {
+        if (!assignee.email) {
+          console.warn(`⚠️ Skipping task assignment email for assignee ${assignee.employeeId}: No email found`);
+          return;
+        }
+
+        const employeeName = [assignee.firstName, assignee.lastName]
+          .filter(Boolean)
+          .join(' ')
+          .trim() || 'Team Member';
+
+        try {
+          await sendTaskAssignmentEmail({
+            toEmail: assignee.email,
+            employeeName,
+            projectName,
+            taskName: task.name,
+            dueDate: task.dueDate,
+            description: task.description,
+          });
+        } catch (emailErr) {
+          console.error(`❌ Error sending task assignment email to ${assignee.email}:`, emailErr);
+        }
+      });
+
+      await Promise.allSettled(emailPromises);
+    } catch (error) {
+      console.error(`❌ Failed to retrieve task ${taskId} details for assignment emails:`, error);
+    }
   }
 
   async updateTask(
@@ -114,6 +164,7 @@ export class TaskService implements ITaskService {
   }
 
   async getTasks(
+    companyId: string,
     query: TaskQuery
   ): Promise<{ tasks: TaskListResponse[]; total: number; limit: number; offset: number }> {
     let dbSortBy: string | null = null;
@@ -129,6 +180,7 @@ export class TaskService implements ITaskService {
     }
 
     const rows = await this.repository.getTasks(
+      companyId,
       query.projectId || null,
       query.status || null,
       query.priority || null,
