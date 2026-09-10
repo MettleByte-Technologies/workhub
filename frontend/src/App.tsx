@@ -12,6 +12,7 @@ import WorkLogsPage from "@/app/work-logs/page"
 import ProjectsPage from "@/app/projects/page"
 import TasksPage from "@/app/tasks/page"
 import SettingsPage from "@/app/settings/page"
+import EmployeeProfilePage from "@/app/employees/employee-profile-page"
 
 // ------------------------------------------------------------------
 // Route guard layout components
@@ -95,6 +96,8 @@ const router = createBrowserRouter([
           { index: true, element: <Navigate to="/dashboard" replace /> },
           { path: "dashboard", element: <DashboardHome /> },
           { path: "employees", element: <EmployeesPage /> },
+          { path: "employees/:id", element: <EmployeeProfilePage /> },
+          { path: "employees/:id/*", element: <EmployeeProfilePage /> },
           { path: "payroll/*", element: <PayrollPage /> },
           { path: "holidays", element: <HolidaysPage /> },
           { path: "leave", element: <LeavesPage /> },

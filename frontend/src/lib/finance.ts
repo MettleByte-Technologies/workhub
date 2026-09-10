@@ -114,6 +114,8 @@ export async function deleteEmployeeDeduction(id: string): Promise<void> {
 }
 
 export interface PayrollReportResponse {
+  year?: number
+  month?: number
   company: {
     debitAccountNumber: string
     transactionType: string

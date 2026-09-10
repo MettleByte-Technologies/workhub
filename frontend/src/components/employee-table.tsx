@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useNavigate } from "react-router-dom"
 import {
   flexRender,
   getCoreRowModel,
@@ -45,6 +46,7 @@ export function EmployeeTable({
   sorting,
   onSortingChange,
   onEdit,
+  onViewProfile,
   onResendInvite,
   onToggleStatus,
   onDelete,
@@ -56,10 +58,12 @@ export function EmployeeTable({
   sorting: SortingState
   onSortingChange: React.Dispatch<React.SetStateAction<SortingState>>
   onEdit?: (employee: Employee) => void
+  onViewProfile?: (employee: Employee) => void
   onResendInvite?: (employee: Employee) => void
   onToggleStatus?: (employee: Employee, nextStatus: "active" | "inactive") => void
   onDelete?: (employee: Employee) => void
 }) {
+  const navigate = useNavigate()
   const columns = React.useMemo<ColumnDef<Employee>[]>(() => [
     {
       id: "select",
@@ -237,7 +241,11 @@ export function EmployeeTable({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-40">
-              <DropdownMenuItem>View profile</DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => (onViewProfile ? onViewProfile(emp) : navigate(`/employees/${emp.id}`))}
+              >
+                View profile
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onEdit?.(emp)}>Edit details</DropdownMenuItem>
               {canResendInvite && (
                 <DropdownMenuItem onClick={() => onResendInvite?.(emp)}>

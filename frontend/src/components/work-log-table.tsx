@@ -46,6 +46,9 @@ export function WorkLogTable({
   sorting,
   onSortingChange,
   isAdmin,
+  showEmployeeColumn = isAdmin,
+  disablePadding = false,
+  hideViewOptions = false,
   onView,
   onEdit,
   onDelete,
@@ -61,6 +64,9 @@ export function WorkLogTable({
   sorting: SortingState
   onSortingChange: React.Dispatch<React.SetStateAction<SortingState>>
   isAdmin: boolean
+  showEmployeeColumn?: boolean
+  disablePadding?: boolean
+  hideViewOptions?: boolean
   onView: (log: WorkLog) => void
   onEdit?: (log: WorkLog) => void
   onDelete?: (log: WorkLog) => void
@@ -99,7 +105,7 @@ export function WorkLogTable({
       },
     ]
 
-    if (isAdmin) {
+    if (showEmployeeColumn) {
       cols.push({
         accessorKey: "employee",
         header: ({ column }) => (
@@ -232,11 +238,11 @@ export function WorkLogTable({
               <DropdownMenuItem onClick={() => onView(log)}>
                 View details
               </DropdownMenuItem>
-              {isPending && (
+              {isAdmin ? (
                 <>
-                  <DropdownMenuSeparator />
-                  {isAdmin ? (
+                  {isPending && (
                     <>
+                      <DropdownMenuSeparator />
                       <DropdownMenuItem onClick={() => onApprove?.(log)}>
                         Approve
                       </DropdownMenuItem>
@@ -247,20 +253,30 @@ export function WorkLogTable({
                         Reject
                       </DropdownMenuItem>
                     </>
-                  ) : (
-                    <>
-                      <DropdownMenuItem onClick={() => onEdit?.(log)}>
-                        Edit
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() => onDelete?.(log)}
-                      >
-                        Delete
-                      </DropdownMenuItem>
-                    </>
                   )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => onDelete?.(log)}
+                  >
+                    Delete
+                  </DropdownMenuItem>
                 </>
+              ) : (
+                isPending && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => onEdit?.(log)}>
+                      Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => onDelete?.(log)}
+                    >
+                      Delete
+                    </DropdownMenuItem>
+                  </>
+                )
               )}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -294,13 +310,17 @@ export function WorkLogTable({
     getCoreRowModel: getCoreRowModel(),
   })
 
+  const padClass = disablePadding ? "px-0" : "px-4 lg:px-6"
+
   return (
     <div className="w-full flex flex-col gap-4 min-w-0 overflow-hidden">
-      <div className="flex items-center justify-end px-4 lg:px-6">
-        <DataTableViewOptions table={table} />
-      </div>
+      {!hideViewOptions && (
+        <div className={`flex items-center justify-end ${padClass}`}>
+          <DataTableViewOptions table={table} />
+        </div>
+      )}
 
-      <div className="flex flex-col gap-4 px-4 lg:px-6 min-w-0">
+      <div className={`flex flex-col gap-4 ${padClass} min-w-0`}>
         <div className="overflow-x-auto overflow-y-hidden rounded-lg border bg-background min-w-0">
           <Table className="min-w-full">
             <TableHeader className="sticky top-0 z-10 bg-muted">

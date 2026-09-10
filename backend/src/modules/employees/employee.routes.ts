@@ -15,6 +15,7 @@ import {
   updateProfileRequestSchema,
   updateEmployeeStatusSchema,
   resendInviteSchema,
+  employeeDashboardStatsQuerySchema,
 } from './employee.schema';
 
 const router = Router();
@@ -92,6 +93,17 @@ router.post(
   authenticate,
   validateRequest({ body: completeOnboardingSchema }),
   asyncHandler(employeeController.completeOnboarding)
+);
+
+// GET /api/employees/:id/dashboard-stats - Retrieve dashboard quick stats (Admin or Employee owner)
+router.get(
+  '/:id/dashboard-stats',
+  authenticate,
+  validateRequest({
+    params: employeeIdParamSchema,
+    query: employeeDashboardStatsQuerySchema,
+  }),
+  asyncHandler(employeeController.getEmployeeDashboardStats)
 );
 
 // GET /api/employees/:id - Retrieve employee by ID (Admin or Employee owner)

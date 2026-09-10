@@ -46,6 +46,9 @@ export function LeaveTable({
   sorting,
   onSortingChange,
   isAdmin,
+  showEmployeeColumn = isAdmin,
+  disablePadding = false,
+  hideViewOptions = false,
   onEdit,
   onDelete,
   onApprove,
@@ -60,6 +63,9 @@ export function LeaveTable({
   sorting: SortingState
   onSortingChange: React.Dispatch<React.SetStateAction<SortingState>>
   isAdmin: boolean
+  showEmployeeColumn?: boolean
+  disablePadding?: boolean
+  hideViewOptions?: boolean
   onEdit?: (leave: Leave) => void
   onDelete?: (leave: Leave) => void
   onApprove?: (leave: Leave) => void
@@ -97,8 +103,8 @@ export function LeaveTable({
       },
     ]
 
-    // Only show Employee column for Admins
-    if (isAdmin) {
+    // Only show Employee column if showEmployeeColumn is true
+    if (showEmployeeColumn) {
       cols.push({
         accessorKey: "employee",
         header: ({ column }) => (
@@ -300,13 +306,17 @@ export function LeaveTable({
     getCoreRowModel: getCoreRowModel(),
   })
 
+  const padClass = disablePadding ? "px-0" : "px-4 lg:px-6"
+
   return (
     <div className="w-full flex flex-col gap-4 min-w-0 overflow-hidden">
-      <div className="flex items-center justify-end px-4 lg:px-6">
-        <DataTableViewOptions table={table} />
-      </div>
+      {!hideViewOptions && (
+        <div className={`flex items-center justify-end ${padClass}`}>
+          <DataTableViewOptions table={table} />
+        </div>
+      )}
 
-      <div className="flex flex-col gap-4 px-4 lg:px-6 min-w-0">
+      <div className={`flex flex-col gap-4 ${padClass} min-w-0`}>
         <div className="overflow-hidden rounded-lg border bg-background min-w-0">
           <Table>
             <TableHeader className="sticky top-0 z-10 bg-muted">

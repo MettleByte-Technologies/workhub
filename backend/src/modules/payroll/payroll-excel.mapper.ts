@@ -16,7 +16,7 @@ export const payrollExcelColumns: ExcelColumn[] = [
   { header: 'Payment Narration', key: 'paymentNarration', width: 28 },
 ];
 
-export function mapPayrollToExcelRows(data: PayrollPreviewResponse) {
+export function mapPayrollToExcelRows(data: PayrollPreviewResponse, year?: number, month?: number) {
   const codeMap: Record<string, string> = {
     NEFT: 'N',
     IMPS: 'IMPS',
@@ -25,15 +25,14 @@ export function mapPayrollToExcelRows(data: PayrollPreviewResponse) {
   };
   const transCode = codeMap[data.company.transactionType] || data.company.transactionType;
 
-  const [yearStr, monthStr] = (data.company.valueDate || '').split('-');
-  const year = yearStr || new Date().getFullYear().toString();
-  const monthInt = Number(monthStr || '1');
+  const targetYear = year ?? data.year ?? new Date().getFullYear();
+  const targetMonth = month ?? data.month ?? (new Date().getMonth() + 1);
   const monthsShort = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
   ];
-  const monthShort = monthsShort[monthInt - 1] || 'Aug';
-  const shortenedNarration = `Salary ${monthShort} ${year}`;
+  const monthShort = monthsShort[targetMonth - 1] || 'Jan';
+  const shortenedNarration = `Salary ${monthShort} ${targetYear}`;
 
   return data.employees.map((emp) => ({
     transactionType: transCode,

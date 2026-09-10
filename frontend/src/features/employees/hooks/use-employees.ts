@@ -7,8 +7,10 @@ import {
   updateEmployee,
   updateEmployeeStatus,
   deleteEmployee,
+  getEmployeeDashboardStats,
   type Employee,
   type InviteEmployeePayload,
+  type EmployeeDashboardStats,
 } from "@/lib/employees"
 import { type GetEmployeesParams } from "@/lib/employees"
 
@@ -102,6 +104,18 @@ export function useResendEmployeeInvite() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["employees"] })
     },
+  })
+}
+
+export function useEmployeeDashboardStats(
+  id: string | null,
+  params?: { year?: number; month?: number },
+  options?: { enabled?: boolean }
+) {
+  return useQuery<EmployeeDashboardStats>({
+    queryKey: ["employee-dashboard-stats", id, params],
+    queryFn: () => getEmployeeDashboardStats(id!, params),
+    enabled: !!id && (options?.enabled ?? true),
   })
 }
 

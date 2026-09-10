@@ -1,10 +1,20 @@
 import type { Request, Response } from 'express';
 import { sendSuccess } from '../../shared/utils/response';
-import { UnauthorizedError, BadRequestError } from '../../shared/utils/errors';
+import { UnauthorizedError } from '../../shared/utils/errors';
 import type { IEmployeeService } from './employee.service';
-import { EmployeeMapper } from './employee.mapper';
+import type {
+  InviteEmployeeInput,
+  CompleteOnboardingInput,
+  GetEmployeesQuery,
+  UpdateEmployeeRequest,
+  UpdateProfileRequest,
+  UpdateEmployeeStatusInput,
+  ResendInviteInput,
+  EmployeeDashboardStatsQuery,
+} from './employee.schema';
 
 export class EmployeeController {
+  
   constructor(private readonly employeeService: IEmployeeService) {}
 
   inviteEmployee = async (req: Request, res: Response): Promise<void> => {
@@ -13,7 +23,8 @@ export class EmployeeController {
     }
 
     const { companyId, id: userId } = req.user;
-    const result = await this.employeeService.inviteEmployee(companyId, userId, req.body);
+    const body = req.body as InviteEmployeeInput;
+    const result = await this.employeeService.inviteEmployee(companyId, userId, body);
 
     sendSuccess(
       res,
@@ -30,17 +41,14 @@ export class EmployeeController {
 
     const { companyId, role, id: userId } = req.user;
     const employeeId = req.params.id || req.body?.employeeId;
-
-    if (!employeeId) {
-      throw new BadRequestError('Employee ID is required');
-    }
+    const body = req.body as ResendInviteInput | undefined;
 
     const result = await this.employeeService.resendInvite(
       employeeId,
       companyId,
       role,
       userId,
-      req.body
+      body
     );
 
     sendSuccess(
@@ -51,14 +59,14 @@ export class EmployeeController {
     );
   };
 
-
   completeOnboarding = async (req: Request, res: Response): Promise<void> => {
     if (!req.user) {
       throw new UnauthorizedError('User context is missing');
     }
 
     const { id: userId, role, companyId } = req.user;
-    await this.employeeService.completeOnboarding(userId, role, companyId, req.body);
+    const body = req.body as CompleteOnboardingInput;
+    await this.employeeService.completeOnboarding(userId, role, companyId, body);
 
     sendSuccess(
       res,
@@ -74,17 +82,9 @@ export class EmployeeController {
     }
 
     const { companyId } = req.user;
-    const { status, limit, offset, search, sortBy, sortOrder } = req.query as any;
+    const query = req.query as unknown as GetEmployeesQuery;
 
-    const result = await this.employeeService.getEmployees(
-      companyId,
-      status,
-      search,
-      sortBy,
-      sortOrder,
-      limit,
-      offset
-    );
+    const result = await this.employeeService.getEmployees(companyId, query);
 
     sendSuccess(
       res,
@@ -116,7 +116,8 @@ export class EmployeeController {
     }
 
     const { id: userId } = req.user;
-    const result = await this.employeeService.updateEmployeeProfile(userId, req.body);
+    const body = req.body as UpdateProfileRequest;
+    const result = await this.employeeService.updateEmployeeProfile(userId, body);
 
     sendSuccess(
       res,
@@ -134,14 +135,12 @@ export class EmployeeController {
     const { companyId, role, id: userId } = req.user;
     const { id: employeeId } = req.params;
 
-    const employee = await this.employeeService.getEmployeeById(
+    const data = await this.employeeService.getEmployeeById(
       employeeId,
       companyId,
       role,
       userId
     );
-
-    const data = EmployeeMapper.toResponseDTO(employee);
 
     sendSuccess(res, data, 'Employee details retrieved successfully.', 200);
   };
@@ -153,16 +152,15 @@ export class EmployeeController {
 
     const { companyId, role, id: userId } = req.user;
     const { id: employeeId } = req.params;
+    const body = req.body as UpdateEmployeeRequest;
 
-    const employee = await this.employeeService.updateEmployee(
+    const data = await this.employeeService.updateEmployee(
       employeeId,
       companyId,
       role,
       userId,
-      req.body
+      body
     );
-
-    const data = EmployeeMapper.toResponseDTO(employee);
 
     sendSuccess(res, data, 'Employee updated successfully.', 200);
   };
@@ -174,7 +172,7 @@ export class EmployeeController {
 
     const { companyId, role, id: userId } = req.user;
     const { id: employeeId } = req.params;
-    const { status } = req.body;
+    const { status } = req.body as UpdateEmployeeStatusInput;
 
     await this.employeeService.updateEmployeeStatus(
       employeeId,
@@ -209,5 +207,25 @@ export class EmployeeController {
     const result = await this.employeeService.getNextEmployeeId(companyId);
 
     sendSuccess(res, result, 'Next employee ID fetched successfully.', 200);
+  };
+
+  getEmployeeDashboardStats = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+
+    const { companyId, role, id: userId } = req.user;
+    const { id: employeeId } = req.params;
+    const query = req.query as unknown as EmployeeDashboardStatsQuery;
+
+    const result = await this.employeeService.getEmployeeDashboardStats(
+      employeeId,
+      companyId,
+      role,
+      userId,
+      query
+    );
+
+    sendSuccess(res, result, 'Employee dashboard stats retrieved successfully.', 200);
   };
 }

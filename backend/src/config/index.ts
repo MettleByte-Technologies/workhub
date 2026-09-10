@@ -24,6 +24,8 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional().or(z.literal('')),
   SMTP_PASS: z.string().optional().or(z.literal('')),
   SMTP_FROM: z.string().default('WorkHub <no-reply@workhub.com>'),
+  RESEND_API_KEY: z.string().optional().or(z.literal('')),
+  RESEND_FROM: z.string().optional().or(z.literal('')),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -61,11 +63,12 @@ export const config = {
     sameSite: 'strict' as const,
   },
   mail: {
+    resendApiKey: parsed.data.RESEND_API_KEY || null,
     host: parsed.data.SMTP_HOST || null,
     port: parsed.data.SMTP_PORT,
     user: parsed.data.SMTP_USER || null,
     pass: parsed.data.SMTP_PASS || null,
-    from: parsed.data.SMTP_FROM,
+    from: parsed.data.RESEND_FROM || parsed.data.SMTP_FROM,
   },
 } as const;
 

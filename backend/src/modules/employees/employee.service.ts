@@ -2,16 +2,26 @@ import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import config from '../../config/index';
 import { ConflictError, ForbiddenError, NotFoundError, BadRequestError } from '../../shared/utils/errors';
-import type { IEmployeeRepository, DbEmployeeProfile, DbEmployeeDetail } from './employee.repository';
+import type { IEmployeeRepository } from './employee.repository';
+import type { IAuthRepository } from '../auth/auth.repository';
+import { AuthRepository } from '../auth/auth.repository';
+import { EmployeeMapper } from './employee.mapper';
 import type {
   InviteEmployeeInput,
   CompleteOnboardingInput,
+  GetEmployeesQuery,
   UpdateEmployeeRequest,
   UpdateProfileRequest,
   ResendInviteInput,
+  EmployeeDashboardStatsQuery,
+  InviteEmployeeResponse,
   ResendInviteResponse,
+  GetEmployeesResponse,
+  EmployeeProfileResponse,
+  EmployeeResponse,
+  NextEmployeeIdResponse,
+  EmployeeDashboardStatsResponse,
 } from './employee.schema';
-import { AuthRepository } from '../auth/auth.repository';
 import { sendInvitationEmail } from '../../shared/utils/email';
 
 export interface IEmployeeService {
@@ -19,7 +29,7 @@ export interface IEmployeeService {
     companyId: string,
     createdBy: string,
     data: InviteEmployeeInput
-  ): Promise<{ userId: string; employeeId: string }>;
+  ): Promise<InviteEmployeeResponse>;
 
   resendInvite(
     employeeId: string,
@@ -28,7 +38,6 @@ export interface IEmployeeService {
     modifiedBy: string,
     data?: ResendInviteInput
   ): Promise<ResendInviteResponse>;
-
 
   completeOnboarding(
     modifiedBy: string,
@@ -39,32 +48,26 @@ export interface IEmployeeService {
 
   getEmployees(
     companyId: string,
-    status: 'active' | 'inactive' | undefined,
-    search: string | undefined,
-    sortBy: string | undefined,
-    sortOrder: 'asc' | 'desc' | undefined,
-    limit: number,
-    offset: number
-  ): Promise<{
-    employees: any[];
-    total: number;
-    limit: number;
-    offset: number;
-  }>;
+    query: GetEmployeesQuery
+  ): Promise<GetEmployeesResponse>;
 
-  getEmployeeProfile(userId: string, companyId?: string, role?: string): Promise<DbEmployeeProfile>;
+  getEmployeeProfile(
+    userId: string,
+    companyId?: string,
+    role?: string
+  ): Promise<EmployeeProfileResponse>;
 
   updateEmployeeProfile(
     userId: string,
     data: UpdateProfileRequest
-  ): Promise<DbEmployeeProfile>;
+  ): Promise<EmployeeProfileResponse>;
 
   getEmployeeById(
     employeeId: string,
     companyId: string,
     role: 'admin' | 'employee',
     reqUserId: string
-  ): Promise<DbEmployeeDetail>;
+  ): Promise<EmployeeResponse>;
 
   updateEmployee(
     employeeId: string,
@@ -72,7 +75,7 @@ export interface IEmployeeService {
     role: 'admin' | 'employee',
     reqUserId: string,
     data: UpdateEmployeeRequest
-  ): Promise<DbEmployeeDetail>;
+  ): Promise<EmployeeResponse>;
 
   updateEmployeeStatus(
     employeeId: string,
@@ -89,19 +92,28 @@ export interface IEmployeeService {
     reqUserId: string
   ): Promise<void>;
 
-  getNextEmployeeId(companyId: string): Promise<{ nextEmployeeId: number }>;
+  getNextEmployeeId(companyId: string): Promise<NextEmployeeIdResponse>;
+
+  getEmployeeDashboardStats(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string,
+    query?: EmployeeDashboardStatsQuery
+  ): Promise<EmployeeDashboardStatsResponse>;
 }
 
 export class EmployeeService implements IEmployeeService {
-  private readonly authRepository = new AuthRepository();
-
-  constructor(private readonly employeeRepository: IEmployeeRepository) {}
+  constructor(
+    private readonly employeeRepository: IEmployeeRepository,
+    private readonly authRepository: IAuthRepository = new AuthRepository()
+  ) { }
 
   async inviteEmployee(
     companyId: string,
     createdBy: string,
     data: InviteEmployeeInput
-  ): Promise<{ userId: string; employeeId: string }> {
+  ): Promise<InviteEmployeeResponse> {
     const existingUser = await this.authRepository.getUserByEmail(data.email);
     if (existingUser) {
       throw new ConflictError('An account with this email address already exists');
@@ -110,33 +122,34 @@ export class EmployeeService implements IEmployeeService {
     const saltRounds = config.bcrypt.saltRounds;
     const passwordHash = await bcrypt.hash(data.password, saltRounds);
 
-    let inviteResult;
+    let inviteResult: { userId: string; employeeId: string };
     try {
-      inviteResult = await this.employeeRepository.inviteEmployee(
+      inviteResult = await this.employeeRepository.inviteEmployee({
         companyId,
-        data.email,
+        email: data.email,
         passwordHash,
-        data.firstName,
-        data.lastName,
-        data.designation,
-        data.joiningDate,
-        data.employeeId ? Number(data.employeeId) : null,
-        data.panCard,
-        data.bankAccountNo,
-        data.components || null,
-        createdBy
-      );
-    } catch (err: any) {
-      if (err.code === '23505' || err.message?.includes('already assigned to another employee')) {
-        throw new ConflictError(err.message || 'Employee ID is already assigned to another employee');
+        firstName: data.firstName,
+        lastName: data.lastName,
+        designation: data.designation,
+        joiningDate: data.joiningDate,
+        employeeId: data.employeeId ? Number(data.employeeId) : null,
+        panCard: data.panCard,
+        bankAccountNo: data.bankAccountNo,
+        components: data.components || null,
+        createdBy,
+      });
+    } catch (err: unknown) {
+      const dbError = err as { code?: string; message?: string };
+      if (dbError.code === '23505' || dbError.message?.includes('already assigned to another employee')) {
+        throw new ConflictError(dbError.message || 'Employee ID is already assigned to another employee');
       }
       throw err;
     }
 
-    const companyName = await this.employeeRepository.getCompanyName(companyId) || 'WorkHub';
+    const companyName = (await this.employeeRepository.getCompanyName(companyId)) || 'WorkHub';
 
     sendInvitationEmail(data.email, data.password, companyName).catch((err) => {
-      console.error('❌ Failed to trigger async invite email:', err);
+      console.error('Failed to trigger async invite email:', err);
     });
 
     return inviteResult;
@@ -153,92 +166,69 @@ export class EmployeeService implements IEmployeeService {
       throw new NotFoundError('Employee not found');
     }
 
-    if (userRole === 'employee') {
-      if (employee.user_id !== modifiedBy) {
-        throw new ForbiddenError('You do not have permission to perform onboarding for this employee');
-      }
-    } else if (userRole === 'admin') {
-      if (employee.company_id !== userCompanyId) {
-        throw new ForbiddenError('You can only onboard employees within your own company');
-      }
+    if (userRole === 'employee' && employee.user_id !== modifiedBy) {
+      throw new ForbiddenError('You do not have permission to perform onboarding for this employee');
+    } else if (userRole === 'admin' && employee.company_id !== userCompanyId) {
+      throw new ForbiddenError('You can only onboard employees within your own company');
     }
 
-    await this.employeeRepository.completeOnboarding(
-      data.employeeId,
-      data.bankAccountNo,
-      data.ifscCode,
-      data.bankCustomerRefNo,
-      data.dateOfBirth,
-      data.phoneNumber,
-      data.photoUrl || null,
-      data.beneficiaryName || null,
-      data.beneficiaryEmail || null,
-      data.beneficiaryMobile || null,
-      modifiedBy
-    );
+    await this.employeeRepository.completeOnboarding({
+      employeeId: data.employeeId,
+      bankAccountNo: data.bankAccountNo,
+      ifscCode: data.ifscCode,
+      bankCustomerRefNo: data.bankCustomerRefNo,
+      dateOfBirth: data.dateOfBirth,
+      phoneNumber: data.phoneNumber,
+      photoUrl: data.photoUrl || null,
+      beneficiaryName: data.beneficiaryName || null,
+      beneficiaryEmail: data.beneficiaryEmail || null,
+      beneficiaryMobile: data.beneficiaryMobile || null,
+      modifiedBy,
+    });
   }
 
   async getEmployees(
     companyId: string,
-    status: 'active' | 'inactive' | undefined,
-    search: string | undefined,
-    sortBy: string | undefined,
-    sortOrder: 'asc' | 'desc' | undefined,
-    limit: number,
-    offset: number
-  ): Promise<{
-    employees: any[];
-    total: number;
-    limit: number;
-    offset: number;
-  }> {
-    let dbSortBy: string | null = null;
-    if (sortBy) {
-      const mapping: Record<string, string> = {
-        firstName: 'first_name',
-        email: 'email',
-        designation: 'designation',
-        joiningDate: 'joining_date',
-        salary: 'salary',
-        status: 'status',
-      };
-      dbSortBy = mapping[sortBy] || null;
-    }
+    query: GetEmployeesQuery
+  ): Promise<GetEmployeesResponse> {
+    const sortFieldMapping: Record<string, string> = {
+      firstName: 'first_name',
+      email: 'email',
+      designation: 'designation',
+      joiningDate: 'joining_date',
+      salary: 'salary',
+      status: 'status',
+      employeeId: 'employee_id',
+    };
 
-    const list = await this.employeeRepository.getEmployeesByCompany(
+    const dbSortBy = query.sortBy ? sortFieldMapping[query.sortBy] || null : null;
+
+    const list = await this.employeeRepository.getEmployeesByCompany({
       companyId,
-      status || null,
-      search || null,
-      dbSortBy,
-      sortOrder || null,
-      limit,
-      offset
-    );
+      status: query.status || null,
+      search: query.search || null,
+      sortBy: dbSortBy,
+      sortOrder: query.sortOrder || null,
+      limit: query.limit,
+      offset: query.offset,
+    });
 
     const total = list.length > 0 ? parseInt(list[0].total_count, 10) : 0;
+    const employees = list.map((item) => EmployeeMapper.toListItemDTO(item));
 
-    const employees = list.map((item) => ({
-      id: item.id,
-      userId: item.user_id,
-      firstName: item.first_name,
-      lastName: item.last_name,
-      email: item.email,
-      designation: item.designation,
-      joiningDate: item.joining_date,
-      salary: item.salary ? parseFloat(item.salary.toString()) : null,
-      status: item.status,
-      onboardingCompleted: item.onboarding_completed,
-      employeeId: item.employee_id,
-      panCard: item.pan_card,
-      bankAccountNo: item.bank_account_no,
-      lastLoginAt: item.last_login_at,
-      mustChangePassword: item.must_change_password,
-    }));
-
-    return { employees, total, limit, offset };
+    return {
+      employees,
+      total,
+      limit: query.limit,
+      offset: query.offset,
+    };
   }
 
-  async getEmployeeProfile(userId: string, companyId?: string, role?: string): Promise<DbEmployeeProfile> {
+  async getEmployeeProfile(
+    userId: string,
+    companyId?: string,
+    role?: string
+  ): Promise<EmployeeProfileResponse> {
     let profile = await this.employeeRepository.getEmployeeProfile(userId);
     if (!profile && role === 'admin' && companyId) {
       await this.employeeRepository.createAdminEmployeeProfile(userId, companyId);
@@ -247,40 +237,40 @@ export class EmployeeService implements IEmployeeService {
     if (!profile) {
       throw new NotFoundError('Employee profile not found or user is not an employee');
     }
-    return profile;
+    return EmployeeMapper.toProfileDTO(profile);
   }
 
   async updateEmployeeProfile(
     userId: string,
     data: UpdateProfileRequest
-  ): Promise<DbEmployeeProfile> {
+  ): Promise<EmployeeProfileResponse> {
     const employee = await this.employeeRepository.getEmployeeByUserId(userId);
     if (!employee) {
       throw new NotFoundError('Employee not found or user is not an employee');
     }
 
-    await this.employeeRepository.updateEmployeeProfile(
-      employee.id,
-      data.firstName,
-      data.lastName,
-      data.dateOfBirth || null,
-      data.phoneNumber || null,
-      data.photoUrl || null,
-      data.beneficiaryName || null,
-      data.bankCustomerRefNo || null,
-      data.bankAccountNo || null,
-      data.ifscCode || null,
-      data.beneficiaryEmail || null,
-      data.beneficiaryMobile || null,
-      userId
-    );
+    await this.employeeRepository.updateEmployeeProfile({
+      employeeId: employee.id,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      dateOfBirth: data.dateOfBirth || null,
+      phoneNumber: data.phoneNumber || null,
+      photoUrl: data.photoUrl || null,
+      beneficiaryName: data.beneficiaryName || null,
+      bankCustomerRefNo: data.bankCustomerRefNo || null,
+      bankAccountNo: data.bankAccountNo || null,
+      ifscCode: data.ifscCode || null,
+      beneficiaryEmail: data.beneficiaryEmail || null,
+      beneficiaryMobile: data.beneficiaryMobile || null,
+      modifiedBy: userId,
+    });
 
     const updatedProfile = await this.employeeRepository.getEmployeeProfile(userId);
     if (!updatedProfile) {
       throw new NotFoundError('Employee profile not found after update');
     }
 
-    return updatedProfile;
+    return EmployeeMapper.toProfileDTO(updatedProfile);
   }
 
   async getEmployeeById(
@@ -288,7 +278,7 @@ export class EmployeeService implements IEmployeeService {
     companyId: string,
     role: 'admin' | 'employee',
     reqUserId: string
-  ): Promise<DbEmployeeDetail> {
+  ): Promise<EmployeeResponse> {
     const basicEmployee = await this.employeeRepository.getEmployeeByIdBasic(employeeId);
     if (!basicEmployee) {
       throw new NotFoundError('Employee not found');
@@ -307,7 +297,7 @@ export class EmployeeService implements IEmployeeService {
       throw new NotFoundError('Employee details not found');
     }
 
-    return employee;
+    return EmployeeMapper.toResponseDTO(employee);
   }
 
   async updateEmployee(
@@ -316,7 +306,7 @@ export class EmployeeService implements IEmployeeService {
     role: 'admin' | 'employee',
     reqUserId: string,
     data: UpdateEmployeeRequest
-  ): Promise<DbEmployeeDetail> {
+  ): Promise<EmployeeResponse> {
     if (role !== 'admin') {
       throw new ForbiddenError('Access denied: Only administrators can update employee details');
     }
@@ -331,21 +321,22 @@ export class EmployeeService implements IEmployeeService {
     }
 
     try {
-      await this.employeeRepository.updateEmployee(
+      await this.employeeRepository.updateEmployee({
         employeeId,
-        data.firstName,
-        data.lastName,
-        data.designation,
-        data.joiningDate,
-        data.employeeId ? Number(data.employeeId) : null,
-        data.panCard,
-        data.bankAccountNo,
-        data.components || null,
-        reqUserId
-      );
-    } catch (err: any) {
-      if (err.code === '23505' || err.message?.includes('already assigned to another employee')) {
-        throw new ConflictError(err.message || 'Employee ID is already assigned to another employee');
+        firstName: data.firstName,
+        lastName: data.lastName,
+        designation: data.designation,
+        joiningDate: data.joiningDate,
+        employeeCode: data.employeeId ? Number(data.employeeId) : null,
+        panCard: data.panCard,
+        bankAccountNo: data.bankAccountNo,
+        components: data.components || null,
+        modifiedBy: reqUserId,
+      });
+    } catch (err: unknown) {
+      const dbError = err as { code?: string; message?: string };
+      if (dbError.code === '23505' || dbError.message?.includes('already assigned to another employee')) {
+        throw new ConflictError(dbError.message || 'Employee ID is already assigned to another employee');
       }
       throw err;
     }
@@ -355,7 +346,7 @@ export class EmployeeService implements IEmployeeService {
       throw new NotFoundError('Employee not found after update');
     }
 
-    return updatedEmployee;
+    return EmployeeMapper.toResponseDTO(updatedEmployee);
   }
 
   async updateEmployeeStatus(
@@ -403,7 +394,7 @@ export class EmployeeService implements IEmployeeService {
     await this.employeeRepository.deleteEmployee(employeeId, reqUserId);
   }
 
-  async getNextEmployeeId(companyId: string): Promise<{ nextEmployeeId: number }> {
+  async getNextEmployeeId(companyId: string): Promise<NextEmployeeIdResponse> {
     const nextEmployeeId = await this.employeeRepository.getNextEmployeeId(companyId);
     return { nextEmployeeId };
   }
@@ -436,7 +427,6 @@ export class EmployeeService implements IEmployeeService {
       throw new BadRequestError('Cannot resend invite to an inactive employee');
     }
 
-    // Generate temporary password if not explicitly supplied
     const rawPassword =
       data?.password && data.password.trim() !== ''
         ? data.password.trim()
@@ -451,8 +441,9 @@ export class EmployeeService implements IEmployeeService {
         passwordHash,
         modifiedBy
       );
-    } catch (err: any) {
-      if (err.message?.includes('already logged in')) {
+    } catch (err: unknown) {
+      const dbError = err as { message?: string };
+      if (dbError.message?.includes('already logged in')) {
         throw new BadRequestError('Cannot resend invite. Employee has already logged in.');
       }
       throw err;
@@ -461,7 +452,7 @@ export class EmployeeService implements IEmployeeService {
     const companyName = (await this.employeeRepository.getCompanyName(companyId)) || 'WorkHub';
 
     sendInvitationEmail(employee.email, rawPassword, companyName).catch((err) => {
-      console.error('❌ Failed to trigger async resend invite email:', err);
+      console.error('Failed to trigger async resend invite email:', err);
     });
 
     return {
@@ -469,5 +460,37 @@ export class EmployeeService implements IEmployeeService {
       employeeId: employee.id,
     };
   }
-}
 
+  async getEmployeeDashboardStats(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string,
+    query?: EmployeeDashboardStatsQuery
+  ): Promise<EmployeeDashboardStatsResponse> {
+    const employee = await this.employeeRepository.getEmployeeByIdBasic(employeeId);
+    if (!employee) {
+      throw new NotFoundError('Employee not found');
+    }
+
+    if (employee.company_id !== companyId) {
+      throw new ForbiddenError('Access denied: Employee belongs to a different company');
+    }
+
+    if (role !== 'admin' && employee.user_id !== reqUserId) {
+      throw new ForbiddenError('Access denied: You can only view your own dashboard statistics');
+    }
+
+    const now = new Date();
+    const year = query?.year ?? now.getFullYear();
+    const month = query?.month ?? (now.getMonth() + 1);
+
+    const row = await this.employeeRepository.getEmployeeDashboardStats(
+      employeeId,
+      year,
+      month
+    );
+
+    return EmployeeMapper.toDashboardStatsDTO(row);
+  }
+}

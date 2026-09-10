@@ -12,93 +12,6 @@ export interface DbEmployee {
   user_id: string;
 }
 
-export interface IEmployeeRepository {
-  inviteEmployee(
-    companyId: string,
-    email: string,
-    passwordHash: string,
-    firstName: string,
-    lastName: string,
-    designation: string,
-    joiningDate: string,
-    employeeId: number | null,
-    panCard: string,
-    bankAccountNo: string,
-    components: Array<{ componentId: string; amount: number }> | null,
-    createdBy: string
-  ): Promise<{ userId: string; employeeId: string }>;
-
-  completeOnboarding(
-    employeeId: string,
-    bankAccountNo: string,
-    ifscCode: string,
-    bankCustomerRefNo: string,
-    dateOfBirth: string,
-    phoneNumber: string,
-    photoUrl: string | null,
-    beneficiaryName: string | null,
-    beneficiaryEmail: string | null,
-    beneficiaryMobile: string | null,
-    modifiedBy: string
-  ): Promise<void>;
-
-  getEmployeeByUserId(userId: string): Promise<DbEmployee | null>;
-  getEmployeeByIdBasic(employeeId: string): Promise<DbEmployee | null>;
-  getEmployeeById(employeeId: string): Promise<DbEmployeeDetail | null>;
-  updateEmployee(
-    employeeId: string,
-    firstName: string,
-    lastName: string,
-    designation: string,
-    joiningDate: string,
-    employeeCode: number | null,
-    panCard: string,
-    bankAccountNo: string,
-    components: Array<{ componentId: string; amount: number }> | null,
-    modifiedBy: string
-  ): Promise<void>;
-  updateEmployeeStatus(
-    employeeId: string,
-    status: 'active' | 'inactive',
-    modifiedBy: string
-  ): Promise<void>;
-  deleteEmployee(employeeId: string, modifiedBy: string): Promise<void>;
-  getCompanyName(companyId: string): Promise<string | null>;
-  getEmployeesByCompany(
-    companyId: string,
-    status: string | null,
-    search: string | null,
-    sortBy: string | null,
-    sortOrder: string | null,
-    limit: number,
-    offset: number
-  ): Promise<DbEmployeeListItem[]>;
-  getEmployeeProfile(userId: string): Promise<DbEmployeeProfile | null>;
-  createAdminEmployeeProfile(userId: string, companyId: string): Promise<void>;
-  updateEmployeeProfile(
-    employeeId: string,
-    firstName: string,
-    lastName: string,
-    dateOfBirth: string | null,
-    phoneNumber: string | null,
-    photoUrl: string | null,
-    beneficiaryName: string | null,
-    bankCustomerRefNo: string | null,
-    bankAccountNo: string | null,
-    ifscCode: string | null,
-    beneficiaryEmail: string | null,
-    beneficiaryMobile: string | null,
-    modifiedBy: string
-  ): Promise<void>;
-  getNextEmployeeId(companyId: string): Promise<number>;
-  getEmployeeForInvite(employeeId: string): Promise<DbEmployeeInviteInfo | null>;
-  resendEmployeeInvite(
-    employeeId: string,
-    passwordHash: string,
-    modifiedBy: string
-  ): Promise<void>;
-}
-
 export interface DbEmployeeInviteInfo {
   id: string;
   company_id: string;
@@ -110,7 +23,6 @@ export interface DbEmployeeInviteInfo {
   last_login_at: Date | null;
 }
 
-
 export interface DbEmployeeProfile {
   id: string;
   employee_id: number | null;
@@ -121,7 +33,7 @@ export interface DbEmployeeProfile {
   last_name: string;
   designation: string | null;
   joining_date: Date | null;
-  salary: number | null;
+  salary: number | string | null;
   bank_account_no: string | null;
   pan_card: string | null;
   ifsc_code: string | null;
@@ -145,7 +57,7 @@ export interface DbEmployeeListItem {
   email: string;
   designation: string | null;
   joining_date: Date | null;
-  salary: number | null;
+  salary: number | string | null;
   pan_card: string | null;
   bank_account_no: string | null;
   status: 'active' | 'inactive';
@@ -157,66 +69,156 @@ export interface DbEmployeeListItem {
 
 export interface DbEmployeeDetail {
   id: string;
-  employee_id: number | null;
+  employee_code: number | string | null;
   email: string;
   status: 'active' | 'inactive' | 'pending';
   first_name: string;
   last_name: string;
   designation: string | null;
   joining_date: Date | null;
-  salary: number | null;
+  salary: number | string | null;
   bank_account_no: string | null;
-  pan_card: string | null;
+  pan_card?: string | null;
+  pan_no?: string | null;
   ifsc_code: string | null;
   bank_customer_ref_no: string | null;
   date_of_birth: Date | null;
   phone_number: string | null;
   photo_url: string | null;
   onboarding_completed: boolean;
+  last_login_at: Date | null;
+  must_change_password: boolean;
   components: Array<{
     componentId: string;
     name: string;
     category: 'addition' | 'deduction';
     schedule: 'every_month' | 'annual';
     releaseMonth: number | null;
-    amount: number;
+    amount: number | string;
   }>;
 }
 
+export interface InviteEmployeeRepoParams {
+  companyId: string;
+  email: string;
+  passwordHash: string;
+  firstName: string;
+  lastName: string;
+  designation: string;
+  joiningDate: string;
+  employeeId: number | null;
+  panCard: string;
+  bankAccountNo: string;
+  components: Array<{ componentId: string; amount: number }> | null;
+  createdBy: string;
+}
+
+export interface CompleteOnboardingRepoParams {
+  employeeId: string;
+  bankAccountNo: string;
+  ifscCode: string;
+  bankCustomerRefNo: string;
+  dateOfBirth: string;
+  phoneNumber: string;
+  photoUrl: string | null;
+  beneficiaryName: string | null;
+  beneficiaryEmail: string | null;
+  beneficiaryMobile: string | null;
+  modifiedBy: string;
+}
+
+export interface UpdateEmployeeRepoParams {
+  employeeId: string;
+  firstName: string;
+  lastName: string;
+  designation: string;
+  joiningDate: string;
+  employeeCode: number | null;
+  panCard: string;
+  bankAccountNo: string;
+  components: Array<{ componentId: string; amount: number }> | null;
+  modifiedBy: string;
+}
+
+export interface UpdateEmployeeProfileRepoParams {
+  employeeId: string;
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string | null;
+  phoneNumber: string | null;
+  photoUrl: string | null;
+  beneficiaryName: string | null;
+  bankCustomerRefNo: string | null;
+  bankAccountNo: string | null;
+  ifscCode: string | null;
+  beneficiaryEmail: string | null;
+  beneficiaryMobile: string | null;
+  modifiedBy: string;
+}
+
+export interface GetEmployeesRepoParams {
+  companyId: string;
+  status: string | null;
+  search: string | null;
+  sortBy: string | null;
+  sortOrder: string | null;
+  limit: number;
+  offset: number;
+}
+
+export interface DbEmployeeDashboardStats {
+  leaves_used_ytd: number | string;
+  leaves_provided: number | string;
+  leaves_remaining: number | string;
+  active_tasks: number | string;
+  assigned_projects: number | string;
+}
+
+export interface IEmployeeRepository {
+  inviteEmployee(params: InviteEmployeeRepoParams): Promise<{ userId: string; employeeId: string }>;
+  completeOnboarding(params: CompleteOnboardingRepoParams): Promise<void>;
+  getEmployeeByUserId(userId: string): Promise<DbEmployee | null>;
+  getEmployeeByIdBasic(employeeId: string): Promise<DbEmployee | null>;
+  getEmployeeById(employeeId: string): Promise<DbEmployeeDetail | null>;
+  updateEmployee(params: UpdateEmployeeRepoParams): Promise<void>;
+  updateEmployeeStatus(employeeId: string, status: 'active' | 'inactive', modifiedBy: string): Promise<void>;
+  deleteEmployee(employeeId: string, modifiedBy: string): Promise<void>;
+  getCompanyName(companyId: string): Promise<string | null>;
+  getEmployeesByCompany(params: GetEmployeesRepoParams): Promise<DbEmployeeListItem[]>;
+  getEmployeeProfile(userId: string): Promise<DbEmployeeProfile | null>;
+  createAdminEmployeeProfile(userId: string, companyId: string): Promise<void>;
+  updateEmployeeProfile(params: UpdateEmployeeProfileRepoParams): Promise<void>;
+  getNextEmployeeId(companyId: string): Promise<number>;
+  getEmployeeForInvite(employeeId: string): Promise<DbEmployeeInviteInfo | null>;
+  resendEmployeeInvite(employeeId: string, passwordHash: string, modifiedBy: string): Promise<void>;
+  getEmployeeDashboardStats(
+    employeeId: string,
+    year: number,
+    month: number
+  ): Promise<DbEmployeeDashboardStats | null>;
+}
+
 export class EmployeeRepository implements IEmployeeRepository {
-  async inviteEmployee(
-    companyId: string,
-    email: string,
-    passwordHash: string,
-    firstName: string,
-    lastName: string,
-    designation: string,
-    joiningDate: string,
-    employeeId: number | null,
-    panCard: string,
-    bankAccountNo: string,
-    components: Array<{ componentId: string; amount: number }> | null,
-    createdBy: string
-  ): Promise<{ userId: string; employeeId: string }> {
-    const dbComponents = components
-      ? JSON.stringify(components.map(c => ({ component_id: c.componentId, amount: c.amount })))
+  async inviteEmployee(params: InviteEmployeeRepoParams): Promise<{ userId: string; employeeId: string }> {
+    const dbComponents = params.components
+      ? JSON.stringify(params.components.map((c) => ({ component_id: c.componentId, amount: c.amount })))
       : null;
 
     const results = await callProcedure<InviteEmployeeResult>(
       'sp_invite_employee',
       [
-        companyId,
-        email,
-        passwordHash,
-        firstName,
-        lastName,
-        designation,
-        joiningDate,
-        employeeId ?? null,
-        panCard,
-        bankAccountNo,
+        params.companyId,
+        params.email,
+        params.passwordHash,
+        params.firstName,
+        params.lastName,
+        params.designation,
+        params.joiningDate,
+        params.employeeId ?? null,
+        params.panCard,
+        params.bankAccountNo,
         dbComponents,
-        createdBy,
+        params.createdBy,
       ],
       { type: 'procedure', outParamsCount: 2 }
     );
@@ -232,40 +234,28 @@ export class EmployeeRepository implements IEmployeeRepository {
     };
   }
 
-  async completeOnboarding(
-    employeeId: string,
-    bankAccountNo: string,
-    ifscCode: string,
-    bankCustomerRefNo: string,
-    dateOfBirth: string,
-    phoneNumber: string,
-    photoUrl: string | null,
-    beneficiaryName: string | null,
-    beneficiaryEmail: string | null,
-    beneficiaryMobile: string | null,
-    modifiedBy: string
-  ): Promise<void> {
+  async completeOnboarding(params: CompleteOnboardingRepoParams): Promise<void> {
     await callProcedure(
       'sp_complete_employee_onboarding',
       [
-        employeeId,
-        bankAccountNo,
-        ifscCode,
-        bankCustomerRefNo,
-        dateOfBirth,
-        phoneNumber,
-        photoUrl || null,
-        beneficiaryName || null,
-        beneficiaryEmail || null,
-        beneficiaryMobile || null,
-        modifiedBy,
+        params.employeeId,
+        params.bankAccountNo,
+        params.ifscCode,
+        params.bankCustomerRefNo,
+        params.dateOfBirth,
+        params.phoneNumber,
+        params.photoUrl || null,
+        params.beneficiaryName || null,
+        params.beneficiaryEmail || null,
+        params.beneficiaryMobile || null,
+        params.modifiedBy,
       ],
       { type: 'procedure', outParamsCount: 0 }
     );
   }
 
   async getEmployeeByUserId(userId: string): Promise<DbEmployee | null> {
-    const result = await pool.query(
+    const result = await pool.query<DbEmployee>(
       'SELECT id, company_id, user_id FROM employee WHERE user_id = $1 AND is_deleted = false',
       [userId]
     );
@@ -273,7 +263,7 @@ export class EmployeeRepository implements IEmployeeRepository {
   }
 
   async getEmployeeByIdBasic(employeeId: string): Promise<DbEmployee | null> {
-    const result = await pool.query(
+    const result = await pool.query<DbEmployee>(
       'SELECT id, company_id, user_id FROM employee WHERE id = $1 AND is_deleted = false',
       [employeeId]
     );
@@ -289,35 +279,24 @@ export class EmployeeRepository implements IEmployeeRepository {
     return results[0] || null;
   }
 
-  async updateEmployee(
-    employeeId: string,
-    firstName: string,
-    lastName: string,
-    designation: string,
-    joiningDate: string,
-    employeeCode: number | null,
-    panCard: string,
-    bankAccountNo: string,
-    components: Array<{ componentId: string; amount: number }> | null,
-    modifiedBy: string
-  ): Promise<void> {
-    const dbComponents = components
-      ? JSON.stringify(components.map(c => ({ component_id: c.componentId, amount: c.amount })))
+  async updateEmployee(params: UpdateEmployeeRepoParams): Promise<void> {
+    const dbComponents = params.components
+      ? JSON.stringify(params.components.map((c) => ({ component_id: c.componentId, amount: c.amount })))
       : null;
 
     await callProcedure(
       'sp_update_employee',
       [
-        employeeId,
-        firstName,
-        lastName,
-        designation,
-        joiningDate,
-        employeeCode ?? null,
-        panCard,
-        bankAccountNo,
+        params.employeeId,
+        params.firstName,
+        params.lastName,
+        params.designation,
+        params.joiningDate,
+        params.employeeCode ?? null,
+        params.panCard,
+        params.bankAccountNo,
         dbComponents,
-        modifiedBy,
+        params.modifiedBy,
       ],
       { type: 'procedure', outParamsCount: 0 }
     );
@@ -344,33 +323,34 @@ export class EmployeeRepository implements IEmployeeRepository {
   }
 
   async getCompanyName(companyId: string): Promise<string | null> {
-    const result = await pool.query(
+    const result = await pool.query<{ name: string }>(
       'SELECT name FROM company WHERE id = $1 AND is_deleted = false',
       [companyId]
     );
     return result.rows[0]?.name || null;
   }
 
-  async getEmployeesByCompany(
-    companyId: string,
-    status: string | null,
-    search: string | null,
-    sortBy: string | null,
-    sortOrder: string | null,
-    limit: number,
-    offset: number
-  ): Promise<DbEmployeeListItem[]> {
+  async getEmployeesByCompany(params: GetEmployeesRepoParams): Promise<DbEmployeeListItem[]> {
     return callProcedure<DbEmployeeListItem>(
       'sp_get_employees_by_company',
-      [companyId, status || null, search || null, sortBy || null, sortOrder || null, limit, offset],
+      [
+        params.companyId,
+        params.status || null,
+        params.search || null,
+        params.sortBy || null,
+        params.sortOrder || null,
+        params.limit,
+        params.offset,
+      ],
       { type: 'function' }
     );
   }
 
   async getEmployeeProfile(userId: string): Promise<DbEmployeeProfile | null> {
-    const result = await pool.query(
+    const result = await pool.query<DbEmployeeProfile>(
       `SELECT 
-        e.id as employee_id,
+        e.id,
+        e.employee_id,
         e.user_id,
         e.company_id,
         u.email,
@@ -408,44 +388,30 @@ export class EmployeeRepository implements IEmployeeRepository {
     );
   }
 
-  async updateEmployeeProfile(
-    employeeId: string,
-    firstName: string,
-    lastName: string,
-    dateOfBirth: string | null,
-    phoneNumber: string | null,
-    photoUrl: string | null,
-    beneficiaryName: string | null,
-    bankCustomerRefNo: string | null,
-    bankAccountNo: string | null,
-    ifscCode: string | null,
-    beneficiaryEmail: string | null,
-    beneficiaryMobile: string | null,
-    modifiedBy: string
-  ): Promise<void> {
+  async updateEmployeeProfile(params: UpdateEmployeeProfileRepoParams): Promise<void> {
     await callProcedure(
       'sp_update_employee_profile',
       [
-        employeeId,
-        firstName,
-        lastName,
-        dateOfBirth || null,
-        phoneNumber || null,
-        photoUrl || null,
-        beneficiaryName || null,
-        bankCustomerRefNo || null,
-        bankAccountNo || null,
-        ifscCode || null,
-        beneficiaryEmail || null,
-        beneficiaryMobile || null,
-        modifiedBy,
+        params.employeeId,
+        params.firstName,
+        params.lastName,
+        params.dateOfBirth || null,
+        params.phoneNumber || null,
+        params.photoUrl || null,
+        params.beneficiaryName || null,
+        params.bankCustomerRefNo || null,
+        params.bankAccountNo || null,
+        params.ifscCode || null,
+        params.beneficiaryEmail || null,
+        params.beneficiaryMobile || null,
+        params.modifiedBy,
       ],
       { type: 'procedure', outParamsCount: 0 }
     );
   }
 
   async getNextEmployeeId(companyId: string): Promise<number> {
-    const result = await pool.query(
+    const result = await pool.query<{ next_id: string }>(
       'SELECT COALESCE(MAX(employee_id), 0) + 1 AS next_id FROM employee WHERE company_id = $1',
       [companyId]
     );
@@ -453,7 +419,7 @@ export class EmployeeRepository implements IEmployeeRepository {
   }
 
   async getEmployeeForInvite(employeeId: string): Promise<DbEmployeeInviteInfo | null> {
-    const result = await pool.query(
+    const result = await pool.query<DbEmployeeInviteInfo>(
       `SELECT 
         e.id, 
         e.company_id, 
@@ -482,5 +448,17 @@ export class EmployeeRepository implements IEmployeeRepository {
       { type: 'procedure', outParamsCount: 0 }
     );
   }
-}
 
+  async getEmployeeDashboardStats(
+    employeeId: string,
+    year: number,
+    month: number
+  ): Promise<DbEmployeeDashboardStats | null> {
+    const rows = await callProcedure<DbEmployeeDashboardStats>(
+      'sp_get_employee_dashboard_stats',
+      [employeeId, year, month],
+      { type: 'function' }
+    );
+    return rows[0] || null;
+  }
+}

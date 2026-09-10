@@ -169,4 +169,23 @@ export async function deleteEmployee(id: string): Promise<any> {
   return res.data.data
 }
 
+export interface EmployeeDashboardStats {
+  leavesUsedYtd: number
+  leavesProvided: number
+  leavesRemaining: number
+  activeTasks: number
+  assignedProjects: number
+}
+
+export async function getEmployeeDashboardStats(
+  id: string,
+  params?: { year?: number; month?: number }
+): Promise<EmployeeDashboardStats> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: EmployeeDashboardStats
+  }>(`/employees/${id}/dashboard-stats`, { params })
+  return res.data.data
+}
+
 

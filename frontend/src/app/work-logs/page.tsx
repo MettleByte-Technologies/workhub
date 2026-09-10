@@ -440,8 +440,20 @@ export default function WorkLogsPage() {
           <DialogHeader>
             <DialogTitle>Delete Work Log</DialogTitle>
             <DialogDescription>
-              Are you sure you want to permanently delete this work log for date {logToDelete?.logDate}?
-              This action cannot be undone.
+              {isAdmin && (logToDelete?.firstName || logToDelete?.lastName) ? (
+                <>
+                  Are you sure you want to permanently delete this work log for{" "}
+                  <strong>
+                    {logToDelete.firstName} {logToDelete.lastName}
+                  </strong>{" "}
+                  on {logToDelete.logDate}? This action cannot be undone.
+                </>
+              ) : (
+                <>
+                  Are you sure you want to permanently delete this work log for date {logToDelete?.logDate}?
+                  This action cannot be undone.
+                </>
+              )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">

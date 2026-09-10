@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+// ==========================================
+// Request Schemas & Input Types
+// ==========================================
+
 export const inviteEmployeeSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
@@ -81,10 +85,6 @@ export const getEmployeesQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
-export type InviteEmployeeInput = z.infer<typeof inviteEmployeeSchema>;
-export type CompleteOnboardingInput = z.infer<typeof completeOnboardingSchema>;
-export type GetEmployeesQuery = z.infer<typeof getEmployeesQuerySchema>;
-
 export const updateEmployeeRequestSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
   lastName: z.string().min(1, 'Last name is required'),
@@ -122,38 +122,6 @@ export const employeeIdParamSchema = z.object({
 
 export const updateEmployeeStatusSchema = z.object({
   status: z.enum(['active', 'inactive']),
-});
-
-export type UpdateEmployeeStatusInput = z.infer<typeof updateEmployeeStatusSchema>;
-
-export const employeeResponseSchema = z.object({
-  id: z.string().uuid(),
-  email: z.string().email(),
-  status: z.enum(['active', 'inactive', 'pending']),
-  firstName: z.string(),
-  lastName: z.string(),
-  designation: z.string().nullable(),
-  joiningDate: z.string().nullable(),
-  salary: z.number().nullable(),
-  employeeId: z.number().nullable(),
-  panCard: z.string().nullable(),
-  bankAccountNo: z.string().nullable(),
-  ifscCode: z.string().nullable(),
-  bankCustomerRefNo: z.string().nullable(),
-  dateOfBirth: z.string().nullable(),
-  phoneNumber: z.string().nullable(),
-  photoUrl: z.string().nullable(),
-  onboardingCompleted: z.boolean(),
-  components: z.array(
-    z.object({
-      componentId: z.string().uuid(),
-      name: z.string(),
-      category: z.enum(['addition', 'deduction']),
-      schedule: z.enum(['every_month', 'annual']),
-      releaseMonth: z.number().nullable(),
-      amount: z.coerce.number(),
-    })
-  ),
 });
 
 export const updateProfileRequestSchema = z.object({
@@ -205,24 +173,152 @@ export const updateProfileRequestSchema = z.object({
     .or(z.null()),
 });
 
-export type UpdateEmployeeRequest = z.infer<typeof updateEmployeeRequestSchema>;
-export type EmployeeIdParam = z.infer<typeof employeeIdParamSchema>;
-export type EmployeeResponse = z.infer<typeof employeeResponseSchema>;
-export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;
-
 export const resendInviteSchema = z.object({
   employeeId: z.string().uuid('Invalid employee ID format').optional(),
-  password: z
-    .string()
-    .min(6, 'Password must be at least 6 characters')
-    .optional(),
+  password: z.string().min(6, 'Password must be at least 6 characters').optional(),
 });
 
+
+export const employeeDashboardStatsQuerySchema = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+  month: z.coerce.number().int().min(1).max(12).optional(),
+});
+
+export type InviteEmployeeInput = z.infer<typeof inviteEmployeeSchema>;
+export type CompleteOnboardingInput = z.infer<typeof completeOnboardingSchema>;
+export type GetEmployeesQuery = z.infer<typeof getEmployeesQuerySchema>;
+export type UpdateEmployeeRequest = z.infer<typeof updateEmployeeRequestSchema>;
+export type EmployeeIdParam = z.infer<typeof employeeIdParamSchema>;
+export type UpdateEmployeeStatusInput = z.infer<typeof updateEmployeeStatusSchema>;
+export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;
 export type ResendInviteInput = z.infer<typeof resendInviteSchema>;
-export interface ResendInviteResponse {
-  email: string;
-  employeeId: string;
-}
+export type EmployeeDashboardStatsQuery = z.infer<typeof employeeDashboardStatsQuerySchema>;
 
+// ==========================================
+// Response Schemas & Output Types
+// ==========================================
 
+export const employeeSalaryComponentSchema = z.object({
+  componentId: z.string().uuid(),
+  name: z.string(),
+  category: z.enum(['addition', 'deduction']),
+  schedule: z.enum(['every_month', 'annual']),
+  releaseMonth: z.number().nullable(),
+  amount: z.coerce.number(),
+});
 
+export const employeeResponseSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+  status: z.enum(['active', 'inactive', 'pending']),
+  firstName: z.string(),
+  lastName: z.string(),
+  designation: z.string().nullable(),
+  joiningDate: z.string().nullable(),
+  salary: z.number().nullable(),
+  employeeId: z.number().nullable(),
+  panCard: z.string().nullable(),
+  bankAccountNo: z.string().nullable(),
+  ifscCode: z.string().nullable(),
+  bankCustomerRefNo: z.string().nullable(),
+  dateOfBirth: z.string().nullable(),
+  phoneNumber: z.string().nullable(),
+  photoUrl: z.string().nullable(),
+  onboardingCompleted: z.boolean(),
+  lastLoginAt: z.string().nullable(),
+  mustChangePassword: z.boolean(),
+  components: z.array(employeeSalaryComponentSchema),
+});
+
+export const employeeListItemSchema = z.object({
+  id: z.string().uuid(),
+  userId: z.string().uuid(),
+  firstName: z.string(),
+  lastName: z.string(),
+  email: z.string().email(),
+  designation: z.string().nullable(),
+  joiningDate: z.string().nullable(),
+  salary: z.number().nullable(),
+  status: z.enum(['active', 'inactive']),
+  onboardingCompleted: z.boolean(),
+  employeeId: z.number().nullable(),
+  panCard: z.string().nullable(),
+  bankAccountNo: z.string().nullable(),
+  lastLoginAt: z.string().nullable(),
+  mustChangePassword: z.boolean(),
+});
+
+export const getEmployeesResponseSchema = z.object({
+  employees: z.array(employeeListItemSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+});
+
+export const employeeProfileResponseSchema = z.object({
+  id: z.string().uuid(),
+  userId: z.string().uuid(),
+  companyId: z.string().uuid(),
+  email: z.string().email(),
+  firstName: z.string(),
+  lastName: z.string(),
+  designation: z.string().nullable(),
+  joiningDate: z.string().nullable(),
+  salary: z.number().nullable(),
+  employeeId: z.number().nullable(),
+  panCard: z.string().nullable(),
+  bankAccountNo: z.string().nullable(),
+  ifscCode: z.string().nullable(),
+  bankCustomerRefNo: z.string().nullable(),
+  dateOfBirth: z.string().nullable(),
+  phoneNumber: z.string().nullable(),
+  photoUrl: z.string().nullable(),
+  onboardingCompleted: z.boolean(),
+  status: z.enum(['active', 'inactive']),
+  beneficiaryName: z.string().nullable(),
+  beneficiaryEmail: z.string().nullable(),
+  beneficiaryMobile: z.string().nullable(),
+  // Backward-compatibility keys for legacy frontend settings page readers
+  first_name: z.string().optional(),
+  last_name: z.string().optional(),
+  date_of_birth: z.string().nullable().optional(),
+  phone_number: z.string().nullable().optional(),
+  photo_url: z.string().nullable().optional(),
+  beneficiary_name: z.string().nullable().optional(),
+  bank_customer_ref_no: z.string().nullable().optional(),
+  bank_account_no: z.string().nullable().optional(),
+  ifsc_code: z.string().nullable().optional(),
+  beneficiary_email: z.string().nullable().optional(),
+  beneficiary_mobile: z.string().nullable().optional(),
+});
+
+export const resendInviteResponseSchema = z.object({
+  email: z.string().email(),
+  employeeId: z.string().uuid(),
+});
+
+export const nextEmployeeIdResponseSchema = z.object({
+  nextEmployeeId: z.number().int().positive(),
+});
+
+export const inviteEmployeeResponseSchema = z.object({
+  userId: z.string().uuid(),
+  employeeId: z.string().uuid(),
+});
+
+export const employeeDashboardStatsResponseSchema = z.object({
+  leavesUsedYtd: z.number(),
+  leavesProvided: z.number(),
+  leavesRemaining: z.number(),
+  activeTasks: z.number().int(),
+  assignedProjects: z.number().int(),
+});
+
+export type EmployeeResponse = z.infer<typeof employeeResponseSchema>;
+export type EmployeeListItem = z.infer<typeof employeeListItemSchema>;
+export type GetEmployeesResponse = z.infer<typeof getEmployeesResponseSchema>;
+export type EmployeeProfileResponse = z.infer<typeof employeeProfileResponseSchema>;
+export type ResendInviteResponse = z.infer<typeof resendInviteResponseSchema>;
+export type NextEmployeeIdResponse = z.infer<typeof nextEmployeeIdResponseSchema>;
+export type InviteEmployeeResponse = z.infer<typeof inviteEmployeeResponseSchema>;
+export type EmployeeDashboardStatsResponse = z.infer<typeof employeeDashboardStatsResponseSchema>;

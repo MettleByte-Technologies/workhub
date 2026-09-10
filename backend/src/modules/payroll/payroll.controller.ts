@@ -26,7 +26,7 @@ export class PayrollController {
     const { year, month } = req.query;
     const data = await this.payrollService.getCompanyPayrollReport(req.user!.companyId, Number(year), Number(month));
 
-    const rows = mapPayrollToExcelRows(data);
+    const rows = mapPayrollToExcelRows(data, Number(year), Number(month));
     const buffer = await this.excelBuilderService.build(payrollExcelColumns, rows);
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

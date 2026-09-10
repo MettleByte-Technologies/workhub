@@ -15,6 +15,8 @@ export type GetPayrollInput = z.infer<typeof getPayrollSchema>;
 export type SelectedPayrollSlipsInput = z.infer<typeof selectedPayrollSlipsSchema>;
 
 export type PayrollPreviewResponse = {
+  year: number;
+  month: number;
   company: {
     debitAccountNumber: string;
     transactionType: string;

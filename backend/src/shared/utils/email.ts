@@ -1,9 +1,16 @@
+import { Resend } from 'resend';
 import nodemailer from 'nodemailer';
 import config from '../../config/index';
 
+let resend: Resend | null = null;
 let transporter: nodemailer.Transporter | null = null;
 
-// Initialize transporter if host, user and pass are provided
+// Initialize Resend if API key is provided
+if (config.mail.resendApiKey) {
+  resend = new Resend(config.mail.resendApiKey);
+}
+
+// Initialize Nodemailer transporter if host, user and pass are provided
 if (config.mail.host && config.mail.user && config.mail.pass) {
   transporter = nodemailer.createTransport({
     host: config.mail.host,
@@ -16,9 +23,80 @@ if (config.mail.host && config.mail.user && config.mail.pass) {
   });
 }
 
+interface SendMailOptions {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  attachments?: Array<{ filename: string; content: Buffer; contentType?: string }>;
+}
+
+/**
+ * Internal helper to send email via Resend (preferred), SMTP (fallback), or Console Mock.
+ */
+async function sendMail(options: SendMailOptions): Promise<void> {
+  const { to, subject, html, text, attachments } = options;
+
+  // 1. Try Resend if configured
+  if (resend) {
+    try {
+      const { data, error } = await resend.emails.send({
+        from: config.mail.from,
+        to: to,
+        subject: subject,
+        html: html,
+        text: text,
+        attachments: attachments?.map((att) => ({
+          filename: att.filename,
+          content: att.content,
+          contentType: att.contentType,
+        })),
+      });
+
+      if (error) {
+        console.error('❌ Resend API returned an error:', error);
+      } else {
+        console.log(`✉️ Email sent successfully via Resend to: ${to} (ID: ${data?.id})`);
+        return;
+      }
+    } catch (error) {
+      console.error('❌ Failed to send email via Resend:', error);
+    }
+  }
+
+  // 2. Fall back to SMTP transporter if configured
+  if (transporter) {
+    try {
+      await transporter.sendMail({
+        from: config.mail.from,
+        to: to,
+        subject: subject,
+        text: text,
+        html: html,
+        attachments: attachments?.map((att) => ({
+          filename: att.filename,
+          content: att.content,
+          contentType: att.contentType,
+        })),
+      });
+      console.log(`✉️ Email sent successfully via SMTP to: ${to}`);
+      return;
+    } catch (error) {
+      console.error('❌ Failed to send email via SMTP:', error);
+    }
+  }
+
+  // 3. Fall back to mock logger
+  if (attachments && attachments.length > 0) {
+    logMockEmailWithAttachment(to, subject, text, attachments);
+  } else {
+    logMockEmail(to, subject, text);
+  }
+}
+
 /**
  * Sends an invitation email to a newly invited employee.
- * Uses SMTP if configured; otherwise logs a mock email to the console.
+ * Uses Resend/SMTP if configured; otherwise logs a mock email to the console.
  */
 export async function sendInvitationEmail(
   toEmail: string,
@@ -63,28 +141,17 @@ export async function sendInvitationEmail(
     Log in at: ${loginUrl}
   `;
 
-  if (transporter) {
-    try {
-      await transporter.sendMail({
-        from: config.mail.from,
-        to: toEmail,
-        subject: subject,
-        text: textContent,
-        html: htmlContent,
-      });
-      console.log(`✉️ Invitation email sent successfully to: ${toEmail}`);
-    } catch (error) {
-      console.error('❌ Failed to send invitation email via SMTP:', error);
-      logMockEmail(toEmail, subject, textContent);
-    }
-  } else {
-    logMockEmail(toEmail, subject, textContent);
-  }
+  await sendMail({
+    to: toEmail,
+    subject,
+    html: htmlContent,
+    text: textContent,
+  });
 }
 
 function logMockEmail(to: string, subject: string, text: string) {
   console.log('\n======================================================');
-  console.log('📬  MOCK EMAIL SENT (SMTP not configured)');
+  console.log('📬  MOCK EMAIL SENT (Resend / SMTP not configured or failed)');
   console.log(`To:      ${to}`);
   console.log(`From:    ${config.mail.from}`);
   console.log(`Subject: ${subject}`);
@@ -95,7 +162,7 @@ function logMockEmail(to: string, subject: string, text: string) {
 
 /**
  * Sends an email with one or more attachments.
- * Uses SMTP if configured; otherwise logs a mock email representation to the console.
+ * Uses Resend/SMTP if configured; otherwise logs a mock email representation to the console.
  */
 export async function sendEmailWithAttachment(
   toEmail: string,
@@ -104,28 +171,13 @@ export async function sendEmailWithAttachment(
   textContent: string,
   attachments: Array<{ filename: string; content: Buffer; contentType: string }>
 ): Promise<void> {
-  if (transporter) {
-    try {
-      await transporter.sendMail({
-        from: config.mail.from,
-        to: toEmail,
-        subject: subject,
-        text: textContent,
-        html: htmlContent,
-        attachments: attachments.map((att) => ({
-          filename: att.filename,
-          content: att.content,
-          contentType: att.contentType,
-        })),
-      });
-      console.log(`✉️ Email with attachment sent successfully to: ${toEmail}`);
-    } catch (error) {
-      console.error('❌ Failed to send email via SMTP:', error);
-      logMockEmailWithAttachment(toEmail, subject, textContent, attachments);
-    }
-  } else {
-    logMockEmailWithAttachment(toEmail, subject, textContent, attachments);
-  }
+  await sendMail({
+    to: toEmail,
+    subject,
+    html: htmlContent,
+    text: textContent,
+    attachments,
+  });
 }
 
 function logMockEmailWithAttachment(
@@ -135,7 +187,7 @@ function logMockEmailWithAttachment(
   attachments: Array<{ filename: string }>
 ) {
   console.log('\n======================================================');
-  console.log('📬  MOCK EMAIL SENT WITH ATTACHMENT (SMTP not configured)');
+  console.log('📬  MOCK EMAIL SENT WITH ATTACHMENT (Resend / SMTP not configured or failed)');
   console.log(`To:          ${to}`);
   console.log(`From:        ${config.mail.from}`);
   console.log(`Subject:     ${subject}`);
@@ -165,7 +217,7 @@ export interface TaskAssignmentEmailData {
 
 /**
  * Sends a notification email to an employee when they are assigned to a task.
- * Uses SMTP if configured; otherwise logs a mock email representation to the console.
+ * Uses Resend/SMTP if configured; otherwise logs a mock email representation to the console.
  */
 export async function sendTaskAssignmentEmail(
   data: TaskAssignmentEmailData
@@ -213,21 +265,10 @@ You have been assigned to a new task in ${data.projectName}.
 Thanks,
 WorkHub Team`;
 
-  if (transporter) {
-    try {
-      await transporter.sendMail({
-        from: config.mail.from,
-        to: data.toEmail,
-        subject: subject,
-        text: textContent,
-        html: htmlContent,
-      });
-      console.log(`✉️ Task assignment email sent successfully to: ${data.toEmail}`);
-    } catch (error) {
-      console.error(`❌ Failed to send task assignment email via SMTP to ${data.toEmail}:`, error);
-      logMockEmail(data.toEmail, subject, textContent);
-    }
-  } else {
-    logMockEmail(data.toEmail, subject, textContent);
-  }
+  await sendMail({
+    to: data.toEmail,
+    subject,
+    html: htmlContent,
+    text: textContent,
+  });
 }

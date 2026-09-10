@@ -7,6 +7,8 @@ import path from 'path';
 import { ZipArchive } from 'archiver';
 
 export interface CompanyPayrollData {
+  year: number;
+  month: number;
   company: {
     debitAccountNumber: string;
     transactionType: string;
@@ -81,6 +83,8 @@ export class PayrollService implements IPayrollService {
     const valueDate = `${dd}-${mm}-${yyyy}`;
 
     return {
+      year,
+      month,
       company: {
         debitAccountNumber: bankConfig.debit_account_number,
         transactionType: (() => {
