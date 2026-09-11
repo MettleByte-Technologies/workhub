@@ -30,20 +30,34 @@ import {
 import { type Employee } from "@/lib/employees"
 import { EmployeeTable } from "@/components/employee-table"
 import { EmployeeModal } from "@/features/employees/components/employee-modal"
+import { BulkActionBar } from "@/components/bulk-action-bar"
 import {
   useEmployees,
   useResendEmployeeInvite,
   useUpdateEmployeeStatus,
   useDeleteEmployee,
+  useBulkDeleteEmployees,
 } from "@/features/employees/hooks/use-employees"
+import { useAuth } from "@/hooks/use-auth"
 import { useDebounce } from "@/hooks/use-debounce"
 import { type PaginationState, type SortingState } from "@tanstack/react-table"
 
 export default function EmployeesPage() {
+  const auth = useAuth()
+  const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
+
   const [isEmployeeModalOpen, setIsEmployeeModalOpen] = React.useState(false)
   const [editEmployeeId, setEditEmployeeId] = React.useState<string | null>(null)
   const [selectedEmployee, setSelectedEmployee] = React.useState<Employee | null>(null)
   const [currentFilter, setCurrentFilter] = React.useState("all")
+
+  // --- Selection & Bulk Actions States ---
+  const [rowSelection, setRowSelection] = React.useState<Record<string, boolean>>({})
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = React.useState(false)
+
+  const selectedIds = React.useMemo(() => {
+    return Object.keys(rowSelection).filter((key) => rowSelection[key])
+  }, [rowSelection])
 
   // --- Table Search, Pagination & Sorting States ---
   const [searchTerm, setSearchTerm] = React.useState("")
@@ -99,15 +113,19 @@ export default function EmployeesPage() {
 
   const isLoading = isEmployeesLoading
 
-  // Reset page index on filter or search changes
+  // Reset page index and selection on filter, search or sorting changes
   React.useEffect(() => {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }))
-  }, [currentFilter, debouncedSearchTerm])
+    setRowSelection({})
+  }, [currentFilter, debouncedSearchTerm, sorting])
 
   const resendInviteMutation = useResendEmployeeInvite()
   const updateEmployeeStatusMutation = useUpdateEmployeeStatus()
   const deleteEmployeeMutation = useDeleteEmployee()
+  const bulkDeleteEmployeesMutation = useBulkDeleteEmployees()
+
   const isDeleting = deleteEmployeeMutation.isPending
+  const isBulkDeleting = bulkDeleteEmployeesMutation.isPending
 
   // --- Error Toast Effects ---
   React.useEffect(() => {
@@ -180,6 +198,21 @@ export default function EmployeesPage() {
     } catch (error) {
       console.error(error)
       toast.error(error instanceof Error ? error.message : "Failed to delete employee")
+    }
+  }
+
+  const handleConfirmBulkDelete = async () => {
+    if (selectedIds.length === 0) return
+    try {
+      await bulkDeleteEmployeesMutation.mutateAsync(selectedIds)
+      toast.success(
+        `Successfully deleted ${selectedIds.length} employee${selectedIds.length === 1 ? "" : "s"}!`
+      )
+      setRowSelection({})
+      setIsBulkDeleteOpen(false)
+    } catch (error) {
+      console.error(error)
+      toast.error(error instanceof Error ? error.message : "Failed to bulk delete employees")
     }
   }
 
@@ -261,6 +294,8 @@ export default function EmployeesPage() {
                 onResendInvite={setEmployeeToResendInvite}
                 onToggleStatus={handleToggleStatus}
                 onDelete={setEmployeeToDelete}
+                rowSelection={rowSelection}
+                onRowSelectionChange={setRowSelection}
               />
             </div>
           )}
@@ -289,6 +324,8 @@ export default function EmployeesPage() {
                 onResendInvite={setEmployeeToResendInvite}
                 onToggleStatus={handleToggleStatus}
                 onDelete={setEmployeeToDelete}
+                rowSelection={rowSelection}
+                onRowSelectionChange={setRowSelection}
               />
             </div>
           )}
@@ -317,6 +354,8 @@ export default function EmployeesPage() {
                 onResendInvite={setEmployeeToResendInvite}
                 onToggleStatus={handleToggleStatus}
                 onDelete={setEmployeeToDelete}
+                rowSelection={rowSelection}
+                onRowSelectionChange={setRowSelection}
               />
             </div>
           )}
@@ -455,6 +494,53 @@ export default function EmployeesPage() {
               disabled={isDeleting}
             >
               {isDeleting ? "Deleting..." : "Permanently Delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Floating Bulk Action Bar */}
+      <BulkActionBar
+        show={isAdmin && selectedIds.length > 0}
+        selectedCount={selectedIds.length}
+        entityName="employee"
+      >
+        <Button
+          size="sm"
+          variant="destructive"
+          onClick={() => setIsBulkDeleteOpen(true)}
+          disabled={isBulkDeleting}
+          className="h-8 rounded-full"
+        >
+          Delete Selected
+        </Button>
+      </BulkActionBar>
+
+      {/* Bulk Delete Employees Confirmation Modal */}
+      <Dialog open={isBulkDeleteOpen} onOpenChange={(open) => !open && setIsBulkDeleteOpen(false)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Bulk Delete Employees</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to permanently delete all <strong>{selectedIds.length}</strong> selected employee{selectedIds.length === 1 ? "" : "s"}? This action will permanently remove their employee records, login accounts, and all associated data. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="sm:justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsBulkDeleteOpen(false)}
+              disabled={isBulkDeleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmBulkDelete}
+              disabled={isBulkDeleting}
+            >
+              {isBulkDeleting ? "Deleting..." : "Permanently Delete All"}
             </Button>
           </DialogFooter>
         </DialogContent>

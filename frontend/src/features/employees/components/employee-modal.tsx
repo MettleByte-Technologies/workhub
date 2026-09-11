@@ -13,6 +13,9 @@ import {
   IconLoader,
   IconPlus,
   IconTrash,
+  IconEdit,
+  IconCheck,
+  IconX,
 } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
@@ -52,7 +55,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { DatePicker } from "@/components/date-picker"
 
-import { type Employee, getNextEmployeeId } from "@/lib/employees"
+import { type Employee, getNextEmployeeId, getEmployeeComponents } from "@/lib/employees"
 import {
   inviteEmployeeSchema,
   updateEmployeeSchema,
@@ -61,6 +64,7 @@ import {
   useEmployeeDetails,
   useInviteEmployee,
   useUpdateEmployee,
+  useEmployees,
 } from "@/features/employees/hooks/use-employees"
 import { useSalaryComponents } from "@/features/finance/hooks/use-salary-components"
 
@@ -130,6 +134,28 @@ export function EmployeeModal({
   const [selectedComponentId, setSelectedComponentId] = React.useState("")
   const [componentAmount, setComponentAmount] = React.useState("")
   const [allocationError, setAllocationError] = React.useState("")
+
+  // --- Copy components from existing employee state (Invite Flow) ---
+  const [additionMode, setAdditionMode] = React.useState<"manual" | "copy">("manual")
+  const [copySourceEmployeeId, setCopySourceEmployeeId] = React.useState("")
+  const [isCopying, setIsCopying] = React.useState(false)
+
+  // --- Inline edit component amount state (Invite Flow) ---
+  const [editingComponentId, setEditingComponentId] = React.useState<string | null>(null)
+  const [editingAmount, setEditingAmount] = React.useState("")
+
+  const { data: employeesData, isLoading: isEmployeesLoading } = useEmployees(
+    { status: "active", limit: 100 },
+    { enabled: open }
+  )
+
+  const activeEmployees = React.useMemo(() => {
+    const list = employeesData?.employees ?? []
+    if (editEmployeeId) {
+      return list.filter((e) => e.id !== editEmployeeId)
+    }
+    return list
+  }, [employeesData, editEmployeeId])
 
   const {
     data: employeeDetails,
@@ -235,6 +261,11 @@ export function EmployeeModal({
       setShowPassword(false)
       setCopied(false)
       setAllocationError("")
+      setAdditionMode("manual")
+      setCopySourceEmployeeId("")
+      setIsCopying(false)
+      setEditingComponentId(null)
+      setEditingAmount("")
       return
     }
 
@@ -244,6 +275,11 @@ export function EmployeeModal({
     setSelectedComponentId("")
     setComponentAmount("")
     setAllocationError("")
+    setAdditionMode("manual")
+    setCopySourceEmployeeId("")
+    setIsCopying(false)
+    setEditingComponentId(null)
+    setEditingAmount("")
 
     if (editEmployeeId) {
       // If initial employee data is provided, populate immediately to prevent lag
@@ -396,6 +432,10 @@ export function EmployeeModal({
   }
 
   const handleRemoveAllocatedComponent = (compId: string) => {
+    if (editingComponentId === compId) {
+      setEditingComponentId(null)
+      setEditingAmount("")
+    }
     const updated = allocatedComponents.filter((c) => c.componentId !== compId)
     setAllocatedComponents(updated)
     setValue(
@@ -403,6 +443,79 @@ export function EmployeeModal({
       updated.map((c) => ({ componentId: c.componentId, amount: c.amount })),
       { shouldValidate: true }
     )
+  }
+
+  const handleSelectCopyEmployee = async (employeeId: string) => {
+    setCopySourceEmployeeId(employeeId)
+    setAllocationError("")
+    if (!employeeId) return
+
+    setIsCopying(true)
+    try {
+      const components = await getEmployeeComponents(employeeId)
+      if (!components || components.length === 0) {
+        setAllocationError("The selected employee does not have any salary components configured.")
+        toast.error("No salary components found for this employee")
+        return
+      }
+
+      const mapped = components.map((comp) => {
+        const catalogItem = availableComponents.find((c) => c.id === comp.componentId)
+        return {
+          componentId: comp.componentId,
+          name: comp.componentName || catalogItem?.name || "Component",
+          category: (comp.category || catalogItem?.category || "addition") as "addition" | "deduction",
+          schedule: (comp.schedule || catalogItem?.schedule || "every_month") as "every_month" | "annual",
+          amount: Number(comp.amount) || 0,
+        }
+      })
+
+      setAllocatedComponents(mapped)
+      setValue(
+        "components",
+        mapped.map((c) => ({ componentId: c.componentId, amount: c.amount })),
+        { shouldValidate: true }
+      )
+      clearErrors("components")
+      const targetEmp = activeEmployees.find((e) => e.id === employeeId)
+      const empName = targetEmp ? `${targetEmp.firstName} ${targetEmp.lastName}` : "employee"
+      toast.success(`Copied ${mapped.length} component${mapped.length === 1 ? "" : "s"} from ${empName}`)
+    } catch (err) {
+      console.error("Failed to copy components:", err)
+      setAllocationError("Failed to fetch salary components for selected employee.")
+      toast.error("Failed to load components for selected employee")
+    } finally {
+      setIsCopying(false)
+    }
+  }
+
+  const handleStartEditAmount = (compId: string, currentAmt: number) => {
+    setEditingComponentId(compId)
+    setEditingAmount(String(currentAmt))
+  }
+
+  const handleCancelEditAmount = () => {
+    setEditingComponentId(null)
+    setEditingAmount("")
+  }
+
+  const handleSaveEditAmount = (compId: string) => {
+    const num = parseFloat(editingAmount)
+    if (isNaN(num) || num < 0) {
+      toast.error("Please enter a valid amount (0 or greater)")
+      return
+    }
+    const updated = allocatedComponents.map((c) =>
+      c.componentId === compId ? { ...c, amount: num } : c
+    )
+    setAllocatedComponents(updated)
+    setValue(
+      "components",
+      updated.map((c) => ({ componentId: c.componentId, amount: c.amount })),
+      { shouldValidate: true }
+    )
+    setEditingComponentId(null)
+    setEditingAmount("")
   }
 
   const validateStep = async (step: number): Promise<boolean> => {
@@ -419,14 +532,22 @@ export function EmployeeModal({
     return true
   }
 
-  const handleNextStep = async () => {
+  const handleNextStep = async (e?: React.SyntheticEvent) => {
+    if (e) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
     const isValid = await validateStep(currentStep)
     if (isValid) {
       setCurrentStep((prev) => Math.min(prev + 1, 3))
     }
   }
 
-  const handlePrevStep = () => {
+  const handlePrevStep = (e?: React.MouseEvent) => {
+    if (e) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
     setCurrentStep((prev) => Math.max(prev - 1, 1))
   }
 
@@ -496,7 +617,28 @@ export function EmployeeModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl max-h-[92dvh] h-auto flex flex-col p-0 overflow-hidden shadow-2xl border">
-        <form onSubmit={handleSubmit(onFormSubmit)} noValidate className="flex flex-col max-h-[92dvh] overflow-hidden">
+        <form
+          onSubmit={(e) => {
+            if (currentStep < 3) {
+              e.preventDefault()
+              e.stopPropagation()
+              handleNextStep(e)
+              return
+            }
+            handleSubmit(onFormSubmit)(e)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && currentStep < 3) {
+              const target = e.target as HTMLElement
+              if (target.tagName === "INPUT" && target.id !== "alloc-amount") {
+                e.preventDefault()
+                handleNextStep(e)
+              }
+            }
+          }}
+          noValidate
+          className="flex flex-col max-h-[92dvh] overflow-hidden"
+        >
           {/* Header */}
           <DialogHeader className="p-4 sm:p-6 pb-2 sm:pb-3 border-b flex-none bg-background">
             <div className="flex flex-col gap-1">
@@ -786,92 +928,177 @@ export function EmployeeModal({
 
                       {/* Component Selector & Amount Input */}
                       <div className="bg-muted/30 border rounded-lg p-4 space-y-3">
-                        <div className="grid gap-3 sm:grid-cols-12 items-end">
-                          <Field className="sm:col-span-6">
-                            <FieldLabel htmlFor="alloc-component">Select Component</FieldLabel>
-                            <Select value={selectedComponentId} onValueChange={setSelectedComponentId}>
-                              <SelectTrigger id="alloc-component">
-                                <SelectValue placeholder="Choose salary component..." />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectGroup>
-                                  {availableComponents.map((comp) => {
-                                    const frequency = comp.schedule === "annual" ? "Annual" : "Monthly"
-                                    const type = comp.category === "addition" ? "Addition" : "Deduction"
-                                    return (
-                                      <SelectItem key={comp.id} value={comp.id}>
-                                        {comp.name} ({frequency} · {type})
-                                      </SelectItem>
-                                    )
-                                  })}
-                                </SelectGroup>
-                              </SelectContent>
-                            </Select>
-                          </Field>
-
-                          <Field className="sm:col-span-4">
-                            <FieldLabel htmlFor="alloc-amount">
-                              {selectedComponentDetails ? (
-                                <span>
-                                  Amount ({selectedComponentDetails.schedule === "annual" ? "Annual" : "Monthly"})
-                                </span>
-                              ) : (
-                                <span>Amount (₹)</span>
-                              )}
-                            </FieldLabel>
-                            <Input
-                              id="alloc-amount"
-                              type="number"
-                              placeholder="e.g. 50000"
-                              value={componentAmount}
-                              onChange={(e) => setComponentAmount(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault()
-                                  handleAddAllocatedComponent()
-                                }
-                              }}
-                            />
-                          </Field>
-
-                          <div className="sm:col-span-2">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              className="w-full"
-                              onClick={handleAddAllocatedComponent}
-                            >
-                              <IconPlus className="size-4 mr-1" />
-                              Add
-                            </Button>
-                          </div>
+                        <div className="flex items-center gap-1 p-0.5 bg-muted/70 rounded-md border w-fit">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdditionMode("manual")
+                              setAllocationError("")
+                            }}
+                            className={`px-3 py-1 rounded text-xs font-medium transition-all ${
+                              additionMode === "manual"
+                                ? "bg-background text-foreground shadow-xs"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            Manually add
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdditionMode("copy")
+                              setAllocationError("")
+                            }}
+                            className={`px-3 py-1 rounded text-xs font-medium transition-all ${
+                              additionMode === "copy"
+                                ? "bg-background text-foreground shadow-xs"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            Copy from employee
+                          </button>
                         </div>
 
-                        {selectedComponentDetails && (
-                          <div className="flex flex-wrap items-center gap-2 text-xs bg-background/80 rounded-md px-3 py-2 border">
-                            <span className="text-muted-foreground">Component:</span>
-                            <span className="font-medium text-foreground">{selectedComponentDetails.name}</span>
-                            <span className="text-muted-foreground/50">•</span>
-                            <span className="text-muted-foreground">Schedule:</span>
-                            <Badge variant="outline" className="text-[11px] h-5 px-1.5 font-normal">
-                              {selectedComponentDetails.schedule === "annual" ? "Annual" : "Monthly"}
-                            </Badge>
-                            <span className="text-muted-foreground/50">•</span>
-                            <span className="text-muted-foreground">Type:</span>
-                            <Badge
-                              variant="secondary"
-                              className={
-                                selectedComponentDetails.category === "addition"
-                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[11px] h-5 px-1.5 font-normal"
-                                  : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 text-[11px] h-5 px-1.5 font-normal"
-                              }
-                            >
-                              {selectedComponentDetails.category === "addition" ? "Addition" : "Deduction"}
-                            </Badge>
+                        {additionMode === "copy" ? (
+                          <div className="space-y-3 pt-1">
+                            <div className="grid gap-3 sm:grid-cols-12 items-end">
+                              <Field className="sm:col-span-12">
+                                <FieldLabel htmlFor="copy-employee-select">Select Employee</FieldLabel>
+                                <Select
+                                  value={copySourceEmployeeId}
+                                  onValueChange={handleSelectCopyEmployee}
+                                  disabled={isCopying || isEmployeesLoading}
+                                >
+                                  <SelectTrigger id="copy-employee-select">
+                                    <SelectValue
+                                      placeholder={
+                                        isEmployeesLoading
+                                          ? "Loading employees..."
+                                          : activeEmployees.length === 0
+                                          ? "No other active employees available"
+                                          : "Choose an employee to copy salary components from..."
+                                      }
+                                    />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectGroup>
+                                      {activeEmployees.map((emp) => (
+                                        <SelectItem key={emp.id} value={emp.id}>
+                                          {emp.firstName} {emp.lastName}
+                                          {emp.designation ? ` (${emp.designation})` : ""}
+                                          {emp.employeeId ? ` · #${emp.employeeId}` : ""}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectGroup>
+                                  </SelectContent>
+                                </Select>
+                              </Field>
+                            </div>
+
+                            {isCopying && (
+                              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <IconLoader className="size-3.5 animate-spin text-primary" />
+                                <span>Copying salary structure...</span>
+                              </div>
+                            )}
+
+                            {allocationError && <FieldError>{allocationError}</FieldError>}
+
+                            <FieldDescription>
+                              Selecting an employee will automatically load and populate their configured salary components into the table below.
+                            </FieldDescription>
+                          </div>
+                        ) : (
+                          /* Manual Add Flow */
+                          <div className="space-y-3">
+                            <div className="grid gap-3 sm:grid-cols-12 items-end">
+                              <Field className="sm:col-span-6">
+                                <FieldLabel htmlFor="alloc-component">Select Component</FieldLabel>
+                                <Select value={selectedComponentId} onValueChange={setSelectedComponentId}>
+                                  <SelectTrigger id="alloc-component">
+                                    <SelectValue placeholder="Choose salary component..." />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectGroup>
+                                      {availableComponents.map((comp) => {
+                                        const frequency = comp.schedule === "annual" ? "Annual" : "Monthly"
+                                        const type = comp.category === "addition" ? "Addition" : "Deduction"
+                                        return (
+                                          <SelectItem key={comp.id} value={comp.id}>
+                                            {comp.name} ({frequency} · {type})
+                                          </SelectItem>
+                                        )
+                                      })}
+                                    </SelectGroup>
+                                  </SelectContent>
+                                </Select>
+                              </Field>
+
+                              <Field className="sm:col-span-4">
+                                <FieldLabel htmlFor="alloc-amount">
+                                  {selectedComponentDetails ? (
+                                    <span>
+                                      Amount ({selectedComponentDetails.schedule === "annual" ? "Annual" : "Monthly"})
+                                    </span>
+                                  ) : (
+                                    <span>Amount (₹)</span>
+                                  )}
+                                </FieldLabel>
+                                <Input
+                                  id="alloc-amount"
+                                  type="number"
+                                  placeholder="e.g. 50000"
+                                  value={componentAmount}
+                                  onChange={(e) => setComponentAmount(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault()
+                                      handleAddAllocatedComponent()
+                                    }
+                                  }}
+                                />
+                              </Field>
+
+                              <div className="sm:col-span-2">
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  className="w-full"
+                                  onClick={handleAddAllocatedComponent}
+                                >
+                                  <IconPlus className="size-4 mr-1" />
+                                  Add
+                                </Button>
+                              </div>
+                            </div>
+
+                            {selectedComponentDetails && (
+                              <div className="flex flex-wrap items-center gap-2 text-xs bg-background/80 rounded-md px-3 py-2 border">
+                                <span className="text-muted-foreground">Component:</span>
+                                <span className="font-medium text-foreground">{selectedComponentDetails.name}</span>
+                                <span className="text-muted-foreground/50">•</span>
+                                <span className="text-muted-foreground">Schedule:</span>
+                                <Badge variant="outline" className="text-[11px] h-5 px-1.5 font-normal">
+                                  {selectedComponentDetails.schedule === "annual" ? "Annual" : "Monthly"}
+                                </Badge>
+                                <span className="text-muted-foreground/50">•</span>
+                                <span className="text-muted-foreground">Type:</span>
+                                <Badge
+                                  variant="secondary"
+                                  className={
+                                    selectedComponentDetails.category === "addition"
+                                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[11px] h-5 px-1.5 font-normal"
+                                      : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 text-[11px] h-5 px-1.5 font-normal"
+                                  }
+                                >
+                                  {selectedComponentDetails.category === "addition" ? "Addition" : "Deduction"}
+                                </Badge>
+                              </div>
+                            )}
+
+                            {allocationError && <FieldError>{allocationError}</FieldError>}
                           </div>
                         )}
-
-                        {allocationError && <FieldError>{allocationError}</FieldError>}
                       </div>
 
                       {/* Allocated Components Table */}
@@ -887,7 +1114,7 @@ export function EmployeeModal({
                               <TableHead className="py-2.5 text-xs font-semibold">Frequency</TableHead>
                               <TableHead className="py-2.5 text-xs font-semibold">Type</TableHead>
                               <TableHead className="py-2.5 text-xs font-semibold text-right">Amount</TableHead>
-                              <TableHead className="py-2.5 text-xs font-semibold text-right w-16">Action</TableHead>
+                              <TableHead className="py-2.5 text-xs font-semibold text-right w-20">Action</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -899,6 +1126,7 @@ export function EmployeeModal({
                                 const frequencyLabel = schedule === "annual" ? "Annual" : "Monthly"
                                 const typeLabel = category === "deduction" ? "Deduction" : "Addition"
                                 const isAddition = category === "addition"
+                                const isEditing = editingComponentId === item.componentId
 
                                 return (
                                   <TableRow key={item.componentId} className="hover:bg-muted/30">
@@ -923,26 +1151,91 @@ export function EmployeeModal({
                                       </Badge>
                                     </TableCell>
                                     <TableCell className="py-2.5 text-xs text-right">
-                                      <div className="flex flex-col items-end">
-                                        <span className="font-semibold font-mono text-foreground">
-                                          {formatINR(item.amount)}
-                                        </span>
-                                        <span className="text-[10px] text-muted-foreground font-sans">
-                                          {frequencyLabel} · {typeLabel}
-                                        </span>
-                                      </div>
+                                      {isEditing ? (
+                                        <div className="flex flex-col items-end gap-1">
+                                          <Input
+                                            type="number"
+                                            min={0}
+                                            step="any"
+                                            autoFocus
+                                            value={editingAmount}
+                                            onChange={(e) => setEditingAmount(e.target.value)}
+                                            onKeyDown={(e) => {
+                                              if (e.key === "Enter") {
+                                                e.preventDefault()
+                                                e.stopPropagation()
+                                                handleSaveEditAmount(item.componentId)
+                                              } else if (e.key === "Escape") {
+                                                e.preventDefault()
+                                                e.stopPropagation()
+                                                handleCancelEditAmount()
+                                              }
+                                            }}
+                                            className="h-7 w-28 text-right font-mono text-xs px-2"
+                                          />
+                                          <span className="text-[10px] text-muted-foreground font-sans">
+                                            {frequencyLabel} · {typeLabel}
+                                          </span>
+                                        </div>
+                                      ) : (
+                                        <div className="flex flex-col items-end">
+                                          <span className="font-semibold font-mono text-foreground">
+                                            {formatINR(item.amount)}
+                                          </span>
+                                          <span className="text-[10px] text-muted-foreground font-sans">
+                                            {frequencyLabel} · {typeLabel}
+                                          </span>
+                                        </div>
+                                      )}
                                     </TableCell>
                                     <TableCell className="py-2.5 text-xs text-right">
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon-xs"
-                                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                        onClick={() => handleRemoveAllocatedComponent(item.componentId)}
-                                        title="Remove component"
-                                      >
-                                        <IconTrash className="size-3.5" />
-                                      </Button>
+                                      {isEditing ? (
+                                        <div className="flex items-center justify-end gap-1">
+                                          <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            className="text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-700"
+                                            onClick={() => handleSaveEditAmount(item.componentId)}
+                                            title="Save amount"
+                                          >
+                                            <IconCheck className="size-3.5" />
+                                          </Button>
+                                          <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            className="text-muted-foreground hover:bg-muted hover:text-foreground"
+                                            onClick={handleCancelEditAmount}
+                                            title="Cancel"
+                                          >
+                                            <IconX className="size-3.5" />
+                                          </Button>
+                                        </div>
+                                      ) : (
+                                        <div className="flex items-center justify-end gap-1">
+                                          <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            className="text-muted-foreground hover:bg-muted hover:text-foreground"
+                                            onClick={() => handleStartEditAmount(item.componentId, item.amount)}
+                                            title="Edit amount"
+                                          >
+                                            <IconEdit className="size-3.5" />
+                                          </Button>
+                                          <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                            onClick={() => handleRemoveAllocatedComponent(item.componentId)}
+                                            title="Remove component"
+                                          >
+                                            <IconTrash className="size-3.5" />
+                                          </Button>
+                                        </div>
+                                      )}
                                     </TableCell>
                                   </TableRow>
                                 )
@@ -1027,12 +1320,24 @@ export function EmployeeModal({
           <DialogFooter className="p-3.5 sm:p-5 border-t bg-muted/10 flex-none flex-row justify-between items-center gap-2">
             <div>
               {currentStep > 1 ? (
-                <Button type="button" variant="outline" onClick={handlePrevStep} disabled={isSubmitting}>
+                <Button
+                  key="modal-back-btn"
+                  type="button"
+                  variant="outline"
+                  onClick={handlePrevStep}
+                  disabled={isSubmitting}
+                >
                   <IconChevronLeft className="size-4 mr-1" />
                   Back
                 </Button>
               ) : (
-                <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+                <Button
+                  key="modal-cancel-btn"
+                  type="button"
+                  variant="ghost"
+                  onClick={() => onOpenChange(false)}
+                  disabled={isSubmitting}
+                >
                   Cancel
                 </Button>
               )}
@@ -1040,12 +1345,21 @@ export function EmployeeModal({
 
             <div className="flex items-center gap-2">
               {currentStep < 3 ? (
-                <Button type="button" onClick={handleNextStep} disabled={isModalLoading}>
+                <Button
+                  key="modal-next-btn"
+                  type="button"
+                  onClick={handleNextStep}
+                  disabled={isModalLoading}
+                >
                   <span>Next</span>
                   <IconChevronRight className="size-4 ml-1" />
                 </Button>
               ) : (
-                <Button type="submit" disabled={isSubmitting || isModalLoading}>
+                <Button
+                  key="modal-submit-btn"
+                  type="submit"
+                  disabled={isSubmitting || isModalLoading}
+                >
                   {isSubmitting
                     ? editEmployeeId
                       ? "Saving..."

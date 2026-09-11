@@ -11,6 +11,7 @@ import type {
   UpdateEmployeeStatusInput,
   ResendInviteInput,
   EmployeeDashboardStatsQuery,
+  BulkDeleteEmployeesInput,
 } from './employee.schema';
 
 export class EmployeeController {
@@ -198,6 +199,19 @@ export class EmployeeController {
     sendSuccess(res, null, 'Employee deleted successfully.', 200);
   };
 
+  bulkDeleteEmployees = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+
+    const { companyId, role, id: userId } = req.user;
+    const { ids } = req.body as BulkDeleteEmployeesInput;
+
+    await this.employeeService.bulkDeleteEmployees(ids, companyId, role, userId);
+
+    sendSuccess(res, null, 'Employees deleted successfully.', 200);
+  };
+
   getNextEmployeeId = async (req: Request, res: Response): Promise<void> => {
     if (!req.user) {
       throw new UnauthorizedError('User context is missing');
@@ -227,5 +241,23 @@ export class EmployeeController {
     );
 
     sendSuccess(res, result, 'Employee dashboard stats retrieved successfully.', 200);
+  };
+
+  getEmployeeComponents = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+
+    const { companyId, role, id: userId } = req.user;
+    const { id: employeeId } = req.params;
+
+    const result = await this.employeeService.getEmployeeComponents(
+      employeeId,
+      companyId,
+      role,
+      userId
+    );
+
+    sendSuccess(res, result, 'Employee components retrieved successfully.', 200);
   };
 }

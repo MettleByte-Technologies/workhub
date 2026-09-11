@@ -1,6 +1,7 @@
 import type {
   TaskResponse,
   TaskAssignee,
+  TaskListAssignee,
   TaskListResponse,
   EmployeeTaskResponse,
   ProjectTaskResponse,
@@ -28,7 +29,7 @@ export interface DbTaskListRow {
   priority: string;
   status: string;
   due_date: Date | string | null;
-  assignee_count: string | number;
+  assignees: unknown; // JSONB from Postgres
   total_count: string | number;
 }
 
@@ -111,6 +112,24 @@ export function mapTaskRow(row: DbTaskRow): TaskResponse {
  * Maps a raw DB row from sp_get_tasks → TaskListResponse.
  */
 export function mapTaskListRow(row: DbTaskListRow): TaskListResponse {
+  let assignees: TaskListAssignee[] = [];
+
+  if (row.assignees) {
+    const parsed = typeof row.assignees === 'string'
+      ? JSON.parse(row.assignees)
+      : row.assignees;
+
+    if (Array.isArray(parsed)) {
+      assignees = parsed
+        .filter((a: Record<string, unknown>) => a && a.id != null)
+        .map((a: Record<string, unknown>) => ({
+          id: a.id as string,
+          name: (a.name as string) || '',
+          photoUrl: (a.photo_url as string | null | undefined) ?? null,
+        }));
+    }
+  }
+
   return {
     id: row.task_id,
     projectId: row.project_id,
@@ -120,7 +139,8 @@ export function mapTaskListRow(row: DbTaskListRow): TaskListResponse {
     priority: row.priority,
     status: row.status,
     dueDate: formatDate(row.due_date),
-    assigneeCount: Number(row.assignee_count) || 0,
+    assignees,
+    assigneeCount: assignees.length,
   };
 }
 

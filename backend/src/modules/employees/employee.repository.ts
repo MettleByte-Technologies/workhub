@@ -174,6 +174,14 @@ export interface DbEmployeeDashboardStats {
   assigned_projects: number | string;
 }
 
+export interface DbEmployeeComponent {
+  component_id: string;
+  component_name: string;
+  category: 'addition' | 'deduction';
+  schedule: 'every_month' | 'annual';
+  amount: number | string;
+}
+
 export interface IEmployeeRepository {
   inviteEmployee(params: InviteEmployeeRepoParams): Promise<{ userId: string; employeeId: string }>;
   completeOnboarding(params: CompleteOnboardingRepoParams): Promise<void>;
@@ -183,6 +191,7 @@ export interface IEmployeeRepository {
   updateEmployee(params: UpdateEmployeeRepoParams): Promise<void>;
   updateEmployeeStatus(employeeId: string, status: 'active' | 'inactive', modifiedBy: string): Promise<void>;
   deleteEmployee(employeeId: string, modifiedBy: string): Promise<void>;
+  bulkDeleteEmployees(employeeIds: string[], modifiedBy: string): Promise<void>;
   getCompanyName(companyId: string): Promise<string | null>;
   getEmployeesByCompany(params: GetEmployeesRepoParams): Promise<DbEmployeeListItem[]>;
   getEmployeeProfile(userId: string): Promise<DbEmployeeProfile | null>;
@@ -196,6 +205,7 @@ export interface IEmployeeRepository {
     year: number,
     month: number
   ): Promise<DbEmployeeDashboardStats | null>;
+  getEmployeeComponents(employeeId: string): Promise<DbEmployeeComponent[]>;
 }
 
 export class EmployeeRepository implements IEmployeeRepository {
@@ -318,6 +328,14 @@ export class EmployeeRepository implements IEmployeeRepository {
     await callProcedure(
       'sp_delete_employee',
       [employeeId, modifiedBy],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async bulkDeleteEmployees(employeeIds: string[], modifiedBy: string): Promise<void> {
+    await callProcedure(
+      'sp_bulk_delete_employee',
+      [employeeIds, modifiedBy],
       { type: 'procedure', outParamsCount: 0 }
     );
   }
@@ -460,5 +478,13 @@ export class EmployeeRepository implements IEmployeeRepository {
       { type: 'function' }
     );
     return rows[0] || null;
+  }
+
+  async getEmployeeComponents(employeeId: string): Promise<DbEmployeeComponent[]> {
+    return callProcedure<DbEmployeeComponent>(
+      'sp_get_employee_compoents',
+      [employeeId],
+      { type: 'function' }
+    );
   }
 }

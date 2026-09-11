@@ -169,6 +169,10 @@ export async function deleteEmployee(id: string): Promise<any> {
   return res.data.data
 }
 
+export async function bulkDeleteEmployees(ids: string[]): Promise<void> {
+  await apiClient.post("/employees/bulk-delete", { ids })
+}
+
 export interface EmployeeDashboardStats {
   leavesUsedYtd: number
   leavesProvided: number
@@ -185,6 +189,22 @@ export async function getEmployeeDashboardStats(
     success: boolean
     data: EmployeeDashboardStats
   }>(`/employees/${id}/dashboard-stats`, { params })
+  return res.data.data
+}
+
+export interface EmployeeComponentItem {
+  componentId: string
+  componentName: string
+  category: "addition" | "deduction"
+  schedule: "every_month" | "annual"
+  amount: number
+}
+
+export async function getEmployeeComponents(id: string): Promise<EmployeeComponentItem[]> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: EmployeeComponentItem[]
+  }>(`/employees/${id}/components`)
   return res.data.data
 }
 

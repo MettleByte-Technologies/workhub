@@ -53,6 +53,7 @@ import { DatePicker } from "@/components/date-picker"
 import { DateRangePicker } from "@/components/date-range-picker"
 import { LeaveTable } from "@/components/leave-table"
 import { LeaveAdjustmentTable } from "@/components/leave-adjustment-table"
+import { BulkActionBar } from "@/components/bulk-action-bar"
 import {
   useLeaveAdjustments,
   useDeleteLeaveAdjustment,
@@ -901,41 +902,38 @@ const leaveStatus: leaveStatus[] = [
       </Dialog>
 
       {/* Floating Bulk Action Bar */}
-      {isAdmin && selectedIds.length > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center justify-between gap-6 px-6 py-3 rounded-full border bg-background/95 backdrop-blur-md shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-300">
-          <span className="text-sm font-medium text-foreground whitespace-nowrap">
-            <strong className="text-primary">{selectedIds.length}</strong> {selectedIds.length === 1 ? "request" : "requests"} selected
-          </span>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setIsBulkRejectOpen(true)}
-              disabled={isActionLoading}
-              className="border-destructive/30 text-destructive hover:bg-destructive/10 h-8 rounded-full"
-            >
-              Reject Selected
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => setIsBulkApproveOpen(true)}
-              disabled={isActionLoading}
-              className="bg-green-600 hover:bg-green-700 text-white h-8 rounded-full"
-            >
-              Approve Selected
-            </Button>
-            <Button
-              size="sm"
-              variant="destructive"
-              onClick={() => setIsBulkDeleteOpen(true)}
-              disabled={isActionLoading}
-              className="h-8 rounded-full"
-            >
-              Delete Selected
-            </Button>
-          </div>
-        </div>
-      )}
+      <BulkActionBar
+        show={isAdmin && selectedIds.length > 0}
+        selectedCount={selectedIds.length}
+        entityName="request"
+      >
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setIsBulkRejectOpen(true)}
+          disabled={isActionLoading}
+          className="border-destructive/30 text-destructive hover:bg-destructive/10 h-8 rounded-full"
+        >
+          Reject Selected
+        </Button>
+        <Button
+          size="sm"
+          onClick={() => setIsBulkApproveOpen(true)}
+          disabled={isActionLoading}
+          className="bg-green-600 hover:bg-green-700 text-white h-8 rounded-full"
+        >
+          Approve Selected
+        </Button>
+        <Button
+          size="sm"
+          variant="destructive"
+          onClick={() => setIsBulkDeleteOpen(true)}
+          disabled={isActionLoading}
+          className="h-8 rounded-full"
+        >
+          Delete Selected
+        </Button>
+      </BulkActionBar>
 
       {/* Bulk Approve Confirmation Modal */}
       <Dialog open={isBulkApproveOpen} onOpenChange={(open) => !open && setIsBulkApproveOpen(false)}>

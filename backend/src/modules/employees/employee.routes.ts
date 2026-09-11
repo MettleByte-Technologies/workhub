@@ -16,6 +16,7 @@ import {
   updateEmployeeStatusSchema,
   resendInviteSchema,
   employeeDashboardStatsQuerySchema,
+  bulkDeleteEmployeesSchema,
 } from './employee.schema';
 
 const router = Router();
@@ -86,6 +87,14 @@ router.get(
   asyncHandler(employeeController.getNextEmployeeId)
 );
 
+// POST /api/employees/bulk-delete - Bulk hard delete employees (Admin only)
+router.post(
+  '/bulk-delete',
+  authenticate,
+  requireRole('admin'),
+  validateRequest({ body: bulkDeleteEmployeesSchema }),
+  asyncHandler(employeeController.bulkDeleteEmployees)
+);
 
 // POST /api/employees/onboard - Complete employee onboarding (Employee or Admin)
 router.post(
@@ -104,6 +113,14 @@ router.get(
     query: employeeDashboardStatsQuerySchema,
   }),
   asyncHandler(employeeController.getEmployeeDashboardStats)
+);
+
+// GET /api/employees/:id/components - Retrieve employee salary components (Admin or Employee owner)
+router.get(
+  '/:id/components',
+  authenticate,
+  validateRequest({ params: employeeIdParamSchema }),
+  asyncHandler(employeeController.getEmployeeComponents)
 );
 
 // GET /api/employees/:id - Retrieve employee by ID (Admin or Employee owner)

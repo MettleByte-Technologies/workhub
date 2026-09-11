@@ -38,9 +38,68 @@ import {
   IconDotsVertical,
 } from "@tabler/icons-react"
 import type { ProjectTask } from "@/lib/tasks"
+import { AssigneeAvatars } from "@/components/assignee-avatars"
 import { DataTablePagination } from "@/components/ui/data-table-pagination"
 import { DataTableViewOptions } from "@/components/ui/data-table-view-options"
 import { DataTableColumnHeader } from "@/components/ui/data-table-column-header"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+
+function TruncatedText({
+  text,
+  className,
+}: {
+  text: string
+  className?: string
+}) {
+  const ref = React.useRef<HTMLSpanElement>(null)
+  const [isTruncated, setIsTruncated] = React.useState(false)
+
+  const checkTruncation = React.useCallback(() => {
+    const el = ref.current
+    if (el) {
+      const hasOverflow =
+        el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight
+      setIsTruncated(hasOverflow)
+    }
+  }, [])
+
+  React.useEffect(() => {
+    checkTruncation()
+    const el = ref.current
+    if (!el) return
+
+    const observer = new ResizeObserver(() => {
+      checkTruncation()
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [text, checkTruncation])
+
+  if (!isTruncated) {
+    return (
+      <span ref={ref} className={className} onMouseEnter={checkTruncation}>
+        {text}
+      </span>
+    )
+  }
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span ref={ref} className={className} onMouseEnter={checkTruncation}>
+          {text}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top" className="max-w-xs break-words">
+        <p>{text}</p>
+      </TooltipContent>
+    </Tooltip>
+  )
+}
 
 // --- Badge Configs ---
 
@@ -169,9 +228,10 @@ export function TaskTable({
                   </span>
                 )}
                 {task.description && (
-                  <span className="text-xs text-muted-foreground line-clamp-1">
-                    {task.description}
-                  </span>
+                  <TruncatedText
+                    text={task.description}
+                    className="text-xs text-muted-foreground line-clamp-1 cursor-default"
+                  />
                 )}
               </div>
             </div>
@@ -217,11 +277,11 @@ export function TaskTable({
         },
       },
       {
-        accessorKey: "assigneeCount",
+        accessorKey: "assignees",
+        id: "assignees",
         header: "Assignees",
         cell: ({ row }) => {
-          const val = row.original.assigneeCount
-          return <span className="text-sm text-muted-foreground">{val > 0 ? val : "-"}</span>
+          return <AssigneeAvatars assignees={row.original.assignees} />
         },
         enableSorting: false,
       },

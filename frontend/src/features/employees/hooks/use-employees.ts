@@ -7,10 +7,13 @@ import {
   updateEmployee,
   updateEmployeeStatus,
   deleteEmployee,
+  bulkDeleteEmployees,
   getEmployeeDashboardStats,
+  getEmployeeComponents,
   type Employee,
   type InviteEmployeePayload,
   type EmployeeDashboardStats,
+  type EmployeeComponentItem,
 } from "@/lib/employees"
 import { type GetEmployeesParams } from "@/lib/employees"
 
@@ -97,6 +100,16 @@ export function useDeleteEmployee() {
   })
 }
 
+export function useBulkDeleteEmployees() {
+  const queryClient = useQueryClient()
+  return useMutation<void, Error, string[]>({
+    mutationFn: bulkDeleteEmployees,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["employees"] })
+    },
+  })
+}
+
 export function useResendEmployeeInvite() {
   const queryClient = useQueryClient()
   return useMutation<any, Error, { id: string; password?: string }>({
@@ -115,6 +128,17 @@ export function useEmployeeDashboardStats(
   return useQuery<EmployeeDashboardStats>({
     queryKey: ["employee-dashboard-stats", id, params],
     queryFn: () => getEmployeeDashboardStats(id!, params),
+    enabled: !!id && (options?.enabled ?? true),
+  })
+}
+
+export function useEmployeeComponents(
+  id: string | null,
+  options?: { enabled?: boolean }
+) {
+  return useQuery<EmployeeComponentItem[]>({
+    queryKey: ["employee-components", id],
+    queryFn: () => getEmployeeComponents(id!),
     enabled: !!id && (options?.enabled ?? true),
   })
 }

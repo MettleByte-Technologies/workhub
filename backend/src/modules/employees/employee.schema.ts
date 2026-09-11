@@ -79,7 +79,7 @@ export const completeOnboardingSchema = z.object({
 export const getEmployeesQuerySchema = z.object({
   status: z.enum(['active', 'inactive']).optional().nullable(),
   search: z.string().optional().nullable(),
-  sortBy: z.enum(['firstName', 'email', 'designation', 'joiningDate', 'salary', 'status', 'employeeId']).optional().nullable(),
+  sortBy: z.enum(['firstName', 'email', 'designation', 'joiningDate', 'salary', 'status', 'employeeId','panCard','bankAccountNo']).optional().nullable(),
   sortOrder: z.enum(['asc', 'desc']).optional().nullable(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
@@ -184,6 +184,10 @@ export const employeeDashboardStatsQuerySchema = z.object({
   month: z.coerce.number().int().min(1).max(12).optional(),
 });
 
+export const bulkDeleteEmployeesSchema = z.object({
+  ids: z.array(z.string().uuid('Invalid employee ID format')).min(1, 'At least one employee ID is required'),
+});
+
 export type InviteEmployeeInput = z.infer<typeof inviteEmployeeSchema>;
 export type CompleteOnboardingInput = z.infer<typeof completeOnboardingSchema>;
 export type GetEmployeesQuery = z.infer<typeof getEmployeesQuerySchema>;
@@ -193,6 +197,8 @@ export type UpdateEmployeeStatusInput = z.infer<typeof updateEmployeeStatusSchem
 export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;
 export type ResendInviteInput = z.infer<typeof resendInviteSchema>;
 export type EmployeeDashboardStatsQuery = z.infer<typeof employeeDashboardStatsQuerySchema>;
+export type BulkDeleteEmployeesInput = z.infer<typeof bulkDeleteEmployeesSchema>;
+export type BulkDeleteEmployeesRequest = z.infer<typeof bulkDeleteEmployeesSchema>;
 
 // ==========================================
 // Response Schemas & Output Types
@@ -314,6 +320,16 @@ export const employeeDashboardStatsResponseSchema = z.object({
   assignedProjects: z.number().int(),
 });
 
+export const employeeComponentItemSchema = z.object({
+  componentId: z.string().uuid(),
+  componentName: z.string(),
+  category: z.enum(['addition', 'deduction']),
+  schedule: z.enum(['every_month', 'annual']),
+  amount: z.number(),
+});
+
+export const employeeComponentsResponseSchema = z.array(employeeComponentItemSchema);
+
 export type EmployeeResponse = z.infer<typeof employeeResponseSchema>;
 export type EmployeeListItem = z.infer<typeof employeeListItemSchema>;
 export type GetEmployeesResponse = z.infer<typeof getEmployeesResponseSchema>;
@@ -322,3 +338,5 @@ export type ResendInviteResponse = z.infer<typeof resendInviteResponseSchema>;
 export type NextEmployeeIdResponse = z.infer<typeof nextEmployeeIdResponseSchema>;
 export type InviteEmployeeResponse = z.infer<typeof inviteEmployeeResponseSchema>;
 export type EmployeeDashboardStatsResponse = z.infer<typeof employeeDashboardStatsResponseSchema>;
+export type EmployeeComponentItem = z.infer<typeof employeeComponentItemSchema>;
+export type EmployeeComponentsResponse = z.infer<typeof employeeComponentsResponseSchema>;

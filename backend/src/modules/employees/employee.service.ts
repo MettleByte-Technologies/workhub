@@ -21,6 +21,7 @@ import type {
   EmployeeResponse,
   NextEmployeeIdResponse,
   EmployeeDashboardStatsResponse,
+  EmployeeComponentItem,
 } from './employee.schema';
 import { sendInvitationEmail } from '../../shared/utils/email';
 
@@ -92,6 +93,13 @@ export interface IEmployeeService {
     reqUserId: string
   ): Promise<void>;
 
+  bulkDeleteEmployees(
+    employeeIds: string[],
+    companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string
+  ): Promise<void>;
+
   getNextEmployeeId(companyId: string): Promise<NextEmployeeIdResponse>;
 
   getEmployeeDashboardStats(
@@ -101,6 +109,13 @@ export interface IEmployeeService {
     reqUserId: string,
     query?: EmployeeDashboardStatsQuery
   ): Promise<EmployeeDashboardStatsResponse>;
+
+  getEmployeeComponents(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string
+  ): Promise<EmployeeComponentItem[]>;
 }
 
 export class EmployeeService implements IEmployeeService {
@@ -394,6 +409,19 @@ export class EmployeeService implements IEmployeeService {
     await this.employeeRepository.deleteEmployee(employeeId, reqUserId);
   }
 
+  async bulkDeleteEmployees(
+    employeeIds: string[],
+    _companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string
+  ): Promise<void> {
+    if (role !== 'admin') {
+      throw new ForbiddenError('Access denied: Only administrators can delete employees');
+    }    
+
+    await this.employeeRepository.bulkDeleteEmployees(employeeIds, reqUserId);
+  }
+
   async getNextEmployeeId(companyId: string): Promise<NextEmployeeIdResponse> {
     const nextEmployeeId = await this.employeeRepository.getNextEmployeeId(companyId);
     return { nextEmployeeId };
@@ -492,5 +520,28 @@ export class EmployeeService implements IEmployeeService {
     );
 
     return EmployeeMapper.toDashboardStatsDTO(row);
+  }
+
+  async getEmployeeComponents(
+    employeeId: string,
+    companyId: string,
+    role: 'admin' | 'employee',
+    reqUserId: string
+  ): Promise<EmployeeComponentItem[]> {
+    const employee = await this.employeeRepository.getEmployeeByIdBasic(employeeId);
+    if (!employee) {
+      throw new NotFoundError('Employee not found');
+    }
+
+    if (employee.company_id !== companyId) {
+      throw new ForbiddenError('Access denied: Employee belongs to a different company');
+    }
+
+    if (role !== 'admin' && employee.user_id !== reqUserId) {
+      throw new ForbiddenError('Access denied: You can only view your own compensation components');
+    }
+
+    const rows = await this.employeeRepository.getEmployeeComponents(employeeId);
+    return rows.map((row) => EmployeeMapper.toComponentItemDTO(row));
   }
 }

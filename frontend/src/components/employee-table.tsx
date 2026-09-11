@@ -50,6 +50,8 @@ export function EmployeeTable({
   onResendInvite,
   onToggleStatus,
   onDelete,
+  rowSelection,
+  onRowSelectionChange,
 }: {
   data: Employee[]
   totalCount: number
@@ -62,6 +64,8 @@ export function EmployeeTable({
   onResendInvite?: (employee: Employee) => void
   onToggleStatus?: (employee: Employee, nextStatus: "active" | "inactive") => void
   onDelete?: (employee: Employee) => void
+  rowSelection?: Record<string, boolean>
+  onRowSelectionChange?: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
 }) {
   const navigate = useNavigate()
   const columns = React.useMemo<ColumnDef<Employee>[]>(() => [
@@ -274,7 +278,10 @@ export function EmployeeTable({
 
 
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
-  const [rowSelection, setRowSelection] = React.useState({})
+  const [internalRowSelection, setInternalRowSelection] = React.useState<Record<string, boolean>>({})
+
+  const actualRowSelection = rowSelection !== undefined ? rowSelection : internalRowSelection
+  const actualOnRowSelectionChange = onRowSelectionChange ?? setInternalRowSelection
 
   const table = useReactTable({
     data,
@@ -283,13 +290,13 @@ export function EmployeeTable({
     state: {
       sorting,
       columnVisibility,
-      rowSelection,
+      rowSelection: actualRowSelection,
       pagination,
     },
     onPaginationChange,
     onSortingChange,
     onColumnVisibilityChange: setColumnVisibility,
-    onRowSelectionChange: setRowSelection,
+    onRowSelectionChange: actualOnRowSelectionChange,
     getRowId: (row) => row.id,
     manualPagination: true,
     manualSorting: true,

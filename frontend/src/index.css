@@ -131,3 +131,9 @@
     @apply font-sans;
     }
 }
+
+/* Changes selected text background globally */
+::selection {
+  background-color: #1105b7; /* Custom background color */
+  color: #ffffff;            /* Custom text color for contrast */
+}

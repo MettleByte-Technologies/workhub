@@ -2,6 +2,12 @@ import apiClient from "./api-client"
 
 // --- Types ---
 
+export interface TaskSummaryAssignee {
+  id: string
+  name: string
+  photoUrl?: string | null
+}
+
 export interface ProjectTask {
   id: string
   name: string
@@ -9,7 +15,8 @@ export interface ProjectTask {
   priority: "low" | "medium" | "high" | "critical"
   status: "todo" | "in_progress" | "in_review" | "done" | "cancelled"
   dueDate: string | null
-  assigneeCount: number
+  assigneeCount?: number
+  assignees?: TaskSummaryAssignee[]
   projectId?: string
   projectName?: string
 }

@@ -95,6 +95,12 @@ export const taskAssigneeSchema = z.object({
   email: z.string(),
 });
 
+export const taskListAssigneeSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  photoUrl: z.string().nullable().optional(),
+});
+
 export const taskResponseSchema = z.object({
   id: z.string().uuid(),
   projectId: z.string().uuid(),
@@ -115,7 +121,8 @@ export const taskListResponseSchema = z.object({
   priority: z.string(),
   status: z.string(),
   dueDate: z.string().nullable(),
-  assigneeCount: z.number(),
+  assignees: z.array(taskListAssigneeSchema),
+  assigneeCount: z.number().optional(),
 });
 
 export const employeeTaskResponseSchema = z.object({
@@ -156,6 +163,7 @@ export type EmployeeTasksQuery = z.infer<typeof employeeTasksQuerySchema>;
 export type ProjectTasksQuery = z.infer<typeof projectTasksQuerySchema>;
 
 export type TaskAssignee = z.infer<typeof taskAssigneeSchema>;
+export type TaskListAssignee = z.infer<typeof taskListAssigneeSchema>;
 export type TaskResponse = z.infer<typeof taskResponseSchema>;
 export type TaskListResponse = z.infer<typeof taskListResponseSchema>;
 export type EmployeeTaskResponse = z.infer<typeof employeeTaskResponseSchema>;

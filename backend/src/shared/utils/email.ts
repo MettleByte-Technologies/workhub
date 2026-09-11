@@ -40,6 +40,7 @@ async function sendMail(options: SendMailOptions): Promise<void> {
   // 1. Try Resend if configured
   if (resend) {
     try {
+      console.log("resend host and from", config.mail.from, config.mail.resendApiKey)
       const { data, error } = await resend.emails.send({
         from: config.mail.from,
         to: to,

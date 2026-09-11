@@ -35,9 +35,8 @@ import {
   ComboboxContent,
   ComboboxList,
   ComboboxItem,
-  ComboboxEmpty,
-} from "@/components/ui/combobox"
-import { DatePicker } from "@/components/date-picker"
+  ComboboxEmpty,} from "@/components/ui/combobox"
+import { MonthYearPicker } from "@/components/month-year-picker"
 import {
   useCreateLeaveAdjustment,
   useUpdateLeaveAdjustment,
@@ -238,9 +237,16 @@ export function AddAdjustmentModal({
                         items={employeeOptions}
                         value={field.value}
                         onValueChange={(val) => field.onChange(val || "")}
-                        itemToStringLabel={(item) =>
-                          employeeOptions.find((o) => o.value === item)?.label ?? ""
-                        }
+                        itemToStringLabel={(item: any) => {
+                          if (!item) return ""
+                          if (typeof item === "object" && "label" in item) {
+                            return item.label ?? ""
+                          }
+                          return (
+                            employeeOptions.find((o) => o.value === item)?.label ??
+                            String(item)
+                          )
+                        }}
                         disabled={isEdit}
                       >
                         <ComboboxInput
@@ -313,13 +319,13 @@ export function AddAdjustmentModal({
                   </Field>
                 </div>
 
-                {/* Month & Year Date Picker */}
+                {/* Month & Year Picker */}
                 <Field>
                   <Controller
                     control={control}
                     name="effectiveDate"
                     render={({ field }) => (
-                      <DatePicker
+                      <MonthYearPicker
                         id="effective-month"
                         label="Effective Month & Year"
                         required

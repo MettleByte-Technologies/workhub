@@ -3,12 +3,14 @@ import type {
   DbEmployeeListItem,
   DbEmployeeProfile,
   DbEmployeeDashboardStats,
+  DbEmployeeComponent,
 } from './employee.repository';
 import type {
   EmployeeResponse,
   EmployeeListItem,
   EmployeeProfileResponse,
   EmployeeDashboardStatsResponse,
+  EmployeeComponentItem,
 } from './employee.schema';
 
 const formatDate = (date: Date | string | null | undefined): string | null => {
@@ -138,6 +140,16 @@ export class EmployeeMapper {
       leavesRemaining: Number(row.leaves_remaining) || 0,
       activeTasks: parseInt(String(row.active_tasks), 10) || 0,
       assignedProjects: parseInt(String(row.assigned_projects), 10) || 0,
+    };
+  }
+
+  static toComponentItemDTO(row: DbEmployeeComponent): EmployeeComponentItem {
+    return {
+      componentId: row.component_id,
+      componentName: row.component_name,
+      category: row.category,
+      schedule: row.schedule,
+      amount: parseNumber(row.amount) || 0,
     };
   }
 }
