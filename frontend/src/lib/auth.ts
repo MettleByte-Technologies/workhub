@@ -3,8 +3,8 @@
  * All HTTP calls go through apiClient (Axios) — never raw fetch.
  */
 
-import apiClient from "./api-client"
-import { storeAuthData, clearAuthData } from "./auth-storage"
+import apiClient, { refreshAccessToken } from "./api-client"
+import { storeAuthData, clearAuthData, getStoredUser } from "./auth-storage"
 import { authResponseSchema, companyResponseSchema, userProfileResponseSchema } from "@/features/auth/auth.schema"
 import type { LoginRequest, AdminSignupRequest, AuthUser, ChangePasswordRequest, UpdateCompanyRequest, UserProfileResponse } from "@/features/auth/auth.schema"
 
@@ -36,6 +36,7 @@ async function handleAuthResponse(
   const { user, accessToken } = parsed.data.data
   if (accessToken) {
     storeAuthData(user, accessToken)
+    window.dispatchEvent(new Event("workhub:auth-change"))
   }
   return user
 }
@@ -43,6 +44,21 @@ async function handleAuthResponse(
 // ------------------------------------------------------------------
 // Public API
 // ------------------------------------------------------------------
+
+/**
+ * Initializes the auth session on app startup by performing a silent
+ * refresh with the httpOnly cookie.
+ */
+export async function initializeSession(): Promise<AuthUser | null> {
+  try {
+    await refreshAccessToken()
+    return getStoredUser()
+  } catch {
+    clearAuthData()
+    return null
+  }
+}
+
 export async function login(payload: LoginRequest): Promise<LoginResult> {
   const res = await apiClient.post("/auth/login", payload)
   const parsed = authResponseSchema.safeParse(res.data)
@@ -64,6 +80,7 @@ export async function login(payload: LoginRequest): Promise<LoginResult> {
   const { user, accessToken } = parsed.data.data
   if (accessToken) {
     storeAuthData(user, accessToken)
+    window.dispatchEvent(new Event("workhub:auth-change"))
   }
   return {
     mustChangePassword: false,
@@ -94,9 +111,9 @@ export async function forceChangePassword(payload: {
 
   const { user, accessToken } = parsed.data.data
   storeAuthData(user, accessToken)
+  window.dispatchEvent(new Event("workhub:auth-change"))
   return user
 }
-
 
 export async function logout(): Promise<void> {
   try {
@@ -156,4 +173,5 @@ export async function getCurrentUserProfile(): Promise<UserProfileResponse["data
   }
   return parsed.data.data
 }
+
 

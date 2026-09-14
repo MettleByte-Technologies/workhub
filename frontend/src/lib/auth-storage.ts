@@ -1,39 +1,56 @@
 /**
- * Typed helpers for persisting auth state in localStorage.
- * All keys are namespaced under "workhub:" to avoid collisions.
+ * In-memory authentication storage.
+ * Access tokens and user state are stored in memory to prevent XSS vulnerabilities.
+ * Session persistence across page reloads is handled securely via the httpOnly
+ * refresh-token cookie through the silent refresh mechanism.
  */
 
 import type { AuthUser } from "@/features/auth/auth.schema"
 
-const KEYS = {
-  user: "workhub:user",
-  accessToken: "workhub:accessToken",
-} as const
+let inMemoryUser: AuthUser | null = null
+let inMemoryAccessToken: string | null = null
+
+// Clear any legacy localStorage keys from prior versions
+try {
+  localStorage.removeItem("workhub:user")
+  localStorage.removeItem("workhub:accessToken")
+} catch {
+  // Ignore localStorage access errors (e.g., privacy mode or restricted environments)
+}
 
 export function getStoredUser(): AuthUser | null {
-  try {
-    const raw = localStorage.getItem(KEYS.user)
-    if (!raw) return null
-    return JSON.parse(raw) as AuthUser
-  } catch {
-    return null
-  }
+  return inMemoryUser
 }
 
 export function getStoredAccessToken(): string | null {
-  return localStorage.getItem(KEYS.accessToken)
+  return inMemoryAccessToken
+}
+
+export function setStoredAccessToken(token: string | null): void {
+  inMemoryAccessToken = token
+}
+
+export function setStoredUser(user: AuthUser | null): void {
+  inMemoryUser = user
 }
 
 export function storeAuthData(user: AuthUser, accessToken: string): void {
-  localStorage.setItem(KEYS.user, JSON.stringify(user))
-  localStorage.setItem(KEYS.accessToken, accessToken)
+  inMemoryUser = user
+  inMemoryAccessToken = accessToken
 }
 
 export function clearAuthData(): void {
-  localStorage.removeItem(KEYS.user)
-  localStorage.removeItem(KEYS.accessToken)
+  inMemoryUser = null
+  inMemoryAccessToken = null
+  try {
+    localStorage.removeItem("workhub:user")
+    localStorage.removeItem("workhub:accessToken")
+  } catch {
+    // Ignore
+  }
 }
 
 export function isAuthenticated(): boolean {
-  return getStoredAccessToken() !== null && getStoredUser() !== null
+  return inMemoryAccessToken !== null && inMemoryUser !== null
 }
+

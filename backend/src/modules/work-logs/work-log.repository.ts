@@ -58,6 +58,7 @@ export interface IWorkLogRepository {
     modifiedBy: string
   ): Promise<void>;
   deleteWorkLog(workLogId: string, modifiedBy: string): Promise<void>;
+  bulkDeleteWorkLogs(workLogIds: string[], modifiedBy: string): Promise<void>;
   bulkUpdateStatus(workLogIds: string[], action: 'approved' | 'rejected', updatedBy: string): Promise<void>;
   getWorkLogById(workLogId: string): Promise<DbWorkLogDetail | null>;
   getWorkLogBasic(workLogId: string): Promise<DbWorkLogBasic | null>;
@@ -135,6 +136,14 @@ export class WorkLogRepository implements IWorkLogRepository {
     await callProcedure(
       'sp_delete_work_log',
       [workLogId, modifiedBy],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async bulkDeleteWorkLogs(workLogIds: string[], modifiedBy: string): Promise<void> {
+    await callProcedure(
+      'sp_bulk_delete_work_logs',
+      [workLogIds, modifiedBy],
       { type: 'procedure', outParamsCount: 0 }
     );
   }

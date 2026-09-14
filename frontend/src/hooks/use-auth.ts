@@ -1,13 +1,13 @@
 /**
  * Reactive auth-state hook and context provider.
  *
- * Reads the persisted user/token from localStorage and fetches the full profile.
- * Maintains profile state globally to prevent redundant API queries.
+ * Maintains access token & user state in-memory and initializes
+ * the session securely using httpOnly cookie refresh on mount.
  */
 
 import * as React from "react"
 import { getStoredUser, getStoredAccessToken } from "@/lib/auth-storage"
-import { getCurrentUserProfile, type UserProfileData } from "@/lib/auth"
+import { getCurrentUserProfile, initializeSession, type UserProfileData } from "@/lib/auth"
 import type { AuthUser } from "@/features/auth/auth.schema"
 
 export type AuthState = {
@@ -36,16 +36,17 @@ function readInitialState(): AuthState {
     }
   }
   return {
-    status: "unauthenticated",
+    status: "loading",
     user: null,
     profile: null,
-    isLoadingProfile: false,
+    isLoadingProfile: true,
   }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = React.useState<AuthState>(readInitialState)
   const isFetchingRef = React.useRef(false)
+  const isInitializedRef = React.useRef(false)
 
   const fetchProfile = React.useCallback(async () => {
     const user = getStoredUser()
@@ -77,6 +78,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.error("Failed to fetch user profile:", error)
       setState((prev) => ({
         ...prev,
+        status: "authenticated",
+        user,
         isLoadingProfile: false,
       }))
     } finally {
@@ -84,27 +87,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
+  const initAuth = React.useCallback(async () => {
+    if (isInitializedRef.current) return
+    isInitializedRef.current = true
+
+    const existingUser = getStoredUser()
+    const existingToken = getStoredAccessToken()
+
+    if (existingUser && existingToken) {
+      await fetchProfile()
+      return
+    }
+
+    try {
+      const user = await initializeSession()
+      if (user) {
+        await fetchProfile()
+      } else {
+        setState({
+          status: "unauthenticated",
+          user: null,
+          profile: null,
+          isLoadingProfile: false,
+        })
+      }
+    } catch {
+      setState({
+        status: "unauthenticated",
+        user: null,
+        profile: null,
+        isLoadingProfile: false,
+      })
+    }
+  }, [fetchProfile])
+
   const sync = React.useCallback(() => {
     const user = getStoredUser()
     const token = getStoredAccessToken()
 
     if (user && token) {
-      setState((prev) => {
-        // If already authenticated and we have a profile, just sync the user but keep the profile
-        if (prev.status === "authenticated" && prev.profile) {
-          return {
-            ...prev,
-            user,
-          }
-        }
-        // Otherwise trigger profile fetch
-        return {
-          status: "authenticated",
-          user,
-          profile: null,
-          isLoadingProfile: true,
-        }
-      })
+      setState((prev) => ({
+        ...prev,
+        status: "authenticated",
+        user,
+      }))
+      fetchProfile()
     } else {
       setState({
         status: "unauthenticated",
@@ -113,26 +140,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoadingProfile: false,
       })
     }
-  }, [])
+  }, [fetchProfile])
 
   React.useEffect(() => {
-    if (state.status === "authenticated" && state.isLoadingProfile && !state.profile) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      fetchProfile()
-    }
-  }, [state.status, state.isLoadingProfile, state.profile, fetchProfile])
+    initAuth()
+  }, [initAuth])
 
   React.useEffect(() => {
     window.addEventListener("workhub:logout", sync)
-    window.addEventListener("storage", sync)
-
-    // Trigger sync on mount to ensure we are up to date
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    sync()
+    window.addEventListener("workhub:auth-change", sync)
 
     return () => {
       window.removeEventListener("workhub:logout", sync)
-      window.removeEventListener("storage", sync)
+      window.removeEventListener("workhub:auth-change", sync)
     }
   }, [sync])
 
@@ -151,3 +171,4 @@ export function useAuth(): AuthContextType {
   }
   return context
 }
+

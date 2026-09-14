@@ -8,6 +8,8 @@ import {
   deleteTask,
   updateTaskStatus,
   updateTaskAssignees,
+  bulkUpdateTaskStatus,
+  bulkDeleteTasks,
   type TaskDetail,
   type UpdateTaskPayload,
   type GetTasksParams,
@@ -92,6 +94,28 @@ export function useDeleteTask() {
   const queryClient = useQueryClient()
   return useMutation<void, Error, string>({
     mutationFn: deleteTask,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      queryClient.invalidateQueries({ queryKey: ["projectTasks"] })
+    },
+  })
+}
+
+export function useBulkUpdateTaskStatus() {
+  const queryClient = useQueryClient()
+  return useMutation<void, Error, { ids: string[]; status: string }>({
+    mutationFn: ({ ids, status }) => bulkUpdateTaskStatus(ids, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      queryClient.invalidateQueries({ queryKey: ["projectTasks"] })
+    },
+  })
+}
+
+export function useBulkDeleteTasks() {
+  const queryClient = useQueryClient()
+  return useMutation<void, Error, string[]>({
+    mutationFn: (ids) => bulkDeleteTasks(ids),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] })
       queryClient.invalidateQueries({ queryKey: ["projectTasks"] })

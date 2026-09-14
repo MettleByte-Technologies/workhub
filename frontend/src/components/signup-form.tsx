@@ -3,9 +3,11 @@
 import * as React from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
 import { signup } from "@/lib/auth"
+import { getApiErrorMessage } from "@/lib/api-error"
 import { cn } from "@/lib/utils"
 import { signupFormSchema, type SignupFormInput } from "@/features/auth/auth.schema"
 import { Button } from "@/components/ui/button"
@@ -25,6 +27,7 @@ export function SignupForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
+  const navigate = useNavigate()
   const {
     register,
     handleSubmit,
@@ -57,9 +60,9 @@ export function SignupForm({
         password: data.password,
       })
       toast.success("Account created successfully!")
-      window.location.href = "/"
+      navigate("/", { replace: true })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to create account")
+      toast.error(getApiErrorMessage(error, "Unable to create account"))
     }
   }
 

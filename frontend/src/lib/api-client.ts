@@ -49,7 +49,7 @@ apiClient.interceptors.request.use((config) => {
 // ------------------------------------------------------------------
 let refreshPromise: Promise<string> | null = null
 
-async function refreshAccessToken(): Promise<string> {
+export async function refreshAccessToken(): Promise<string> {
   if (refreshPromise) return refreshPromise
 
   refreshPromise = axios

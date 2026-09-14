@@ -101,4 +101,22 @@ export class TaskController {
     await this.service.updateTaskStatus(id, req.body, userId);
     sendSuccess(res, null, 'Task status updated successfully');
   };
+
+  bulkUpdateTaskStatus = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId } = req.user;
+    await this.service.bulkUpdateTaskStatus(req.body, userId);
+    sendSuccess(res, null, 'Task statuses updated successfully');
+  };
+
+  bulkDeleteTasks = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId } = req.user;
+    await this.service.bulkDeleteTasks(req.body, userId);
+    sendSuccess(res, null, 'Tasks deleted successfully');
+  };
 }

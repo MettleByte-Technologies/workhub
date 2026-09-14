@@ -3,9 +3,11 @@
 import * as React from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
 import { login, forceChangePassword } from "@/lib/auth"
+import { getApiErrorMessage } from "@/lib/api-error"
 import { cn } from "@/lib/utils"
 import {
   loginRequestSchema,
@@ -28,6 +30,7 @@ export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
+  const navigate = useNavigate()
   const [mustChangePassword, setMustChangePassword] = React.useState(false)
   const [tempCredentials, setTempCredentials] = React.useState<{
     email: string
@@ -69,12 +72,12 @@ export function LoginForm({
 
       const user = result.user
       if (user.role === "employee" && !user.onboardingCompleted) {
-        window.location.href = "/onboarding"
+        navigate("/onboarding", { replace: true })
       } else {
-        window.location.href = "/"
+        navigate("/", { replace: true })
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to log in")
+      toast.error(getApiErrorMessage(error, "Unable to log in"))
     }
   }
 
@@ -92,12 +95,12 @@ export function LoginForm({
       toast.success("Password updated successfully! Welcome to WorkHub.")
 
       if (user.role === "employee" && !user.onboardingCompleted) {
-        window.location.href = "/onboarding"
+        navigate("/onboarding", { replace: true })
       } else {
-        window.location.href = "/"
+        navigate("/", { replace: true })
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to set new password")
+      toast.error(getApiErrorMessage(error, "Failed to set new password"))
     }
   }
 

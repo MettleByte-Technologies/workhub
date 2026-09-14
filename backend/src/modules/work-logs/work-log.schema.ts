@@ -5,8 +5,8 @@ export const workLogStatusSchema = z.enum(['pending', 'approved', 'rejected']);
 export const workLogProjectDetailSchema = z.object({
   projectId: z.string().uuid('Invalid project ID'),
   projectSummary: z.string().min(1, 'Project summary is required').max(1000, 'Project summary must be at most 1000 characters'),
-  startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Invalid start time format (HH:MM)').optional().nullable(),
-  endTime: z.string().regex(/^\d{2}:\d{2}$/, 'Invalid end time format (HH:MM)').optional().nullable(),
+  startTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Invalid start time format (HH:MM)').optional().nullable(),
+  endTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Invalid end time format (HH:MM)').optional().nullable(),
   hours: z.coerce.number().min(0, 'Hours must be non-negative').optional().nullable(),
 });
 
@@ -48,6 +48,10 @@ export const bulkUpdateWorkLogsRequestSchema = z.object({
   action: z.enum(['approved', 'rejected']),
 });
 
+export const bulkDeleteWorkLogsRequestSchema = z.object({
+  ids: z.array(z.string().uuid('Invalid work log ID format')).min(1, 'At least one work log ID is required'),
+});
+
 export const workLogResponseSchema = z.object({
   workLogId: z.string().uuid(),
   employeeId: z.string().uuid(),
@@ -66,6 +70,9 @@ export const workLogDetailProjectSchema = z.object({
   projectId: z.string().uuid(),
   projectName: z.string(),
   projectSummary: z.string(),
+  startTime: z.string().nullable().optional(),
+  endTime: z.string().nullable().optional(),
+  hours: z.number().nullable().optional(),
 });
 
 export const workLogDetailResponseSchema = z.object({
@@ -86,5 +93,6 @@ export type UpdateWorkLogRequest = z.infer<typeof updateWorkLogRequestSchema>;
 export type WorkLogIdParam = z.infer<typeof workLogIdParamSchema>;
 export type GetWorkLogsQuery = z.infer<typeof getWorkLogsQuerySchema>;
 export type BulkUpdateWorkLogsRequest = z.infer<typeof bulkUpdateWorkLogsRequestSchema>;
+export type BulkDeleteWorkLogsRequest = z.infer<typeof bulkDeleteWorkLogsRequestSchema>;
 export type WorkLogResponse = z.infer<typeof workLogResponseSchema>;
 export type WorkLogDetailResponse = z.infer<typeof workLogDetailResponseSchema>;

@@ -18,6 +18,9 @@ export interface WorkLogDetailProject {
   projectId: string
   projectName: string
   projectSummary: string
+  startTime?: string | null
+  endTime?: string | null
+  hours?: number | null
 }
 
 export interface WorkLogDetail {
@@ -114,6 +117,10 @@ export async function deleteWorkLog(id: string): Promise<void> {
 
 export async function bulkUpdateWorkLogs(ids: string[], action: "approved" | "rejected"): Promise<void> {
   await apiClient.post("/work-logs/bulk-status", { ids, action })
+}
+
+export async function bulkDeleteWorkLogs(ids: string[]): Promise<void> {
+  await apiClient.post("/work-logs/bulk-delete", { ids })
 }
 
 export async function getMyProjects(): Promise<{ id: string; name: string }[]> {

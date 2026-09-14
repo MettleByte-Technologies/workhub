@@ -13,6 +13,8 @@ import type {
   UpdateTaskStatusRequest,
   AddTaskAssigneeRequest,
   UpdateTaskAssigneesRequest,
+  BulkUpdateTaskStatusRequest,
+  BulkDeleteTasksRequest,
   TaskQuery,
   EmployeeTasksQuery,
   ProjectTasksQuery,
@@ -44,6 +46,8 @@ export interface ITaskService {
     userContext: { userId: string; role: 'admin' | 'employee' }
   ): Promise<{ tasks: ProjectTaskResponse[]; total: number; limit: number; offset: number }>;
   updateTaskStatus(id: string, data: UpdateTaskStatusRequest, userId: string): Promise<void>;
+  bulkUpdateTaskStatus(data: BulkUpdateTaskStatusRequest, userId: string): Promise<void>;
+  bulkDeleteTasks(data: BulkDeleteTasksRequest, userId: string): Promise<void>;
 }
 
 export class TaskService implements ITaskService {
@@ -299,5 +303,19 @@ export class TaskService implements ITaskService {
     userId: string
   ): Promise<void> {
     await this.repository.updateTaskStatus(id, data.status, userId);
+  }
+
+  async bulkUpdateTaskStatus(
+    data: BulkUpdateTaskStatusRequest,
+    userId: string
+  ): Promise<void> {
+    await this.repository.bulkUpdateTaskStatus(data.ids, data.status, userId);
+  }
+
+  async bulkDeleteTasks(
+    data: BulkDeleteTasksRequest,
+    userId: string
+  ): Promise<void> {
+    await this.repository.bulkDeleteTasks(data.ids, userId);
   }
 }

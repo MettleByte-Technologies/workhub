@@ -11,6 +11,8 @@ import {
   updateTaskStatusRequestSchema,
   addTaskAssigneeRequestSchema,
   updateTaskAssigneesRequestSchema,
+  bulkUpdateTaskStatusRequestSchema,
+  bulkDeleteTasksRequestSchema,
   taskIdParamSchema,
   assigneeParamSchema,
   employeeTasksParamSchema,
@@ -52,6 +54,21 @@ router.get(
   '/project/:projectId',
   validateRequest({ params: projectTasksParamSchema, query: projectTasksQuerySchema }),
   asyncHandler(controller.getProjectTasks)
+);
+
+// --- Bulk Operations ---
+// POST /api/tasks/bulk-status — bulk update task status
+router.post(
+  '/bulk-status',
+  validateRequest({ body: bulkUpdateTaskStatusRequestSchema }),
+  asyncHandler(controller.bulkUpdateTaskStatus)
+);
+
+// POST /api/tasks/bulk-delete — bulk soft-delete tasks
+router.post(
+  '/bulk-delete',
+  validateRequest({ body: bulkDeleteTasksRequestSchema }),
+  asyncHandler(controller.bulkDeleteTasks)
 );
 
 // --- Single Task CRUD ---

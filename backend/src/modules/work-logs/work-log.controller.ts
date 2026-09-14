@@ -42,6 +42,18 @@ export class WorkLogController {
     sendSuccess(res, null, 'Work log deleted successfully');
   };
 
+  bulkDeleteWorkLogs = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId, role, companyId } = req.user;
+    const { ids } = req.body;
+
+    await this.service.bulkDeleteWorkLogs(ids, userId, role, companyId);
+
+    sendSuccess(res, null, 'Work logs deleted successfully');
+  };
+
   bulkUpdateStatus = async (req: Request, res: Response): Promise<void> => {
     if (!req.user) {
       throw new UnauthorizedError('User context is missing');

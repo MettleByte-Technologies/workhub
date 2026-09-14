@@ -35,6 +35,7 @@ import {
   useProjectMembers,
 } from "@/features/projects/hooks/use-projects"
 import { taskFormSchema, type TaskFormInput } from "@/features/tasks/tasks.schema"
+import type { ProjectTask } from "@/lib/tasks"
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
   if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
@@ -44,6 +45,27 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
     return error.message
   }
   return fallback
+}
+
+const normalizePriority = (priority?: string | null): TaskFormInput["priority"] => {
+  if (!priority) return "medium"
+  const p = priority.toLowerCase().trim()
+  if (p === "low") return "low"
+  if (p === "medium" || p === "med") return "medium"
+  if (p === "high") return "high"
+  if (p === "urgent" || p === "urget" || p === "urg" || p === "critical") return "urgent"
+  return "medium"
+}
+
+const normalizeStatus = (status?: string | null): NonNullable<TaskFormInput["status"]> => {
+  if (!status) return "todo"
+  const s = status.toLowerCase().trim()
+  if (s === "todo" || s === "to_do" || s === "to-do") return "todo"
+  if (s === "in_progress" || s === "inprogress" || s === "in-progress") return "in_progress"
+  if (s === "in_review" || s === "inreview" || s === "in-review") return "in_review"
+  if (s === "done" || s === "completed") return "done"
+  if (s === "blocked" || s === "block" || s === "cancelled" || s === "canceled") return "blocked"
+  return "todo"
 }
 
 // Simplified member type so the drawer can be reused in different contexts
@@ -58,6 +80,7 @@ export interface TaskFormDrawerProps {
   onOpenChange: (open: boolean) => void
   projectId?: string | null
   taskId?: string | null
+  initialData?: ProjectTask | null
   members?: TaskMember[]
   onSuccess?: () => void
 }
@@ -67,6 +90,7 @@ export function TaskFormDrawer({
   onOpenChange,
   projectId = null,
   taskId = null,
+  initialData = null,
   members = [],
   onSuccess,
 }: TaskFormDrawerProps) {
@@ -81,9 +105,9 @@ export function TaskFormDrawer({
   const { data: taskDetails, isLoading: isDetailsLoading, error: detailsError } = useTaskDetails(
     open && taskId ? taskId : null
   )
-  const isLoadingDetails = !!taskId && isDetailsLoading
+  const isLoadingDetails = !!taskId && !initialData && isDetailsLoading
 
-  const activeFormProjectId = projectId || selectedProjectId || (taskDetails?.projectId ?? null)
+  const activeFormProjectId = projectId || selectedProjectId || (taskDetails?.projectId ?? initialData?.projectId ?? null)
   const { data: projectMembersData, error: projectMembersError } = useProjectMembers(
     open ? activeFormProjectId : null
   )
@@ -122,17 +146,27 @@ export function TaskFormDrawer({
 
   // --- Reset forms for Edit Mode ---
   React.useEffect(() => {
-    if (open && taskId && taskDetails) {
-      reset({
-        name: taskDetails.name,
-        description: taskDetails.description || "",
-        priority: taskDetails.priority,
-        status: taskDetails.status,
-        dueDate: taskDetails.dueDate ? taskDetails.dueDate.split("T")[0] : "",
-        assigneeIds: taskDetails.assignees.map((a) => a.employeeId),
-      })
+    if (open && taskId) {
+      const source = taskDetails || initialData
+      if (source) {
+        let assigneeIds: string[] = []
+        if ("assignees" in source && Array.isArray(source.assignees)) {
+          assigneeIds = source.assignees
+            .map((a: any) => a.employeeId || a.id)
+            .filter(Boolean)
+        }
+
+        reset({
+          name: source.name || "",
+          description: source.description || "",
+          priority: normalizePriority(source.priority),
+          status: normalizeStatus(source.status),
+          dueDate: source.dueDate ? source.dueDate.split("T")[0] : "",
+          assigneeIds,
+        })
+      }
     }
-  }, [open, taskId, taskDetails, reset])
+  }, [open, taskId, taskDetails, initialData, reset])
 
   // --- Reset forms for Create Mode ---
   React.useEffect(() => {
@@ -304,7 +338,10 @@ export function TaskFormDrawer({
                   control={control}
                   name="priority"
                   render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
+                    <Select
+                      value={normalizePriority(field.value)}
+                      onValueChange={field.onChange}
+                    >
                       <SelectTrigger className="h-9">
                         <SelectValue placeholder="Select priority" />
                       </SelectTrigger>
@@ -312,7 +349,7 @@ export function TaskFormDrawer({
                         <SelectItem value="low">Low</SelectItem>
                         <SelectItem value="medium">Medium</SelectItem>
                         <SelectItem value="high">High</SelectItem>
-                        <SelectItem value="critical">Critical</SelectItem>
+                        <SelectItem value="urgent">Urgent</SelectItem>
                       </SelectContent>
                     </Select>
                   )}
@@ -330,7 +367,7 @@ export function TaskFormDrawer({
                     name="status"
                     render={({ field }) => (
                       <Select
-                        value={field.value || "todo"}
+                        value={normalizeStatus(field.value)}
                         onValueChange={field.onChange}
                       >
                         <SelectTrigger className="h-9">
@@ -341,7 +378,7 @@ export function TaskFormDrawer({
                           <SelectItem value="in_progress">In Progress</SelectItem>
                           <SelectItem value="in_review">In Review</SelectItem>
                           <SelectItem value="done">Done</SelectItem>
-                          <SelectItem value="cancelled">Cancelled</SelectItem>
+                          <SelectItem value="blocked">Blocked</SelectItem>
                         </SelectContent>
                       </Select>
                     )}

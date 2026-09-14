@@ -7,6 +7,7 @@ export interface IWorkLogService {
   createWorkLog(userId: string, data: CreateWorkLogRequest): Promise<string>;
   updateWorkLog(id: string, userId: string, userRole: string, userCompanyId: string, data: UpdateWorkLogRequest): Promise<void>;
   deleteWorkLog(id: string, userId: string, userRole: string, userCompanyId: string): Promise<void>;
+  bulkDeleteWorkLogs(ids: string[], userId: string, userRole: string, userCompanyId: string): Promise<void>;
   bulkUpdateStatus(ids: string[], action: 'approved' | 'rejected', userId: string, userCompanyId: string): Promise<void>;
   getWorkLogById(id: string, userCompanyId: string): Promise<DbWorkLogDetail>;
   getWorkLogs(
@@ -108,6 +109,43 @@ export class WorkLogService implements IWorkLogService {
     }
 
     await this.repository.deleteWorkLog(id, userId);
+  }
+
+  async bulkDeleteWorkLogs(
+    ids: string[],
+    userId: string,
+    userRole: string,
+    userCompanyId: string
+  ): Promise<void> {
+    const isEmployee = userRole === 'employee';
+    let employeeId: string | null = null;
+    if (isEmployee) {
+      const employee = await this.repository.getEmployeeByUserId(userId);
+      if (!employee) {
+        throw new ForbiddenError('Access denied: Employee record not found');
+      }
+      employeeId = employee.id;
+    }
+
+    for (const id of ids) {
+      const basicLog = await this.repository.getWorkLogBasic(id);
+      if (!basicLog) {
+        throw new NotFoundError(`Work log with ID ${id} not found`);
+      }
+      if (basicLog.company_id !== userCompanyId) {
+        throw new ForbiddenError(`Access denied: Work log with ID ${id} belongs to a different company`);
+      }
+      if (isEmployee) {
+        if (basicLog.employee_id !== employeeId) {
+          throw new ForbiddenError(`Access denied: You cannot delete other employees' work logs`);
+        }
+        if (basicLog.status !== 'pending') {
+          throw new BadRequestError(`Only pending work logs can be deleted. Work log ${id} status is: ${basicLog.status}`);
+        }
+      }
+    }
+
+    await this.repository.bulkDeleteWorkLogs(ids, userId);
   }
 
   async bulkUpdateStatus(ids: string[], action: 'approved' | 'rejected', userId: string, userCompanyId: string): Promise<void> {

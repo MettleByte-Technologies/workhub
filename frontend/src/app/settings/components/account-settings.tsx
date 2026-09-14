@@ -1,24 +1,14 @@
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
-import axios from "axios"
 import { IconLoader2, IconLock, IconShield } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Field, FieldGroup, FieldLabel, FieldError } from "@/components/ui/field"
 import { changePassword } from "@/lib/auth"
+import { getApiErrorMessage } from "@/lib/api-error"
 import { changePasswordRequestSchema, type ChangePasswordRequest } from "@/features/auth/auth.schema"
-
-const getErrorMessage = (error: unknown, fallback: string): string => {
-  if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
-    return error.response.data.error.message
-  }
-  if (error instanceof Error) {
-    return error.message
-  }
-  return fallback
-}
 
 export default function AccountSettings() {
   const {
@@ -42,7 +32,7 @@ export default function AccountSettings() {
       reset()
     } catch (error) {
       console.error(error)
-      toast.error(getErrorMessage(error, "Failed to change password"))
+      toast.error(getApiErrorMessage(error, "Failed to change password"))
     }
   }
 

@@ -46,11 +46,19 @@ export class WorkLogMapper {
         : row.projects;
     }
 
+    const formatTimeStr = (t: string | null | undefined): string | null => {
+      if (!t) return null;
+      return typeof t === 'string' && t.length >= 5 ? t.slice(0, 5) : String(t);
+    };
+
     const mappedProjects = projectsList.map((p: any) => ({
       detailId: p.detailId || p.detail_id || null,
       projectId: p.projectId || p.project_id || p.projectid,
       projectName: p.projectName || p.name || p.project_name || p.projectname,
       projectSummary: p.projectSummary || p.project_summary || '',
+      startTime: formatTimeStr(p.startTime || p.start_time),
+      endTime: formatTimeStr(p.endTime || p.end_time),
+      hours: p.hours != null ? Number(p.hours) : null,
     }));
 
     return {

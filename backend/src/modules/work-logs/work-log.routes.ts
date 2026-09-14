@@ -12,6 +12,7 @@ import {
   workLogIdParamSchema,
   getWorkLogsQuerySchema,
   bulkUpdateWorkLogsRequestSchema,
+  bulkDeleteWorkLogsRequestSchema,
 } from './work-log.schema';
 
 const router = Router();
@@ -74,6 +75,13 @@ router.post(
   requireRole('admin'),
   validateRequest({ body: bulkUpdateWorkLogsRequestSchema }),
   asyncHandler(controller.bulkUpdateStatus)
+);
+
+// POST /api/work-logs/bulk-delete - Bulk delete work logs (Admin & Employee)
+router.post(
+  '/bulk-delete',
+  validateRequest({ body: bulkDeleteWorkLogsRequestSchema }),
+  asyncHandler(controller.bulkDeleteWorkLogs)
 );
 
 export default router;

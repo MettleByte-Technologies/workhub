@@ -2,7 +2,8 @@ import * as React from "react"
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
-import { getStoredUser } from "@/lib/auth-storage"
+import { getStoredUser, setStoredUser } from "@/lib/auth-storage"
+import { getApiErrorMessage } from "@/lib/api-error"
 import { completeOnboarding, uploadFile } from "@/lib/employees"
 import { useAuth } from "@/hooks/use-auth"
 import { completeOnboardingSchema, type CompleteOnboardingInput } from "@/features/employees/employees.schema"
@@ -69,11 +70,11 @@ export default function OnboardingPage() {
         beneficiaryMobile: data.beneficiaryMobile || undefined,
       })
 
-      // Update onboarding status in local storage session
+      // Update onboarding status in memory session
       const user = getStoredUser()
       if (user) {
         user.onboardingCompleted = true
-        localStorage.setItem("workhub:user", JSON.stringify(user))
+        setStoredUser(user)
       }
 
       await auth.refreshProfile()
@@ -82,7 +83,7 @@ export default function OnboardingPage() {
       window.location.replace("/")
     } catch (err) {
       console.error(err)
-      toast.error(err instanceof Error ? err.message : "Failed to activate onboarding profile.")
+      toast.error(getApiErrorMessage(err, "Failed to activate onboarding profile."))
     }
   }
 

@@ -68,6 +68,27 @@ const formatDate = (date: Date | string | null | undefined): string | null => {
   return `${year}-${month}-${day}`;
 };
 
+const normalizePriority = (priority?: string | null): string => {
+  if (!priority) return 'medium';
+  const p = priority.toLowerCase().trim();
+  if (p === 'low') return 'low';
+  if (p === 'medium' || p === 'med') return 'medium';
+  if (p === 'high') return 'high';
+  if (p === 'urgent' || p === 'urget' || p === 'urg' || p === 'critical') return 'urgent';
+  return 'medium';
+};
+
+const normalizeStatus = (status?: string | null): string => {
+  if (!status) return 'todo';
+  const s = status.toLowerCase().trim();
+  if (s === 'todo' || s === 'to_do' || s === 'to-do') return 'todo';
+  if (s === 'in_progress' || s === 'inprogress' || s === 'in-progress') return 'in_progress';
+  if (s === 'in_review' || s === 'inreview' || s === 'in-review') return 'in_review';
+  if (s === 'done' || s === 'completed') return 'done';
+  if (s === 'blocked' || s === 'block' || s === 'cancelled' || s === 'canceled') return 'blocked';
+  return 'todo';
+};
+
 // --- Mapper Functions ---
 
 /**
@@ -101,8 +122,8 @@ export function mapTaskRow(row: DbTaskRow): TaskResponse {
     projectId: row.project_id,
     name: row.name,
     description: row.description ?? null,
-    priority: row.priority,
-    status: row.status,
+    priority: normalizePriority(row.priority),
+    status: normalizeStatus(row.status),
     dueDate: formatDate(row.due_date),
     assignees,
   };
@@ -136,8 +157,8 @@ export function mapTaskListRow(row: DbTaskListRow): TaskListResponse {
     projectName: row.project_name,
     name: row.name,
     description: row.description ?? null,
-    priority: row.priority,
-    status: row.status,
+    priority: normalizePriority(row.priority),
+    status: normalizeStatus(row.status),
     dueDate: formatDate(row.due_date),
     assignees,
     assigneeCount: assignees.length,
@@ -154,8 +175,8 @@ export function mapEmployeeTaskRow(row: DbEmployeeTaskRow): EmployeeTaskResponse
     projectName: row.project_name,
     name: row.name,
     description: row.description ?? null,
-    priority: row.priority,
-    status: row.status,
+    priority: normalizePriority(row.priority),
+    status: normalizeStatus(row.status),
     dueDate: formatDate(row.due_date),
   };
 }
@@ -168,8 +189,8 @@ export function mapProjectTaskRow(row: DbProjectTaskRow): ProjectTaskResponse {
     id: row.task_id,
     name: row.name,
     description: row.description ?? null,
-    priority: row.priority,
-    status: row.status,
+    priority: normalizePriority(row.priority),
+    status: normalizeStatus(row.status),
     dueDate: formatDate(row.due_date),
     assigneeCount: Number(row.assignee_count) || 0,
   };

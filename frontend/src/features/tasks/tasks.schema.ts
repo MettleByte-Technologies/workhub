@@ -11,8 +11,8 @@ export const taskFormSchema = z.object({
     .optional()
     .nullable()
     .or(z.literal("")),
-  priority: z.enum(["low", "medium", "high", "critical"]),
-  status: z.enum(["todo", "in_progress", "in_review", "done", "cancelled"]).optional(),
+  priority: z.enum(["low", "medium", "high", "urgent"]),
+  status: z.enum(["todo", "in_progress", "in_review", "done", "blocked"]).optional(),
   dueDate: z.string().optional().nullable().or(z.literal("")),
   assigneeIds: z.array(z.string()).optional().nullable(),
 })

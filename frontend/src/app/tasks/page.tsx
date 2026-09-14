@@ -4,9 +4,16 @@ import axios from "axios"
 import {
   IconPlus,
   IconLoader,
+  IconChevronDown,
 } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Select,
   SelectContent,
@@ -27,6 +34,7 @@ import { useAuth } from "@/hooks/use-auth"
 import { useEmployees } from "@/features/employees/hooks/use-employees"
 import { TaskTable } from "@/components/task-table"
 import { TaskFormDrawer } from "@/components/task-form-drawer"
+import { BulkActionBar } from "@/components/bulk-action-bar"
 import {
   type ProjectTask,
 } from "@/lib/tasks"
@@ -34,9 +42,11 @@ import {
   useTasks,
   useDeleteTask,
   useUpdateTaskStatus,
+  useBulkUpdateTaskStatus,
+  useBulkDeleteTasks,
 } from "@/features/tasks/hooks/use-tasks"
 import { useDebounce } from "@/hooks/use-debounce"
-import { type PaginationState, type SortingState } from "@tanstack/react-table"
+import { type PaginationState, type SortingState, type RowSelectionState } from "@tanstack/react-table"
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
   if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
@@ -67,6 +77,8 @@ export default function TasksPage() {
   })
 
   const [sorting, setSorting] = React.useState<SortingState>([])
+  const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
+  const selectedIds = React.useMemo(() => Object.keys(rowSelection), [rowSelection])
 
   // Loaded lists
   const [currentEmployeeId, setCurrentEmployeeId] = React.useState<string | null>(null)
@@ -74,7 +86,9 @@ export default function TasksPage() {
   // Drawer / Dialog States
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false)
   const [activeTaskId, setActiveTaskId] = React.useState<string | null>(null)
+  const [activeTask, setActiveTask] = React.useState<ProjectTask | null>(null)
   const [taskToDelete, setTaskToDelete] = React.useState<string | null>(null)
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = React.useState(false)
 
   // Load employee profile context (if not admin)
   React.useEffect(() => {
@@ -116,11 +130,20 @@ export default function TasksPage() {
   const isDeleting = deleteTaskMutation.isPending
 
   const updateTaskStatusMutation = useUpdateTaskStatus()
+  const bulkUpdateStatusMutation = useBulkUpdateTaskStatus()
+  const bulkDeleteTasksMutation = useBulkDeleteTasks()
+  const isBulkActionPending = bulkUpdateStatusMutation.isPending || bulkDeleteTasksMutation.isPending
 
-  // Reset page index on filter or search changes
+  // Reset page index & selection on filter or search changes
   React.useEffect(() => {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }))
+    setRowSelection({})
   }, [statusFilter, priorityFilter, selectedEmployeeId, debouncedSearchTerm])
+
+  // Clear row selection on pagination or sorting changes
+  React.useEffect(() => {
+    setRowSelection({})
+  }, [pagination.pageIndex, pagination.pageSize, sorting])
 
   // --- Error Toast Effects ---
   React.useEffect(() => {
@@ -139,11 +162,13 @@ export default function TasksPage() {
   // Handlers
   const handleOpenCreate = () => {
     setActiveTaskId(null)
+    setActiveTask(null)
     setIsDrawerOpen(true)
   }
 
   const handleOpenEdit = (task: ProjectTask) => {
     setActiveTaskId(task.id)
+    setActiveTask(task)
     setIsDrawerOpen(true)
   }
 
@@ -169,6 +194,31 @@ export default function TasksPage() {
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to update task status"))
+    }
+  }
+
+  const handleBulkStatusChange = async (status: ProjectTask["status"]) => {
+    if (selectedIds.length === 0) return
+    try {
+      await bulkUpdateStatusMutation.mutateAsync({ ids: selectedIds, status })
+      toast.success(`Updated status for ${selectedIds.length} task${selectedIds.length === 1 ? "" : "s"}!`)
+      setRowSelection({})
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to update task statuses"))
+    }
+  }
+
+  const handleConfirmBulkDelete = async () => {
+    if (selectedIds.length === 0) return
+    try {
+      await bulkDeleteTasksMutation.mutateAsync(selectedIds)
+      toast.success(`${selectedIds.length} task${selectedIds.length === 1 ? "" : "s"} deleted successfully!`)
+      setIsBulkDeleteOpen(false)
+      setRowSelection({})
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to delete tasks"))
     }
   }
 
@@ -225,7 +275,7 @@ export default function TasksPage() {
               <SelectItem value="in_progress">In Progress</SelectItem>
               <SelectItem value="in_review">In Review</SelectItem>
               <SelectItem value="done">Done</SelectItem>
-              <SelectItem value="cancelled">Cancelled</SelectItem>
+              <SelectItem value="blocked">Blocked</SelectItem>
             </SelectContent>
           </Select>
 
@@ -239,7 +289,7 @@ export default function TasksPage() {
               <SelectItem value="low">Low</SelectItem>
               <SelectItem value="medium">Medium</SelectItem>
               <SelectItem value="high">High</SelectItem>
-              <SelectItem value="critical">Critical</SelectItem>
+              <SelectItem value="urgent">Urgent</SelectItem>
             </SelectContent>
           </Select>
 
@@ -269,6 +319,8 @@ export default function TasksPage() {
                 onPaginationChange={setPagination}
                 sorting={sorting}
                 onSortingChange={setSorting}
+                rowSelection={rowSelection}
+                onRowSelectionChange={setRowSelection}
                 isAdmin={isAdmin}
                 onEdit={handleOpenEdit}
                 onDelete={(task) => setTaskToDelete(task.id)}
@@ -278,12 +330,61 @@ export default function TasksPage() {
         )}
       </div>
 
+      {/* Floating Bulk Action Bar */}
+      <BulkActionBar
+        show={selectedIds.length > 0}
+        selectedCount={selectedIds.length}
+        entityName="task"
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isBulkActionPending}
+              className="h-8 rounded-full gap-1.5"
+            >
+              <span>Change Status</span>
+              <IconChevronDown className="size-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="center" className="w-36">
+            <DropdownMenuItem onClick={() => handleBulkStatusChange("todo")}>
+              To Do
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleBulkStatusChange("in_progress")}>
+              In Progress
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleBulkStatusChange("in_review")}>
+              In Review
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleBulkStatusChange("done")}>
+              Done
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleBulkStatusChange("blocked")}>
+              Blocked
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <Button
+          size="sm"
+          variant="destructive"
+          onClick={() => setIsBulkDeleteOpen(true)}
+          disabled={isBulkActionPending}
+          className="h-8 rounded-full"
+        >
+          Delete Selected
+        </Button>
+      </BulkActionBar>
+
       {/* Task Form Drawer */}
       <TaskFormDrawer
         open={isDrawerOpen}
         onOpenChange={setIsDrawerOpen}
         projectId={null}
         taskId={activeTaskId}
+        initialData={activeTask}
         members={[]}
         onSuccess={() => {}}
       />
@@ -317,6 +418,39 @@ export default function TasksPage() {
               disabled={isDeleting}
             >
               {isDeleting ? "Deleting..." : "Delete Task"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Delete Confirmation Dialog */}
+      <Dialog
+        open={isBulkDeleteOpen}
+        onOpenChange={(open) => !open && setIsBulkDeleteOpen(false)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete Selected Tasks</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete all <strong>{selectedIds.length}</strong> selected task{selectedIds.length === 1 ? "" : "s"}? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsBulkDeleteOpen(false)}
+              disabled={bulkDeleteTasksMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmBulkDelete}
+              disabled={bulkDeleteTasksMutation.isPending}
+            >
+              {bulkDeleteTasksMutation.isPending ? "Deleting..." : "Delete Tasks"}
             </Button>
           </DialogFooter>
         </DialogContent>

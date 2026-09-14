@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
 // --- Enums ---
-const taskPriorityEnum = z.enum(['low', 'medium', 'high', 'critical'], {
-  errorMap: () => ({ message: 'Invalid priority. Must be low, medium, high, or critical' }),
+const taskPriorityEnum = z.enum(['low', 'medium', 'high', 'urgent'], {
+  errorMap: () => ({ message: 'Invalid priority. Must be low, medium, high, or urgent' }),
 });
 
-const taskStatusEnum = z.enum(['todo', 'in_progress', 'in_review', 'done', 'cancelled'], {
-  errorMap: () => ({ message: 'Invalid status. Must be todo, in_progress, in_review, done, or cancelled' }),
+const taskStatusEnum = z.enum(['todo', 'in_progress', 'in_review', 'done', 'blocked'], {
+  errorMap: () => ({ message: 'Invalid status. Must be todo, in_progress, in_review, done, or blocked' }),
 });
 
 // --- Param Schemas ---
@@ -55,6 +55,15 @@ export const addTaskAssigneeRequestSchema = z.object({
 
 export const updateTaskAssigneesRequestSchema = z.object({
   assigneeIds: z.array(z.string().uuid('Invalid assignee ID format')),
+});
+
+export const bulkUpdateTaskStatusRequestSchema = z.object({
+  ids: z.array(z.string().uuid('Invalid task ID format')).min(1, 'At least one task ID is required'),
+  status: taskStatusEnum,
+});
+
+export const bulkDeleteTasksRequestSchema = z.object({
+  ids: z.array(z.string().uuid('Invalid task ID format')).min(1, 'At least one task ID is required'),
 });
 
 // --- Query Schemas ---
@@ -157,6 +166,8 @@ export type UpdateTaskRequest = z.infer<typeof updateTaskRequestSchema>;
 export type UpdateTaskStatusRequest = z.infer<typeof updateTaskStatusRequestSchema>;
 export type AddTaskAssigneeRequest = z.infer<typeof addTaskAssigneeRequestSchema>;
 export type UpdateTaskAssigneesRequest = z.infer<typeof updateTaskAssigneesRequestSchema>;
+export type BulkUpdateTaskStatusRequest = z.infer<typeof bulkUpdateTaskStatusRequestSchema>;
+export type BulkDeleteTasksRequest = z.infer<typeof bulkDeleteTasksRequestSchema>;
 
 export type TaskQuery = z.infer<typeof taskQuerySchema>;
 export type EmployeeTasksQuery = z.infer<typeof employeeTasksQuerySchema>;

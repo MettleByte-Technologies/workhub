@@ -62,6 +62,7 @@ import {
   useWorkLogs,
   useDeleteWorkLog,
   useBulkUpdateWorkLogs,
+  useBulkDeleteWorkLogs,
 } from "@/features/work-logs/hooks/use-work-logs"
 import type { WorkLog } from "@/lib/work-logs"
 import { DateRangePicker } from "@/components/date-range-picker"
@@ -189,6 +190,7 @@ export default function EmployeeProfilePage() {
   const [workLogToDelete, setWorkLogToDelete] = React.useState<WorkLog | null>(null)
   const [isWorkLogBulkApproveOpen, setIsWorkLogBulkApproveOpen] = React.useState(false)
   const [isWorkLogBulkRejectOpen, setIsWorkLogBulkRejectOpen] = React.useState(false)
+  const [isWorkLogBulkDeleteOpen, setIsWorkLogBulkDeleteOpen] = React.useState(false)
 
   const workLogSelectedIds = React.useMemo(() => {
     return Object.keys(workLogRowSelection).filter((key) => workLogRowSelection[key])
@@ -277,6 +279,7 @@ export default function EmployeeProfilePage() {
 
   const deleteWorkLogMutation = useDeleteWorkLog()
   const bulkUpdateWorkLogsMutation = useBulkUpdateWorkLogs()
+  const bulkDeleteWorkLogsMutation = useBulkDeleteWorkLogs()
 
   const isActionLoading =
     deleteLeaveMutation.isPending ||
@@ -285,7 +288,8 @@ export default function EmployeeProfilePage() {
     bulkUpdateLeaveStatusMutation.isPending ||
     bulkDeleteLeavesMutation.isPending ||
     deleteWorkLogMutation.isPending ||
-    bulkUpdateWorkLogsMutation.isPending
+    bulkUpdateWorkLogsMutation.isPending ||
+    bulkDeleteWorkLogsMutation.isPending
 
   const handleConfirmDelete = async () => {
     if (!leaveToDelete) return
@@ -440,6 +444,19 @@ export default function EmployeeProfilePage() {
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to reject selected work logs"))
+    }
+  }
+
+  const handleBulkDeleteWorkLogs = async () => {
+    if (workLogSelectedIds.length === 0) return
+    try {
+      await bulkDeleteWorkLogsMutation.mutateAsync(workLogSelectedIds)
+      toast.success(`${workLogSelectedIds.length} work log${workLogSelectedIds.length === 1 ? "" : "s"} deleted!`)
+      setWorkLogRowSelection({})
+      setIsWorkLogBulkDeleteOpen(false)
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to delete selected work logs"))
     }
   }
 
@@ -1335,26 +1352,39 @@ export default function EmployeeProfilePage() {
 
       {/* Floating Bulk Action Bar (Work Logs) */}
       <BulkActionBar
-        show={isAdmin && activeTab === "logs" && workLogSelectedIds.length > 0}
+        show={activeTab === "logs" && workLogSelectedIds.length > 0}
         selectedCount={workLogSelectedIds.length}
         entityName="work log"
       >
+        {isAdmin && (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setIsWorkLogBulkRejectOpen(true)}
+              disabled={isActionLoading}
+              className="border-destructive/30 text-destructive hover:bg-destructive/10 h-8 rounded-full"
+            >
+              Reject Selected
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setIsWorkLogBulkApproveOpen(true)}
+              disabled={isActionLoading}
+              className="bg-green-600 hover:bg-green-700 text-white h-8 rounded-full"
+            >
+              Approve Selected
+            </Button>
+          </>
+        )}
         <Button
           size="sm"
-          variant="outline"
-          onClick={() => setIsWorkLogBulkRejectOpen(true)}
+          variant="destructive"
+          onClick={() => setIsWorkLogBulkDeleteOpen(true)}
           disabled={isActionLoading}
-          className="border-destructive/30 text-destructive hover:bg-destructive/10 h-8 rounded-full"
+          className="h-8 rounded-full"
         >
-          Reject Selected
-        </Button>
-        <Button
-          size="sm"
-          onClick={() => setIsWorkLogBulkApproveOpen(true)}
-          disabled={isActionLoading}
-          className="bg-green-600 hover:bg-green-700 text-white h-8 rounded-full"
-        >
-          Approve Selected
+          Delete Selected
         </Button>
       </BulkActionBar>
 
@@ -1413,6 +1443,36 @@ export default function EmployeeProfilePage() {
               disabled={isActionLoading}
             >
               {isActionLoading ? "Processing..." : "Reject All"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Delete Confirmation Modal (Work Logs) */}
+      <Dialog open={isWorkLogBulkDeleteOpen} onOpenChange={(open) => !open && setIsWorkLogBulkDeleteOpen(false)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete Selected Work Logs</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to permanently delete all <strong>{workLogSelectedIds.length}</strong> selected work log{workLogSelectedIds.length === 1 ? "" : "s"}? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsWorkLogBulkDeleteOpen(false)}
+              disabled={isActionLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleBulkDeleteWorkLogs}
+              disabled={isActionLoading}
+            >
+              {isActionLoading ? "Processing..." : "Delete All"}
             </Button>
           </DialogFooter>
         </DialogContent>

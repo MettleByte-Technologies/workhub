@@ -6,6 +6,7 @@ import {
   updateWorkLog,
   deleteWorkLog,
   bulkUpdateWorkLogs,
+  bulkDeleteWorkLogs,
   getMyProjects,
   type UpdateWorkLogPayload,
   type GetWorkLogsParams,
@@ -75,6 +76,16 @@ export function useBulkUpdateWorkLogs() {
   const queryClient = useQueryClient()
   return useMutation<void, Error, { ids: string[]; action: "approved" | "rejected" }>({
     mutationFn: ({ ids, action }) => bulkUpdateWorkLogs(ids, action),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["workLogs"] })
+    },
+  })
+}
+
+export function useBulkDeleteWorkLogs() {
+  const queryClient = useQueryClient()
+  return useMutation<void, Error, string[]>({
+    mutationFn: (ids: string[]) => bulkDeleteWorkLogs(ids),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workLogs"] })
     },

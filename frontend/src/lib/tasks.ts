@@ -12,8 +12,8 @@ export interface ProjectTask {
   id: string
   name: string
   description: string | null
-  priority: "low" | "medium" | "high" | "critical"
-  status: "todo" | "in_progress" | "in_review" | "done" | "cancelled"
+  priority: "low" | "medium" | "high" | "urgent"
+  status: "todo" | "in_progress" | "in_review" | "done" | "blocked"
   dueDate: string | null
   assigneeCount?: number
   assignees?: TaskSummaryAssignee[]
@@ -34,8 +34,8 @@ export interface TaskDetail {
   projectId: string
   name: string
   description: string | null
-  priority: "low" | "medium" | "high" | "critical"
-  status: "todo" | "in_progress" | "in_review" | "done" | "cancelled"
+  priority: "low" | "medium" | "high" | "urgent"
+  status: "todo" | "in_progress" | "in_review" | "done" | "blocked"
   dueDate: string | null
   assignees: TaskAssignee[]
 }
@@ -156,5 +156,16 @@ export async function updateTaskAssignees(
   assigneeIds: string[]
 ): Promise<void> {
   await apiClient.put(`/tasks/${id}/assignees`, { assigneeIds })
+}
+
+export async function bulkUpdateTaskStatus(
+  ids: string[],
+  status: string
+): Promise<void> {
+  await apiClient.post("/tasks/bulk-status", { ids, status })
+}
+
+export async function bulkDeleteTasks(ids: string[]): Promise<void> {
+  await apiClient.post("/tasks/bulk-delete", { ids })
 }
 

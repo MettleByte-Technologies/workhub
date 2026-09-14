@@ -9,15 +9,6 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { Field, FieldLabel, FieldError, FieldGroup } from "@/components/ui/field"
 import type { CheckOutResult } from "@/lib/attendance"
 import {
   useWorkLogDetails,
@@ -28,6 +19,7 @@ import {
 import { toast } from "sonner"
 import { IconLoader } from "@tabler/icons-react"
 import { DatePicker } from "@/components/date-picker"
+import { cn } from "@/lib/utils"
 
 export interface WorkLogModalProps {
   open: boolean
@@ -63,6 +55,11 @@ interface ValidationErrors {
   }
 }
 
+const DEFAULT_PROJECTS: { id: string; name: string }[] = [
+  { id: "workhub", name: "WorkHub" },
+  { id: "assistra", name: "Assistra" },
+]
+
 export function WorkLogModal({
   open,
   onOpenChange,
@@ -82,7 +79,12 @@ export function WorkLogModal({
   // --- React Query Hooks ---
   const isCreateMode = open && mode === "create"
   const { data: myProjectsData, error: myProjectsError } = useMyProjects({ enabled: isCreateMode })
-  const myProjects = React.useMemo(() => myProjectsData ?? [], [myProjectsData])
+  const myProjects = React.useMemo(() => {
+    if (myProjectsData && myProjectsData.length > 0) {
+      return myProjectsData
+    }
+    return DEFAULT_PROJECTS
+  }, [myProjectsData])
 
   const isEditOrViewMode = open && (mode === "edit" || mode === "view") && !!workLogId
   const { data: workLogDetails, isLoading: isDetailsLoading, error: detailsError } = useWorkLogDetails(
@@ -108,33 +110,34 @@ export function WorkLogModal({
       setBreakMinutes(60)
       setOverallSummary("")
       setErrors({})
-      
+
       const d = new Date(checkoutResult.exitTime)
       const year = d.getFullYear()
       const month = String(d.getMonth() + 1).padStart(2, "0")
       const day = String(d.getDate()).padStart(2, "0")
       setDateVal(`${year}-${month}-${day}`)
-      
+
       const entryTime = new Date(checkoutResult.entryTime)
       setEntryTimeVal(entryTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }))
-      
+
       const exitTime = new Date(checkoutResult.exitTime)
       setExitTimeVal(exitTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }))
 
-      if (checkoutResult.projects && checkoutResult.projects.length > 0) {
-        setProjectRows(
-          checkoutResult.projects.map((p) => ({
-            projectId: p.projectId,
-            projectName: p.projectName,
-            projectSummary: "",
-            startTime: "",
-            endTime: "",
-            totalHours: "",
-          }))
-        )
-      } else {
-        setProjectRows([])
-      }
+      const targetProjects =
+        checkoutResult.projects && checkoutResult.projects.length > 0
+          ? checkoutResult.projects.map((p) => ({ id: p.projectId, name: p.projectName }))
+          : DEFAULT_PROJECTS
+
+      setProjectRows(
+        targetProjects.map((p) => ({
+          projectId: p.id,
+          projectName: p.name,
+          projectSummary: "",
+          startTime: "",
+          endTime: "",
+          totalHours: "",
+        }))
+      )
     }
   }, [open, mode, checkoutResult])
 
@@ -152,20 +155,17 @@ export function WorkLogModal({
       setBreakMinutes(60)
       setOverallSummary("")
 
-      if (myProjects && myProjects.length > 0) {
-        setProjectRows(
-          myProjects.map((p) => ({
-            projectId: p.id,
-            projectName: p.name,
-            projectSummary: "",
-            startTime: "",
-            endTime: "",
-            totalHours: "",
-          }))
-        )
-      } else {
-        setProjectRows([])
-      }
+      const sourceProjects = myProjects && myProjects.length > 0 ? myProjects : DEFAULT_PROJECTS
+      setProjectRows(
+        sourceProjects.map((p) => ({
+          projectId: p.id,
+          projectName: p.name,
+          projectSummary: "",
+          startTime: "",
+          endTime: "",
+          totalHours: "",
+        }))
+      )
     }
   }, [open, mode, myProjects])
 
@@ -175,13 +175,21 @@ export function WorkLogModal({
       setErrors({})
       const logD = new Date(workLogDetails.logDate).toISOString().split("T")[0]
       setDateVal(logD)
-      
-      const entryT = new Date(workLogDetails.entryTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
+
+      const entryT = new Date(workLogDetails.entryTime).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })
       setEntryTimeVal(entryT)
-      
-      const exitT = new Date(workLogDetails.exitTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
+
+      const exitT = new Date(workLogDetails.exitTime).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })
       setExitTimeVal(exitT)
-      
+
       setBreakMinutes(workLogDetails.breakMinutes)
 
       if (!workLogDetails.projects || workLogDetails.projects.length === 0) {
@@ -193,10 +201,10 @@ export function WorkLogModal({
           workLogDetails.projects.map((p) => ({
             projectId: p.projectId,
             projectName: p.projectName,
-            projectSummary: p.projectSummary,
-            startTime: "",
-            endTime: "",
-            totalHours: "",
+            projectSummary: p.projectSummary || "",
+            startTime: p.startTime ? p.startTime.slice(0, 5) : "",
+            endTime: p.endTime ? p.endTime.slice(0, 5) : "",
+            totalHours: p.hours != null ? String(p.hours) : "",
           }))
         )
       }
@@ -246,10 +254,38 @@ export function WorkLogModal({
     }
   }, [dateVal, entryTimeVal, exitTimeVal, breakMinutes])
 
+  // Sum of hours across all project cards
+  const loggedProjectHours = React.useMemo(() => {
+    return projectRows.reduce((acc, curr) => {
+      const h = parseFloat(curr.totalHours)
+      return acc + (isNaN(h) ? 0 : h)
+    }, 0)
+  }, [projectRows])
+
   const handleProjectRowChange = (index: number, key: keyof ProjectRow, value: string) => {
     setProjectRows((prev) => {
       const updated = [...prev]
-      updated[index] = { ...updated[index], [key]: value }
+      const currentRow = { ...updated[index], [key]: value }
+
+      if (key === "startTime" || key === "endTime") {
+        const start = key === "startTime" ? value : currentRow.startTime
+        const end = key === "endTime" ? value : currentRow.endTime
+        if (start && end) {
+          const [startH, startM] = start.split(":").map(Number)
+          const [endH, endM] = end.split(":").map(Number)
+          if (!isNaN(startH) && !isNaN(startM) && !isNaN(endH) && !isNaN(endM)) {
+            const startMinutes = startH * 60 + startM
+            const endMinutes = endH * 60 + endM
+            if (endMinutes > startMinutes) {
+              const diffMinutes = endMinutes - startMinutes
+              const hoursNum = parseFloat((diffMinutes / 60).toFixed(2))
+              currentRow.totalHours = hoursNum > 0 ? String(hoursNum) : ""
+            }
+          }
+        }
+      }
+
+      updated[index] = currentRow
       return updated
     })
 
@@ -259,7 +295,10 @@ export function WorkLogModal({
       if (key === "projectSummary" || key === "startTime" || key === "endTime" || key === "totalHours") {
         delete updatedRowErrors[key]
       }
-      
+      if (key === "startTime" || key === "endTime") {
+        delete updatedRowErrors.totalHours
+      }
+
       const updatedProjects = { ...prev.projects }
       if (Object.keys(updatedRowErrors).length === 0) {
         delete updatedProjects[index]
@@ -294,7 +333,7 @@ export function WorkLogModal({
     }
 
     if (isNaN(breakMinutes) || breakMinutes < 0) {
-      newErrors.breakMinutes = "Break minutes must be a non-negative number"
+      newErrors.breakMinutes = "Break minutes must be non-negative"
       isValid = false
     }
 
@@ -307,38 +346,41 @@ export function WorkLogModal({
       }
     } else {
       const projectErrors: { [key: number]: any } = {}
+      let filledProjectsCount = 0
+
       projectRows.forEach((row, index) => {
         const rowErrors: any = {}
-        if (!row.projectSummary.trim()) {
-          rowErrors.projectSummary = "Task summary is required"
-          isValid = false
-        }
-        
-        // Start time, end time, and project hours are only validated/required in non-view/edit modes
-        if (mode !== "view" && mode !== "edit") {
-          if (!row.startTime) {
-            rowErrors.startTime = "Start time is required"
-            isValid = false
-          }
-          if (!row.endTime) {
-            rowErrors.endTime = "End time is required"
-            isValid = false
-          }
-          
-          const hrs = parseFloat(row.totalHours)
-          if (isNaN(hrs) || hrs <= 0) {
-            rowErrors.totalHours = "Total hours must be greater than 0"
+        const isPartiallyFilled =
+          row.projectSummary.trim() !== "" ||
+          row.startTime !== "" ||
+          row.endTime !== "" ||
+          row.totalHours !== ""
+
+        if (isPartiallyFilled || projectRows.length === 1) {
+          filledProjectsCount++
+          if (!row.projectSummary.trim()) {
+            rowErrors.projectSummary = "Task summary is required"
             isValid = false
           }
 
-          if (row.startTime && row.endTime) {
-            const [startH, startM] = row.startTime.split(":").map(Number)
-            const [endH, endM] = row.endTime.split(":").map(Number)
-            const startVal = startH * 60 + startM
-            const endVal = endH * 60 + endM
-            if (endVal <= startVal) {
-              rowErrors.endTime = "End time must be after start time"
-              isValid = false
+          if (mode !== "view") {
+            if (row.startTime && row.endTime) {
+              const [startH, startM] = row.startTime.split(":").map(Number)
+              const [endH, endM] = row.endTime.split(":").map(Number)
+              const startVal = startH * 60 + startM
+              const endVal = endH * 60 + endM
+              if (endVal <= startVal) {
+                rowErrors.endTime = "End time must be after start time"
+                isValid = false
+              }
+            }
+
+            if (row.totalHours) {
+              const hrs = parseFloat(row.totalHours)
+              if (isNaN(hrs) || hrs < 0) {
+                rowErrors.totalHours = "Hours must be non-negative"
+                isValid = false
+              }
             }
           }
         }
@@ -347,6 +389,11 @@ export function WorkLogModal({
           projectErrors[index] = rowErrors
         }
       })
+
+      if (filledProjectsCount === 0) {
+        projectErrors[0] = { projectSummary: "Please provide a task summary for at least one project" }
+        isValid = false
+      }
 
       if (Object.keys(projectErrors).length > 0) {
         newErrors.projects = projectErrors
@@ -370,17 +417,21 @@ export function WorkLogModal({
     }
 
     try {
-      const hasProjects = projectRows.length > 0
+      const activeProjectRows = projectRows.filter(
+        (p) => p.projectSummary.trim() || p.startTime || p.endTime || p.totalHours
+      )
+      const hasProjects = activeProjectRows.length > 0
+
       const summary = hasProjects
-        ? projectRows.map((p) => `${p.projectName}: ${p.projectSummary}`).join("\n")
+        ? activeProjectRows.map((p) => `${p.projectName}: ${p.projectSummary}`).join("\n")
         : overallSummary
 
       const projectDetails = hasProjects
-        ? projectRows.map((p) => ({
+        ? activeProjectRows.map((p) => ({
             projectId: p.projectId,
             projectSummary: p.projectSummary,
-            startTime: p.startTime || null,
-            endTime: p.endTime || null,
+            startTime: p.startTime ? p.startTime.slice(0, 5) : null,
+            endTime: p.endTime ? p.endTime.slice(0, 5) : null,
             hours: p.totalHours ? parseFloat(p.totalHours) : null,
           }))
         : null
@@ -433,241 +484,284 @@ export function WorkLogModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-4xl">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-card border border-[#e5e5e5] dark:border-border rounded-xl">
         {isLoadingDetails ? (
           <div className="flex h-48 items-center justify-center text-muted-foreground gap-2">
             <IconLoader className="size-5 animate-spin" />
             <span>Loading log details...</span>
           </div>
         ) : (
-          <form onSubmit={handleSubmitLog} noValidate>
-            <DialogHeader>
+          <form onSubmit={handleSubmitLog} noValidate className="flex flex-col h-full overflow-hidden">
+            {/* Modal Header */}
+            <DialogHeader className="px-6 pt-6 pb-2 shrink-0">
               <DialogTitle>
                 {isViewMode ? "View Work Log Details" : mode === "edit" ? "Edit Daily Work Log" : "Daily Work Log"}
               </DialogTitle>
               <DialogDescription>
                 {isViewMode
-                  ? `Review details and project breakdowns for ${dateVal}.`
-                  : `Provide task summaries and verify check-out details for ${dateVal}.`}
+                  ? `Review shift details and project deliverables for ${dateVal || "today"}.`
+                  : `Provide project deliverables and verify shift check-out details for ${dateVal || "today"}.`}
               </DialogDescription>
             </DialogHeader>
 
-            <FieldGroup className="py-4">
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <DatePicker
-                  id="work-log-date"
-                  label="Date"
-                  value={dateVal}
-                  onChange={(_date, dateString) => {
-                    setDateVal(dateString)
-                    setErrors((prev) => ({ ...prev, dateVal: undefined }))
-                  }}
-                  disabled={isViewMode || isCheckOutMode || mode === "edit"}
-                  error={errors.dateVal}
-                />
-
-                <Field>
-                  <FieldLabel>Entry Time</FieldLabel>
-                  <Input
-                    type="time"
-                    value={entryTimeVal}
-                    onChange={(e) => {
-                      setEntryTimeVal(e.target.value)
-                      setErrors((prev) => ({ ...prev, entryTimeVal: undefined }))
+            {/* Scrollable Body */}
+            <div className="px-6 py-3 overflow-y-auto flex flex-col gap-5 max-h-[calc(90vh-140px)]">
+              {/* ZONE 1: Shift Summary Card */}
+              <div className="dark:bg-muted/40 rounded-xl flex flex-col gap-3.5">
+                {/* Date (full width, top) */}
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="work-log-date" className="text-sm font-medium text-foreground">
+                    Date
+                  </label>
+                  <DatePicker
+                    id="work-log-date"
+                    value={dateVal}
+                    onChange={(_date, dateString) => {
+                      setDateVal(dateString)
+                      setErrors((prev) => ({ ...prev, dateVal: undefined }))
                     }}
-                    readOnly={isViewMode}
-                    className={isViewMode ? "bg-muted cursor-not-allowed" : ""}
+                    disabled={isViewMode || isCheckOutMode || mode === "edit"}
+                    error={errors.dateVal}
+                    className="w-full"
                   />
-                  {errors.entryTimeVal && <FieldError>{errors.entryTimeVal}</FieldError>}
-                </Field>
+                </div>
 
-                <Field>
-                  <FieldLabel>Exit Time</FieldLabel>
-                  <Input
-                    type="time"
-                    value={exitTimeVal}
-                    onChange={(e) => {
-                      setExitTimeVal(e.target.value)
-                      setErrors((prev) => ({ ...prev, exitTimeVal: undefined }))
-                    }}
-                    readOnly={isViewMode}
-                    className={isViewMode ? "bg-muted cursor-not-allowed" : ""}
-                  />
-                  {errors.exitTimeVal && <FieldError>{errors.exitTimeVal}</FieldError>}
-                </Field>
+                {/* 3-column row: Entry time / Exit time / Break (minutes) */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-sm font-medium text-foreground">
+                      Entry Time
+                    </label>
+                    <Input
+                      type="time"
+                      value={entryTimeVal}
+                      onChange={(e) => {
+                        setEntryTimeVal(e.target.value)
+                        setErrors((prev) => ({ ...prev, entryTimeVal: undefined }))
+                      }}
+                      readOnly={isViewMode}
+                      className={cn(
+                        "h-9 text-sm text-foreground",
+                        isViewMode && "bg-muted/50 cursor-not-allowed",
+                        errors.entryTimeVal && "border-destructive focus-visible:ring-destructive"
+                      )}
+                    />
+                    {errors.entryTimeVal && <span className="text-xs text-destructive">{errors.entryTimeVal}</span>}
+                  </div>
 
-                <Field>
-                  <FieldLabel>Break (minutes)</FieldLabel>
-                  <Input
-                    type="number"
-                    min="0"
-                    value={isNaN(breakMinutes) ? "" : breakMinutes}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value, 10)
-                      setBreakMinutes(isNaN(val) ? NaN : val)
-                      setErrors((prev) => ({ ...prev, breakMinutes: undefined }))
-                    }}
-                    readOnly={isViewMode}
-                    className={`${isViewMode ? "bg-muted cursor-not-allowed" : ""} ${
-                      errors.breakMinutes ? "border-destructive focus-visible:ring-destructive" : ""
-                    }`}
-                  />
-                  {errors.breakMinutes && <FieldError>{errors.breakMinutes}</FieldError>}
-                </Field>
-              </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-sm font-medium text-foreground">
+                      Exit Time
+                    </label>
+                    <Input
+                      type="time"
+                      value={exitTimeVal}
+                      onChange={(e) => {
+                        setExitTimeVal(e.target.value)
+                        setErrors((prev) => ({ ...prev, exitTimeVal: undefined }))
+                      }}
+                      readOnly={isViewMode}
+                      className={cn(
+                        "h-9 text-sm text-foreground",
+                        isViewMode && "bg-muted/50 cursor-not-allowed",
+                        errors.exitTimeVal && "border-destructive focus-visible:ring-destructive"
+                      )}
+                    />
+                    {errors.exitTimeVal && <span className="text-xs text-destructive">{errors.exitTimeVal}</span>}
+                  </div>
 
-              <div className="grid grid-cols-1 gap-4">
-                <Field>
-                  <FieldLabel>Total Worked Hours</FieldLabel>
-                  <Input
-                    type="text"
-                    value={workedHoursDisplay}
-                    readOnly
-                    className="bg-muted cursor-not-allowed font-semibold"
-                  />
-                  <span className="text-xs text-muted-foreground">
-                    Automatically calculated based on date, time ranges, and break duration.
-                  </span>
-                </Field>
-              </div>
-
-              {projectRows.length > 0 ? (
-                <div className="mt-4 flex flex-col gap-2">
-                  <span className="text-sm font-semibold text-foreground">Project-wise Breakdowns</span>
-                  <div className="rounded-md border max-h-[300px] overflow-y-auto">
-                    <Table>
-                      <TableHeader className="bg-muted/50 sticky top-0 z-10">
-                        <TableRow>
-                          <TableHead className={isViewMode || mode === "edit" ? "w-1/3" : "w-1/4"}>Project</TableHead>
-                          <TableHead className={isViewMode || mode === "edit" ? "w-2/3" : "w-2/5"}>Task Summary</TableHead>
-                          {(!isViewMode && mode !== "edit") && (
-                            <>
-                              <TableHead className="w-[12%]">Start</TableHead>
-                              <TableHead className="w-[12%]">End</TableHead>
-                              <TableHead className="w-[11%]">Hours</TableHead>
-                            </>
-                          )}
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {projectRows.map((row, index) => {
-                          const rowErr = errors.projects?.[index]
-                          return (
-                            <TableRow key={row.projectId}>
-                              <TableCell className="align-top pt-3 font-medium text-sm">
-                                {row.projectName}
-                              </TableCell>
-                              <TableCell className="align-top py-2">
-                                <textarea
-                                  value={row.projectSummary}
-                                  onChange={(e) =>
-                                    handleProjectRowChange(index, "projectSummary", e.target.value)
-                                  }
-                                  rows={2}
-                                  readOnly={isViewMode}
-                                  className={`w-full min-h-[50px] rounded-md border border-input bg-transparent px-3 py-1.5 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 ${
-                                    isViewMode ? "bg-muted cursor-not-allowed" : ""
-                                  } ${
-                                    rowErr?.projectSummary ? "border-destructive focus-visible:ring-destructive" : ""
-                                  }`}
-                                  placeholder="What did you work on?"
-                                />
-                                {rowErr?.projectSummary && (
-                                  <span className="text-xs text-destructive mt-1 block">
-                                    {rowErr.projectSummary}
-                                  </span>
-                                )}
-                              </TableCell>
-                              {(!isViewMode && mode !== "edit") && (
-                                <>
-                                  <TableCell className="align-top py-2">
-                                    <Input
-                                      type="time"
-                                      value={row.startTime}
-                                      onChange={(e) =>
-                                        handleProjectRowChange(index, "startTime", e.target.value)
-                                      }
-                                      className={`px-1.5 h-9 ${
-                                        rowErr?.startTime ? "border-destructive focus-visible:ring-destructive" : ""
-                                      }`}
-                                    />
-                                    {rowErr?.startTime && (
-                                      <span className="text-xs text-destructive mt-1 block">
-                                        {rowErr.startTime}
-                                      </span>
-                                    )}
-                                  </TableCell>
-                                  <TableCell className="align-top py-2">
-                                    <Input
-                                      type="time"
-                                      value={row.endTime}
-                                      onChange={(e) =>
-                                        handleProjectRowChange(index, "endTime", e.target.value)
-                                      }
-                                      className={`px-1.5 h-9 ${
-                                        rowErr?.endTime ? "border-destructive focus-visible:ring-destructive" : ""
-                                      }`}
-                                    />
-                                    {rowErr?.endTime && (
-                                      <span className="text-xs text-destructive mt-1 block">
-                                        {rowErr.endTime}
-                                      </span>
-                                    )}
-                                  </TableCell>
-                                  <TableCell className="align-top py-2">
-                                    <Input
-                                      type="number"
-                                      step="0.1"
-                                      min="0"
-                                      value={row.totalHours}
-                                      onChange={(e) =>
-                                        handleProjectRowChange(index, "totalHours", e.target.value)
-                                      }
-                                      className={`px-1.5 h-9 ${
-                                        rowErr?.totalHours ? "border-destructive focus-visible:ring-destructive" : ""
-                                      }`}
-                                      placeholder="0.0"
-                                    />
-                                    {rowErr?.totalHours && (
-                                      <span className="text-xs text-destructive mt-1 block">
-                                        {rowErr.totalHours}
-                                      </span>
-                                    )}
-                                  </TableCell>
-                                </>
-                              )}
-                            </TableRow>
-                          )
-                        })}
-                      </TableBody>
-                    </Table>
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-sm font-medium text-foreground">
+                      Break (minutes)
+                    </label>
+                    <Input
+                      type="number"
+                      min="0"
+                      value={isNaN(breakMinutes) ? "" : breakMinutes}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10)
+                        setBreakMinutes(isNaN(val) ? NaN : val)
+                        setErrors((prev) => ({ ...prev, breakMinutes: undefined }))
+                      }}
+                      readOnly={isViewMode}
+                      className={cn(
+                        "h-9 text-sm text-foreground",
+                        isViewMode && "bg-muted/50 cursor-not-allowed",
+                        errors.breakMinutes && "border-destructive focus-visible:ring-destructive"
+                      )}
+                    />
+                    {errors.breakMinutes && <span className="text-xs text-destructive">{errors.breakMinutes}</span>}
                   </div>
                 </div>
-              ) : (
-                <Field className="mt-2">
-                  <FieldLabel htmlFor="overall-summary">Work Summary</FieldLabel>
-                  <textarea
-                    id="overall-summary"
-                    value={overallSummary}
-                    onChange={(e) => {
-                      setOverallSummary(e.target.value)
-                      setErrors((prev) => ({ ...prev, overallSummary: undefined }))
-                    }}
-                    rows={4}
-                    readOnly={isViewMode}
-                    className={`w-full min-h-[100px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 ${
-                      isViewMode ? "bg-muted cursor-not-allowed" : ""
-                    } ${
-                      errors.overallSummary ? "border-destructive focus-visible:ring-destructive" : ""
-                    }`}
-                    placeholder="Describe the tasks and deliverables completed during your shift..."
-                  />
-                  {errors.overallSummary && <FieldError>{errors.overallSummary}</FieldError>}
-                </Field>
-              )}
-            </FieldGroup>
 
-            <DialogFooter className="mt-4 gap-2">
+                {/* Divider */}
+                <div className="border-t border-border/60 my-0.5" />
+
+                {/* Total worked hours readout */}
+                <div className="flex items-center justify-between pt-0.5">
+                  <span className="text-sm font-medium text-muted-foreground">
+                    Total worked hours
+                  </span>
+                  <span className="text-xl font-bold tracking-tight text-foreground">
+                    {workedHoursDisplay.toFixed(1)} hrs
+                  </span>
+                </div>
+              </div>
+
+              {/* ZONE 2: Project Breakdown Section */}
+              <div className="flex flex-col gap-3">
+                {/* Heading + Progress Indicator */}
+                <div className="flex items-center justify-between pt-1">
+                  <h3 className="text-sm font-semibold text-foreground tracking-tight">
+                    Project Breakdown
+                  </h3>
+                  <span className="text-xs text-muted-foreground">
+                    <strong className="font-semibold text-foreground">
+                      {loggedProjectHours.toFixed(1)}
+                    </strong>{" "}
+                    of{" "}
+                    <strong className="font-semibold text-foreground">
+                      {workedHoursDisplay.toFixed(1)} hrs
+                    </strong>{" "}
+                    logged
+                  </span>
+                </div>
+
+                {/* Project Cards List */}
+                {projectRows.length > 0 ? (
+                  <div className="flex flex-col gap-3.5">
+                    {projectRows.map((row, index) => {
+                      const rowErr = errors.projects?.[index]
+                      return (
+                        <div
+                          key={row.projectId || index}
+                          className="rounded-xl bg-white dark:bg-card flex flex-col gap-3.5"
+                        >
+                          {/* Project Name as Bold Label */}
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-semibold text-foreground">
+                              {row.projectName}
+                            </span>
+                          </div>
+
+                          {/* Task summary textarea, full width, above the time fields */}
+                          <div className="flex flex-col gap-1.5">
+                            <label className="text-sm font-medium text-foreground">
+                              Task Summary
+                            </label>
+                            <textarea
+                              value={row.projectSummary}
+                              onChange={(e) => handleProjectRowChange(index, "projectSummary", e.target.value)}
+                              rows={2}
+                              readOnly={isViewMode}
+                              placeholder={`What did you accomplish on ${row.projectName}?`}
+                              className={cn(
+                                "w-full min-h-[64px] rounded-md border border-input bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-ring transition-all resize-y",
+                                isViewMode && "bg-muted/40 cursor-not-allowed",
+                                rowErr?.projectSummary && "border-destructive focus-visible:ring-destructive"
+                              )}
+                            />
+                            {rowErr?.projectSummary && (
+                              <span className="text-xs text-destructive">{rowErr.projectSummary}</span>
+                            )}
+                          </div>
+
+                          {/* 3-column row: Start time / End time / Hours */}
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4">
+                            <div className="sm:col-span-4 flex flex-col gap-1.5">
+                              <label className="text-sm font-medium text-foreground">
+                                Start Time
+                              </label>
+                              <Input
+                                type="time"
+                                value={row.startTime}
+                                onChange={(e) => handleProjectRowChange(index, "startTime", e.target.value)}
+                                readOnly={isViewMode}
+                                className={cn(
+                                  "h-9 text-sm text-foreground",
+                                  isViewMode && "bg-muted/40 cursor-not-allowed",
+                                  rowErr?.startTime && "border-destructive focus-visible:ring-destructive"
+                                )}
+                              />
+                              {rowErr?.startTime && <span className="text-xs text-destructive">{rowErr.startTime}</span>}
+                            </div>
+
+                            <div className="sm:col-span-4 flex flex-col gap-1.5">
+                              <label className="text-sm font-medium text-foreground">
+                                End Time
+                              </label>
+                              <Input
+                                type="time"
+                                value={row.endTime}
+                                onChange={(e) => handleProjectRowChange(index, "endTime", e.target.value)}
+                                readOnly={isViewMode}
+                                className={cn(
+                                  "h-9 text-sm text-foreground",
+                                  isViewMode && "bg-muted/40 cursor-not-allowed",
+                                  rowErr?.endTime && "border-destructive focus-visible:ring-destructive"
+                                )}
+                              />
+                              {rowErr?.endTime && <span className="text-xs text-destructive">{rowErr.endTime}</span>}
+                            </div>
+
+                            <div className="sm:col-span-4 flex flex-col gap-1.5">
+                              <label className="text-sm font-medium text-foreground">
+                                Hours
+                              </label>
+                              <Input
+                                type="number"
+                                step="0.1"
+                                min="0"
+                                placeholder="0.0"
+                                value={row.totalHours}
+                                onChange={(e) => handleProjectRowChange(index, "totalHours", e.target.value)}
+                                readOnly={isViewMode}
+                                className={cn(
+                                  "h-9 text-sm text-foreground",
+                                  isViewMode && "bg-muted/40 cursor-not-allowed",
+                                  rowErr?.totalHours && "border-destructive focus-visible:ring-destructive"
+                                )}
+                              />
+                              {rowErr?.totalHours && <span className="text-xs text-destructive">{rowErr.totalHours}</span>}
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  /* Fallback Overall Summary Card if no projects assigned */
+                  <div className="border border-border rounded-xl bg-white dark:bg-card p-4 sm:p-5 flex flex-col gap-3 shadow-2xs">
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-sm font-medium text-foreground">
+                        Work Summary
+                      </label>
+                      <textarea
+                        value={overallSummary}
+                        onChange={(e) => {
+                          setOverallSummary(e.target.value)
+                          setErrors((prev) => ({ ...prev, overallSummary: undefined }))
+                        }}
+                        rows={4}
+                        readOnly={isViewMode}
+                        placeholder="Describe the tasks, tickets, and deliverables completed during your shift..."
+                        className={cn(
+                          "w-full min-h-[96px] rounded-md border border-input bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-ring transition-all resize-y",
+                          isViewMode && "bg-muted/40 cursor-not-allowed",
+                          errors.overallSummary && "border-destructive focus-visible:ring-destructive"
+                        )}
+                      />
+                      {errors.overallSummary && (
+                        <span className="text-xs text-destructive">{errors.overallSummary}</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <DialogFooter className="px-6 py-4 border-t border-border bg-white dark:bg-card flex items-center justify-end gap-2 shrink-0">
               <Button
                 type="button"
                 variant="outline"
@@ -677,8 +771,15 @@ export function WorkLogModal({
                 {isViewMode ? "Close" : "Cancel"}
               </Button>
               {!isViewMode && (
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "Submitting..." : mode === "edit" ? "Save Changes" : "Submit Work Log"}
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting
+                    ? "Submitting..."
+                    : mode === "edit"
+                    ? "Save Changes"
+                    : "Submit Work Log"}
                 </Button>
               )}
             </DialogFooter>

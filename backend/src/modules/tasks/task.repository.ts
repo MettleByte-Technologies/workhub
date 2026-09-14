@@ -73,6 +73,10 @@ export interface ITaskRepository {
 
   updateTaskStatus(taskId: string, status: string, modifiedBy: string): Promise<void>;
 
+  bulkUpdateTaskStatus(taskIds: string[], status: string, modifiedBy: string): Promise<void>;
+
+  bulkDeleteTasks(taskIds: string[], modifiedBy: string): Promise<void>;
+
   getProjectCompanyId(projectId: string): Promise<string | null>;
 
   getProjectDetails(projectId: string): Promise<{ id: string; name: string; company_id: string } | null>;
@@ -239,6 +243,29 @@ export class TaskRepository implements ITaskRepository {
     await callProcedure(
       'sp_update_task_status',
       [taskId, status, modifiedBy],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async bulkUpdateTaskStatus(
+    taskIds: string[],
+    status: string,
+    modifiedBy: string
+  ): Promise<void> {
+    await callProcedure(
+      'sp_bulk_update_task_status',
+      [taskIds, status, modifiedBy],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async bulkDeleteTasks(
+    taskIds: string[],
+    modifiedBy: string
+  ): Promise<void> {
+    await callProcedure(
+      'sp_bulk_delete_tasks',
+      [taskIds, modifiedBy],
       { type: 'procedure', outParamsCount: 0 }
     );
   }

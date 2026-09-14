@@ -7,8 +7,11 @@ import {
   type SortingState,
   type VisibilityState,
   type PaginationState,
+  type RowSelectionState,
+  type OnChangeFn,
 } from "@tanstack/react-table"
 
+import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -51,9 +54,11 @@ import {
 function TruncatedText({
   text,
   className,
+  onClick,
 }: {
   text: string
   className?: string
+  onClick?: () => void
 }) {
   const ref = React.useRef<HTMLSpanElement>(null)
   const [isTruncated, setIsTruncated] = React.useState(false)
@@ -79,9 +84,26 @@ function TruncatedText({
     return () => observer.disconnect()
   }, [text, checkTruncation])
 
+  const handleKeyDown = onClick
+    ? (e: React.KeyboardEvent<HTMLSpanElement>) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault()
+          onClick()
+        }
+      }
+    : undefined
+
   if (!isTruncated) {
     return (
-      <span ref={ref} className={className} onMouseEnter={checkTruncation}>
+      <span
+        ref={ref}
+        className={className}
+        onMouseEnter={checkTruncation}
+        onClick={onClick}
+        onKeyDown={handleKeyDown}
+        role={onClick ? "button" : undefined}
+        tabIndex={onClick ? 0 : undefined}
+      >
         {text}
       </span>
     )
@@ -90,7 +112,15 @@ function TruncatedText({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span ref={ref} className={className} onMouseEnter={checkTruncation}>
+        <span
+          ref={ref}
+          className={className}
+          onMouseEnter={checkTruncation}
+          onClick={onClick}
+          onKeyDown={handleKeyDown}
+          role={onClick ? "button" : undefined}
+          tabIndex={onClick ? 0 : undefined}
+        >
           {text}
         </span>
       </TooltipTrigger>
@@ -107,8 +137,8 @@ const priorityConfig: Record<
   ProjectTask["priority"],
   { label: string; className: string }
 > = {
-  critical: {
-    label: "Critical",
+  urgent: {
+    label: "Urgent",
     className:
       "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800",
   },
@@ -153,8 +183,8 @@ const statusConfig: Record<
     className:
       "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300",
   },
-  cancelled: {
-    label: "Cancelled",
+  blocked: {
+    label: "Blocked",
     className:
       "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300",
   },
@@ -171,6 +201,8 @@ export function TaskTable({
   onEdit,
   onDelete,
   onStatusChange,
+  rowSelection: controlledRowSelection,
+  onRowSelectionChange: setControlledRowSelection,
 }: {
   data: ProjectTask[]
   totalCount: number
@@ -182,6 +214,8 @@ export function TaskTable({
   onEdit?: (task: ProjectTask) => void
   onDelete?: (task: ProjectTask) => void
   onStatusChange?: (taskId: string, status: ProjectTask["status"]) => void
+  rowSelection?: RowSelectionState
+  onRowSelectionChange?: OnChangeFn<RowSelectionState>
 }) {
   const columns = React.useMemo<ColumnDef<ProjectTask>[]>(() => {
     const cols: ColumnDef<ProjectTask>[] = [
@@ -220,7 +254,16 @@ export function TaskTable({
           const task = row.original
           return (
             <div className="flex flex-col gap-0.5 max-w-sm">
-              <span className="text-sm font-semibold text-foreground">{task.name}</span>
+              <TruncatedText
+                text={task.name}
+                className={cn(
+                  "text-sm font-semibold text-foreground line-clamp-1 break-words text-left",
+                  onEdit
+                    ? "cursor-pointer hover:underline hover:text-primary transition-colors focus-visible:outline-none focus-visible:underline"
+                    : "cursor-default"
+                )}
+                onClick={onEdit ? () => onEdit(task) : undefined}
+              />
               <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                 {task.projectName && (
                   <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded font-medium truncate max-w-[120px]">
@@ -311,7 +354,7 @@ export function TaskTable({
                 <SelectItem value="in_progress">In Progress</SelectItem>
                 <SelectItem value="in_review">In Review</SelectItem>
                 <SelectItem value="done">Done</SelectItem>
-                <SelectItem value="cancelled">Cancelled</SelectItem>
+                <SelectItem value="blocked">Blocked</SelectItem>
               </SelectContent>
             </Select>
           )
@@ -356,7 +399,10 @@ export function TaskTable({
   }, [isAdmin, onEdit, onDelete, onStatusChange])
 
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
-  const [rowSelection, setRowSelection] = React.useState({})
+  const [internalRowSelection, setInternalRowSelection] = React.useState<RowSelectionState>({})
+
+  const rowSelection = controlledRowSelection ?? internalRowSelection
+  const onRowSelectionChange = setControlledRowSelection ?? setInternalRowSelection
 
   const table = useReactTable({
     data,
@@ -371,7 +417,7 @@ export function TaskTable({
     onPaginationChange,
     onSortingChange,
     onColumnVisibilityChange: setColumnVisibility,
-    onRowSelectionChange: setRowSelection,
+    onRowSelectionChange,
     getRowId: (row) => row.id,
     manualPagination: true,
     manualSorting: true,

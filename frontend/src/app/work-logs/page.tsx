@@ -38,6 +38,7 @@ import {
   useWorkLogs,
   useDeleteWorkLog,
   useBulkUpdateWorkLogs,
+  useBulkDeleteWorkLogs,
 } from "@/features/work-logs/hooks/use-work-logs"
 import { useDebounce } from "@/hooks/use-debounce"
 import { type PaginationState, type SortingState } from "@tanstack/react-table"
@@ -94,6 +95,7 @@ export default function WorkLogsPage() {
   const [rowSelection, setRowSelection] = React.useState<Record<string, boolean>>({})
   const [isBulkApproveOpen, setIsBulkApproveOpen] = React.useState(false)
   const [isBulkRejectOpen, setIsBulkRejectOpen] = React.useState(false)
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = React.useState(false)
 
   // Modals / Dialogs action states
   const [selectedWorkLogId, setSelectedWorkLogId] = React.useState<string | null>(null)
@@ -151,7 +153,8 @@ export default function WorkLogsPage() {
 
   const deleteWorkLogMutation = useDeleteWorkLog()
   const bulkUpdateWorkLogsMutation = useBulkUpdateWorkLogs()
-  const isActionLoading = deleteWorkLogMutation.isPending || bulkUpdateWorkLogsMutation.isPending
+  const bulkDeleteWorkLogsMutation = useBulkDeleteWorkLogs()
+  const isActionLoading = deleteWorkLogMutation.isPending || bulkUpdateWorkLogsMutation.isPending || bulkDeleteWorkLogsMutation.isPending
 
   // --- Error Toast Effects ---
   React.useEffect(() => {
@@ -245,6 +248,19 @@ export default function WorkLogsPage() {
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to bulk reject work logs"))
+    }
+  }
+
+  const handleConfirmBulkDelete = async () => {
+    if (selectedIds.length === 0) return
+    try {
+      await bulkDeleteWorkLogsMutation.mutateAsync(selectedIds)
+      toast.success(`Deleted ${selectedIds.length} work log${selectedIds.length === 1 ? "" : "s"}!`)
+      setRowSelection({})
+      setIsBulkDeleteOpen(false)
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to bulk delete work logs"))
     }
   }
 
@@ -480,26 +496,39 @@ export default function WorkLogsPage() {
 
       {/* Floating Bulk Action Bar */}
       <BulkActionBar
-        show={isAdmin && selectedIds.length > 0}
+        show={selectedIds.length > 0}
         selectedCount={selectedIds.length}
         entityName="log"
       >
+        {isAdmin && (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setIsBulkRejectOpen(true)}
+              disabled={isActionLoading}
+              className="border-destructive/30 text-destructive hover:bg-destructive/10 h-8 rounded-full"
+            >
+              Reject Selected
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setIsBulkApproveOpen(true)}
+              disabled={isActionLoading}
+              className="bg-green-600 hover:bg-green-700 text-white h-8 rounded-full"
+            >
+              Approve Selected
+            </Button>
+          </>
+        )}
         <Button
           size="sm"
-          variant="outline"
-          onClick={() => setIsBulkRejectOpen(true)}
+          variant="destructive"
+          onClick={() => setIsBulkDeleteOpen(true)}
           disabled={isActionLoading}
-          className="border-destructive/30 text-destructive hover:bg-destructive/10 h-8 rounded-full"
+          className="h-8 rounded-full"
         >
-          Reject Selected
-        </Button>
-        <Button
-          size="sm"
-          onClick={() => setIsBulkApproveOpen(true)}
-          disabled={isActionLoading}
-          className="bg-green-600 hover:bg-green-700 text-white h-8 rounded-full"
-        >
-          Approve Selected
+          Delete Selected
         </Button>
       </BulkActionBar>
 
@@ -558,6 +587,36 @@ export default function WorkLogsPage() {
               disabled={isActionLoading}
             >
               {isActionLoading ? "Processing..." : "Reject All"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Delete Dialog */}
+      <Dialog open={isBulkDeleteOpen} onOpenChange={(open) => !open && setIsBulkDeleteOpen(false)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete Selected Work Logs</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to permanently delete all <strong>{selectedIds.length}</strong> selected work log{selectedIds.length === 1 ? "" : "s"}? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsBulkDeleteOpen(false)}
+              disabled={isActionLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmBulkDelete}
+              disabled={isActionLoading}
+            >
+              {isActionLoading ? "Processing..." : "Delete All"}
             </Button>
           </DialogFooter>
         </DialogContent>
