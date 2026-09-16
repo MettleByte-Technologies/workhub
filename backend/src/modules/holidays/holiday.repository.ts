@@ -42,6 +42,8 @@ export interface IHolidayRepository {
   ): Promise<void>;
 
   deleteHoliday(id: string, modifiedBy: string): Promise<void>;
+  
+  bulkDeleteHolidays(holidayIds: string[], modifiedBy: string): Promise<void>;
 
   getHolidayById(id: string): Promise<DbHolidayRow | null>;
 
@@ -147,6 +149,14 @@ export class HolidayRepository implements IHolidayRepository {
     await callProcedure(
       'sp_delete_holiday',
       [id, modifiedBy],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async bulkDeleteHolidays(holidayIds: string[], modifiedBy: string): Promise<void> {
+    await callProcedure(
+      'sp_bulk_delete_holidays',
+      [holidayIds, modifiedBy],
       { type: 'procedure', outParamsCount: 0 }
     );
   }

@@ -96,4 +96,16 @@ export class HolidayController {
 
     sendSuccess(res, null, 'Holiday deleted successfully');
   };
+
+  bulkDeleteHolidays = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { companyId, id: userId } = req.user;
+    const { ids } = req.body;
+
+    await this.service.bulkDeleteHolidays(ids, companyId, userId);
+
+    sendSuccess(res, null, 'Holidays deleted successfully');
+  };
 }

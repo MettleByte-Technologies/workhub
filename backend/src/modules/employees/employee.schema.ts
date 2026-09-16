@@ -242,6 +242,7 @@ export const employeeListItemSchema = z.object({
   firstName: z.string(),
   lastName: z.string(),
   email: z.string().email(),
+  photoUrl: z.string().nullable(),
   designation: z.string().nullable(),
   joiningDate: z.string().nullable(),
   salary: z.number().nullable(),

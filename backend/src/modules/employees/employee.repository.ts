@@ -55,6 +55,7 @@ export interface DbEmployeeListItem {
   first_name: string;
   last_name: string;
   email: string;
+  photo_url: string | null;
   designation: string | null;
   joining_date: Date | null;
   salary: number | string | null;

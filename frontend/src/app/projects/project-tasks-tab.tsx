@@ -2,11 +2,19 @@ import * as React from "react"
 import {
   IconPlus,
   IconChevronDown,
+  IconLoader,
 } from "@tabler/icons-react"
 import { toast } from "sonner"
-import axios from "axios"
 
 import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,16 +45,7 @@ import {
   useBulkDeleteTasks,
 } from "@/features/tasks/hooks/use-tasks"
 import type { ProjectMemberDetail } from "@/lib/projects"
-
-const getErrorMessage = (error: unknown, fallback: string): string => {
-  if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
-    return error.response.data.error.message
-  }
-  if (error instanceof Error) {
-    return error.message
-  }
-  return fallback
-}
+import { getErrorMessage } from "@/lib/utils"
 
 interface ProjectTasksTabProps {
   projectId: string
@@ -62,6 +61,10 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
   const [activeTaskId, setActiveTaskId] = React.useState<string | null>(null)
   const [activeTask, setActiveTask] = React.useState<ProjectTask | null>(null)
 
+  // Filters State
+  const [statusFilter, setStatusFilter] = React.useState<string>("all")
+  const [priorityFilter, setPriorityFilter] = React.useState<string>("all")
+
   // Table states
   const [pagination, setPagination] = React.useState<PaginationState>({
     pageIndex: 0,
@@ -73,8 +76,16 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
   const [taskToDelete, setTaskToDelete] = React.useState<string | null>(null)
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = React.useState(false)
 
+  // Reset pagination on filter change
+  React.useEffect(() => {
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }))
+    setRowSelection({})
+  }, [statusFilter, priorityFilter])
+
   // --- React Query Hooks ---
   const { data: tasksData, isLoading: isTasksLoading, error: tasksError } = useProjectTasks(projectId, {
+    status: statusFilter === "all" ? null : statusFilter,
+    priority: priorityFilter === "all" ? null : priorityFilter,
     limit: pagination.pageSize,
     offset: pagination.pageIndex * pagination.pageSize,
   })
@@ -183,10 +194,13 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
         </Button>
       </div>
 
-      <div className="mt-2">
+      <Separator />
+
+      <div>
         {isLoading ? (
-          <div className="flex h-32 items-center justify-center text-muted-foreground gap-2">
-            <span className="animate-pulse">Loading tasks...</span>
+          <div className="flex h-36 items-center justify-center text-muted-foreground gap-2">
+            <IconLoader className="size-5 animate-spin" />
+            <span>Loading tasks...</span>
           </div>
         ) : (
           <TaskTable
@@ -202,6 +216,50 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
             onEdit={handleOpenEdit}
             onDelete={(task) => setTaskToDelete(task.id)}
             onStatusChange={handleStatusChange}
+            toolbarRight={
+              <div className="flex flex-wrap items-center gap-2">
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger id="task-status-filter" className="w-36 bg-background">
+                    <SelectValue placeholder="All Statuses" />
+                  </SelectTrigger>
+                  <SelectContent side="bottom">
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    <SelectItem value="todo">To Do</SelectItem>
+                    <SelectItem value="in_progress">In Progress</SelectItem>
+                    <SelectItem value="in_review">In Review</SelectItem>
+                    <SelectItem value="done">Done</SelectItem>
+                    <SelectItem value="blocked">Blocked</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                  <SelectTrigger id="task-priority-filter" className="w-36 bg-background">
+                    <SelectValue placeholder="All Priorities" />
+                  </SelectTrigger>
+                  <SelectContent side="bottom">
+                    <SelectItem value="all">All Priorities</SelectItem>
+                    <SelectItem value="low">Low</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                    <SelectItem value="urgent">Urgent</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {(statusFilter !== "all" || priorityFilter !== "all") && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setStatusFilter("all")
+                      setPriorityFilter("all")
+                    }}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    Reset
+                  </Button>
+                )}
+              </div>
+            }
           />
         )}
       </div>

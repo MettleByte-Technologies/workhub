@@ -71,9 +71,11 @@ export class ProjectMapper {
     return members.map((m) => ({
       memberId: m.member_id || m.memberId,
       employeeId: m.employee_id || m.employeeId,
+      employeeCode: m.employee_code || null,
       firstName: m.first_name || m.firstName,
       lastName: m.last_name || m.lastName,
       email: m.email,
+      photoUrl: m.photo_url || null,
       designation: m.designation,
     }));
   }

@@ -42,6 +42,8 @@ export function HolidayTable({
   isAdmin,
   onEdit,
   onDelete,
+  rowSelection,
+  onRowSelectionChange,
 }: {
   data: Holiday[]
   totalCount: number
@@ -52,6 +54,8 @@ export function HolidayTable({
   isAdmin: boolean
   onEdit?: (holiday: Holiday) => void
   onDelete?: (holiday: Holiday) => void
+  rowSelection?: Record<string, boolean>
+  onRowSelectionChange?: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
 }) {
   const columns = React.useMemo<ColumnDef<Holiday>[]>(() => {
     const cols: ColumnDef<Holiday>[] = [
@@ -153,6 +157,10 @@ export function HolidayTable({
   }, [isAdmin, onEdit, onDelete])
 
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+  const [internalRowSelection, setInternalRowSelection] = React.useState<Record<string, boolean>>({})
+
+  const actualRowSelection = rowSelection !== undefined ? rowSelection : internalRowSelection
+  const actualOnRowSelectionChange = onRowSelectionChange ?? setInternalRowSelection
 
   const table = useReactTable({
     data,
@@ -161,11 +169,13 @@ export function HolidayTable({
     state: {
       sorting,
       columnVisibility,
+      rowSelection: actualRowSelection,
       pagination,
     },
     onPaginationChange,
     onSortingChange,
     onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: actualOnRowSelectionChange,
     getRowId: (row) => row.id,
     manualPagination: true,
     manualSorting: true,

@@ -6,6 +6,7 @@ export interface Employee {
   firstName: string
   lastName: string
   email: string
+  photoUrl?: string | null
   designation: string | null
   joiningDate: string | null
   salary: number | null

@@ -2,8 +2,10 @@ import apiClient from "./api-client"
 
 export interface ProjectMember {
   employeeId: string
+  employeeCode?: string | null
   firstName: string
   lastName: string
+  photoUrl?: string | null
   avatarUrl?: string | null
 }
 
@@ -40,10 +42,13 @@ export interface UpdateProjectPayload {
 export interface ProjectMemberDetail {
   memberId: string
   employeeId: string
+  employeeCode?: string | null
   firstName: string
   lastName: string
   email: string
   designation: string | null
+  photoUrl?: string | null
+  avatarUrl?: string | null
 }
 
 export async function getProjects(params?: {

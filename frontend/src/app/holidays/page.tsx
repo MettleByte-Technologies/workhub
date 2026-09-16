@@ -39,9 +39,11 @@ import {
   useCreateHoliday,
   useUpdateHoliday,
   useDeleteHoliday,
+  useBulkDeleteHolidays,
 } from "@/features/holidays/hooks/use-holidays"
 import { holidayFormSchema, type HolidayFormInput } from "@/features/holidays/holidays.schema"
 import { HolidayTable } from "@/components/holiday-table"
+import { BulkActionBar } from "@/components/bulk-action-bar"
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
   if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
@@ -74,10 +76,16 @@ export default function HolidaysPage() {
     pageSize: 10,
   })
   const [sorting, setSorting] = React.useState<SortingState>([])
+  const [rowSelection, setRowSelection] = React.useState<Record<string, boolean>>({})
 
-  // Reset page index on filter changes
+  const selectedIds = React.useMemo(() => {
+    return Object.keys(rowSelection).filter((key) => rowSelection[key])
+  }, [rowSelection])
+
+  // Reset page index and selection on filter changes
   React.useEffect(() => {
     setPagination((prev) => ({ ...prev, pageIndex: 0 }))
+    setRowSelection({})
   }, [selectedYear, debouncedSearchTerm])
 
   // Modal / Form States
@@ -86,6 +94,7 @@ export default function HolidaysPage() {
 
   // Delete Modal States
   const [holidayToDelete, setHolidayToDelete] = React.useState<Holiday | null>(null)
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = React.useState(false)
 
   const {
     register,
@@ -139,7 +148,9 @@ export default function HolidaysPage() {
   const createHolidayMutation = useCreateHoliday()
   const updateHolidayMutation = useUpdateHoliday()
   const deleteHolidayMutation = useDeleteHoliday()
+  const bulkDeleteHolidaysMutation = useBulkDeleteHolidays()
   const isDeleting = deleteHolidayMutation.isPending
+  const isBulkDeleting = bulkDeleteHolidaysMutation.isPending
 
   // --- Error Toast Effects ---
   React.useEffect(() => {
@@ -222,6 +233,21 @@ export default function HolidaysPage() {
     }
   }
 
+  const handleConfirmBulkDelete = async () => {
+    if (selectedIds.length === 0) return
+    try {
+      await bulkDeleteHolidaysMutation.mutateAsync(selectedIds)
+      toast.success(
+        `Successfully deleted ${selectedIds.length} holiday${selectedIds.length === 1 ? "" : "s"}!`
+      )
+      setRowSelection({})
+      setIsBulkDeleteOpen(false)
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to delete holidays"))
+    }
+  }
+
   return (
     <div className="flex flex-1 flex-col min-w-0 w-full overflow-hidden">
       {/* Header section */}
@@ -294,6 +320,8 @@ export default function HolidaysPage() {
                 isAdmin={isAdmin}
                 onEdit={handleOpenEdit}
                 onDelete={setHolidayToDelete}
+                rowSelection={rowSelection}
+                onRowSelectionChange={setRowSelection}
               />
             </div>
           )}
@@ -427,7 +455,7 @@ export default function HolidaysPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
+      {/* Single Delete Confirmation Dialog */}
       <Dialog open={!!holidayToDelete} onOpenChange={(open) => !open && setHolidayToDelete(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -456,6 +484,54 @@ export default function HolidaysPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Floating Bulk Action Bar */}
+      <BulkActionBar
+        show={isAdmin && selectedIds.length > 0}
+        selectedCount={selectedIds.length}
+        entityName="holiday"
+      >
+        <Button
+          size="sm"
+          variant="destructive"
+          onClick={() => setIsBulkDeleteOpen(true)}
+          disabled={isBulkDeleting}
+          className="h-8 rounded-full"
+        >
+          Delete Selected
+        </Button>
+      </BulkActionBar>
+
+      {/* Bulk Delete Confirmation Dialog */}
+      <Dialog open={isBulkDeleteOpen} onOpenChange={(open) => !open && setIsBulkDeleteOpen(false)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Bulk Delete Holidays</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to permanently delete all <strong>{selectedIds.length}</strong> selected holiday{selectedIds.length === 1 ? "" : "s"}? This action will remove the holidays from employee schedules and calendar displays. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsBulkDeleteOpen(false)}
+              disabled={isBulkDeleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmBulkDelete}
+              disabled={isBulkDeleting}
+            >
+              {isBulkDeleting ? "Deleting..." : "Delete Holidays"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
+

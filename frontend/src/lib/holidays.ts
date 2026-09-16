@@ -64,3 +64,8 @@ export async function updateHoliday(id: string, payload: UpdateHolidayPayload): 
 export async function deleteHoliday(id: string): Promise<void> {
   await apiClient.delete(`/holidays/${id}`)
 }
+
+export async function bulkDeleteHolidays(ids: string[]): Promise<void> {
+  await apiClient.post("/holidays/bulk-delete", { ids })
+}
+

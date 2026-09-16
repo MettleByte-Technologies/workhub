@@ -10,9 +10,11 @@ export interface DbProjectBasic {
 export interface DbProjectMemberListItem {
   member_id: string;
   employee_id: string;
+  employee_code: number | null;
   first_name: string;
   last_name: string;
   email: string;
+  photo_url: string | null;
   designation: string | null;
 }
 

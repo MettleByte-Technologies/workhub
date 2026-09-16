@@ -48,6 +48,8 @@ export interface IHolidayService {
 
   deleteHoliday(id: string, companyId: string, modifiedBy: string): Promise<void>;
 
+  bulkDeleteHolidays(ids: string[], companyId: string, modifiedBy: string): Promise<void>;
+
   getHolidayById(id: string, companyId: string): Promise<DbHolidayRow>;
 
   getHolidays(
@@ -132,6 +134,25 @@ export class HolidayService implements IHolidayService {
     }
 
     await this.repository.deleteHoliday(id, modifiedBy);
+  }
+
+  async bulkDeleteHolidays(
+    ids: string[],
+    companyId: string,
+    modifiedBy: string
+  ): Promise<void> {
+    for (const id of ids) {
+      const basicHoliday = await this.repository.getHolidayByIdBasic(id);
+      if (!basicHoliday) {
+        throw new NotFoundError(`Holiday with ID ${id} not found`);
+      }
+
+      if (basicHoliday.company_id !== companyId) {
+        throw new ForbiddenError(`Access denied: Holiday with ID ${id} belongs to a different company`);
+      }
+    }
+
+    await this.repository.bulkDeleteHolidays(ids, modifiedBy);
   }
 
   async getHolidayById(id: string, companyId: string): Promise<DbHolidayRow> {

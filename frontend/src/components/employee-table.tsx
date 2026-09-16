@@ -10,7 +10,7 @@ import {
   type PaginationState,
 } from "@tanstack/react-table"
 
-import { Badge } from "@/components/ui/badge"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -28,15 +28,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import {
-  IconCircleCheckFilled,
-  IconCircleXFilled,
-  IconDotsVertical,
-} from "@tabler/icons-react"
+import { IconDotsVertical } from "@tabler/icons-react"
 import type { Employee } from "@/lib/employees"
 import { DataTablePagination } from "@/components/ui/data-table-pagination"
 import { DataTableViewOptions } from "@/components/ui/data-table-view-options"
 import { DataTableColumnHeader } from "@/components/ui/data-table-column-header"
+import { EmployeeCell } from "@/components/employee-cell"
 
 export function EmployeeTable({
   data,
@@ -98,24 +95,23 @@ export function EmployeeTable({
     {
       accessorKey: "firstName",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Name" />
+        <DataTableColumnHeader column={column} title="Employee" />
       ),
       cell: ({ row }) => {
-        const { firstName, lastName } = row.original
+        const emp = row.original
         return (
-          <span className="font-medium text-foreground">
-            {firstName} {lastName}
-          </span>
+          <EmployeeCell
+            name={`${emp.firstName} ${emp.lastName}`}
+            email={emp.email}
+            photoUrl={emp.photoUrl}
+            employeeId={emp.employeeId}
+            onClick={() =>
+              onViewProfile ? onViewProfile(emp) : navigate(`/employees/${emp.id}`)
+            }
+          />
         )
       },
       enableHiding: false,
-    },
-    {
-      accessorKey: "email",
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Email" />
-      ),
-      cell: ({ row }) => row.original.email,
     },
     {
       accessorKey: "designation",
@@ -125,11 +121,11 @@ export function EmployeeTable({
       cell: ({ row }) => {
         const des = row.original.designation
         return des ? (
-          <Badge variant="outline" className="px-1.5 text-muted-foreground">
+          <span className="text-sm text-foreground/90 font-normal">
             {des}
-          </Badge>
+          </span>
         ) : (
-          "-"
+          <span className="text-sm text-muted-foreground">-</span>
         )
       },
     },
@@ -140,33 +136,45 @@ export function EmployeeTable({
       ),
       cell: ({ row }) => {
         const dateStr = row.original.joiningDate
-        if (!dateStr) return "-"
+        if (!dateStr) return <span className="text-sm text-muted-foreground">-</span>
         try {
           const date = new Date(dateStr)
-          return date.toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "short",
-            day: "numeric",
-          })
+          return (
+            <span className="text-sm text-muted-foreground">
+              {date.toLocaleDateString("en-US", {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              })}
+            </span>
+          )
         } catch {
-          return dateStr
+          return <span className="text-sm text-muted-foreground">{dateStr}</span>
         }
       },
     },
     {
       accessorKey: "salary",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} className="justify-end text-right" title="Salary" />
+        <div className="flex justify-end pr-2">
+          <DataTableColumnHeader column={column} className="justify-end -mr-3" title="Salary" />
+        </div>
       ),
       cell: ({ row }) => {
         const sal = row.original.salary
-        if (sal === null || sal === undefined) return <div className="text-right">-</div>
+        if (sal === null || sal === undefined) {
+          return <div className="text-right text-sm text-muted-foreground pr-2">-</div>
+        }
         const formatted = new Intl.NumberFormat("en-IN", {
           style: "currency",
           currency: "INR",
           maximumFractionDigits: 0,
         }).format(sal)
-        return <div className="text-right font-mono">{formatted}</div>
+        return (
+          <div className="text-right font-mono tabular-nums text-sm font-medium text-foreground pr-2">
+            {formatted}
+          </div>
+        )
       },
     },
     {
@@ -178,21 +186,24 @@ export function EmployeeTable({
         const status = row.original.status
         const isActive = status === "active"
         return (
-          <Badge
-            variant="outline"
-            className={
-              isActive
-                ? "px-1.5 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 bg-emerald-500/10 font-normal"
-                : "px-1.5 text-muted-foreground border-muted-foreground/30 bg-muted/40 font-normal"
-            }
-          >
-            {isActive ? (
-              <IconCircleCheckFilled className="size-3.5 fill-emerald-500 dark:fill-emerald-400 mr-1 shrink-0" />
-            ) : (
-              <IconCircleXFilled className="size-3.5 fill-muted-foreground/60 mr-1 shrink-0" />
-            )}
-            {isActive ? "Active" : "Inactive"}
-          </Badge>
+          <div className="flex items-center">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border",
+                isActive
+                  ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                  : "border-zinc-500/20 bg-zinc-500/10 text-zinc-600 dark:text-zinc-400"
+              )}
+            >
+              <span
+                className={cn(
+                  "size-1.5 rounded-full shrink-0",
+                  isActive ? "bg-emerald-500" : "bg-zinc-400 dark:bg-zinc-500"
+                )}
+              />
+              {isActive ? "Active" : "Inactive"}
+            </span>
+          </div>
         )
       },
     },
@@ -277,7 +288,11 @@ export function EmployeeTable({
   ], [onEdit, onResendInvite, onToggleStatus, onDelete])
 
 
-  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({
+    employeeId: false,
+    panCard: false,
+    bankAccountNo: false,
+  })
   const [internalRowSelection, setInternalRowSelection] = React.useState<Record<string, boolean>>({})
 
   const actualRowSelection = rowSelection !== undefined ? rowSelection : internalRowSelection

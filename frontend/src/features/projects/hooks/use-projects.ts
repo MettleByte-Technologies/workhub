@@ -8,10 +8,13 @@ import {
   getProjectMembers,
   addProjectMember,
   removeProjectMember,
+  getProjectWorkLogs,
   type Project,
   type ProjectMemberDetail,
   type CreateProjectPayload,
   type UpdateProjectPayload,
+  type GetProjectWorkLogsParams,
+  type GetProjectWorkLogsResponse,
 } from "@/lib/projects"
 
 export function useProjects(
@@ -42,6 +45,19 @@ export function useProjectMembers(projectId: string | null, options?: { enabled?
   return useQuery<ProjectMemberDetail[]>({
     queryKey: ["projectMembers", projectId],
     queryFn: () => getProjectMembers(projectId!),
+    enabled: !!projectId && (options?.enabled ?? true),
+    ...options,
+  })
+}
+
+export function useProjectWorkLogs(
+  projectId: string | null,
+  params?: GetProjectWorkLogsParams,
+  options?: { enabled?: boolean }
+) {
+  return useQuery<GetProjectWorkLogsResponse>({
+    queryKey: ["projectWorkLogs", projectId, params],
+    queryFn: () => getProjectWorkLogs(projectId!, params),
     enabled: !!projectId && (options?.enabled ?? true),
     ...options,
   })

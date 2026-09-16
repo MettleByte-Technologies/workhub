@@ -4,6 +4,7 @@ import {
   createHoliday,
   updateHoliday,
   deleteHoliday,
+  bulkDeleteHolidays,
   type GetHolidaysParams,
 } from "@/lib/holidays"
 
@@ -48,3 +49,14 @@ export function useDeleteHoliday() {
     },
   })
 }
+
+export function useBulkDeleteHolidays() {
+  const queryClient = useQueryClient()
+  return useMutation<void, Error, string[]>({
+    mutationFn: bulkDeleteHolidays,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["holidays"] })
+    },
+  })
+}
+

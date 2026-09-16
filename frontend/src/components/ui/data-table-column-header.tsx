@@ -2,9 +2,9 @@ import { type Column } from "@tanstack/react-table"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
-  IconArrowUp,
-  IconArrowDown,
-  IconArrowsUpDown,
+  IconChevronUp,
+  IconChevronDown,
+  IconSelector,
 } from "@tabler/icons-react"
 
 interface DataTableColumnHeaderProps<TData, TValue>
@@ -22,21 +22,23 @@ export function DataTableColumnHeader<TData, TValue>({
     return <div className={cn(className)}>{title}</div>
   }
 
+  const isSorted = column.getIsSorted()
+
   return (
     <div className={cn("flex items-center space-x-2", className)}>
       <Button
         variant="ghost"
         size="sm"
-        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-        className="-ml-3 h-8 text-xs font-semibold hover:bg-accent/50 flex items-center justify-start"
+        onClick={() => column.toggleSorting(isSorted === "asc")}
+        className="group -ml-3 h-8 text-xs font-semibold hover:bg-accent/50 flex items-center justify-start select-none"
       >
         <span>{title}</span>
-        {column.getIsSorted() === "desc" ? (
-          <IconArrowDown className="ml-1.5 h-3.5 w-3.5 text-foreground" />
-        ) : column.getIsSorted() === "asc" ? (
-          <IconArrowUp className="ml-1.5 h-3.5 w-3.5 text-foreground" />
+        {isSorted === "desc" ? (
+          <IconChevronDown className="ml-1.5 size-3.5 text-foreground shrink-0 transition-transform" stroke={2} />
+        ) : isSorted === "asc" ? (
+          <IconChevronUp className="ml-1.5 size-3.5 text-foreground shrink-0 transition-transform" stroke={2} />
         ) : (
-          <IconArrowsUpDown className="ml-1.5 h-3.5 w-3.5 opacity-40 text-muted-foreground" />
+          <IconSelector className="ml-1.5 size-3.5 text-muted-foreground opacity-0 group-hover:opacity-60 transition-opacity shrink-0" stroke={1.5} />
         )}
       </Button>
     </div>

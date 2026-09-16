@@ -203,6 +203,9 @@ export function TaskTable({
   onStatusChange,
   rowSelection: controlledRowSelection,
   onRowSelectionChange: setControlledRowSelection,
+  className,
+  hideToolbar = false,
+  toolbarRight,
 }: {
   data: ProjectTask[]
   totalCount: number
@@ -216,6 +219,9 @@ export function TaskTable({
   onStatusChange?: (taskId: string, status: ProjectTask["status"]) => void
   rowSelection?: RowSelectionState
   onRowSelectionChange?: OnChangeFn<RowSelectionState>
+  className?: string
+  hideToolbar?: boolean
+  toolbarRight?: React.ReactNode
 }) {
   const columns = React.useMemo<ColumnDef<ProjectTask>[]>(() => {
     const cols: ColumnDef<ProjectTask>[] = [
@@ -425,63 +431,71 @@ export function TaskTable({
   })
 
   return (
-    <div className="w-full flex flex-col gap-4 min-w-0 overflow-hidden">
-      <div className="flex items-center justify-end px-4 lg:px-6">
-        <DataTableViewOptions table={table} />
-      </div>
+    <div className={cn("w-full flex flex-col gap-4 min-w-0", className)}>
+      {!hideToolbar && (
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex-1">{toolbarRight}</div>
+          <DataTableViewOptions table={table} />
+        </div>
+      )}
 
-      <div className="flex flex-col gap-4 px-4 lg:px-6 min-w-0">
-        <div className="overflow-hidden rounded-lg border bg-background min-w-0">
-          <Table>
-            <TableHeader className="sticky top-0 z-10 bg-muted">
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <TableHead key={header.id} colSpan={header.colSpan}>
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext()
-                          )}
-                    </TableHead>
+      <div className="overflow-hidden rounded-lg border bg-card text-card-foreground min-w-0">
+        <Table>
+          <TableHeader className="bg-muted/50">
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => (
+                  <TableHead
+                    key={header.id}
+                    colSpan={header.colSpan}
+                    className={header.column.id === "select" ? "w-10 px-2 text-center" : undefined}
+                  >
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(
+                          header.column.columnDef.header,
+                          header.getContext()
+                        )}
+                  </TableHead>
+                ))}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows?.length ? (
+              table.getRowModel().rows.map((row) => (
+                <TableRow
+                  key={row.id}
+                  data-state={row.getIsSelected() && "selected"}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell
+                      key={cell.id}
+                      className={cell.column.id === "select" ? "w-10 px-2 text-center" : undefined}
+                    >
+                      {flexRender(
+                        cell.column.columnDef.cell,
+                        cell.getContext()
+                      )}
+                    </TableCell>
                   ))}
                 </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody className="**:data-[slot=table-cell]:first:w-8">
-              {table.getRowModel().rows?.length ? (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    data-state={row.getIsSelected() && "selected"}
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="h-24 text-center text-muted-foreground"
-                  >
-                    No tasks found.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
-
-        <DataTablePagination table={table} />
+              ))
+            ) : (
+              <TableRow>
+                <TableCell
+                  colSpan={columns.length}
+                  className="h-32 text-center text-muted-foreground text-sm"
+                >
+                  No tasks found.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
       </div>
+
+      <DataTablePagination table={table} />
     </div>
   )
 }

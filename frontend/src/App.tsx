@@ -10,6 +10,7 @@ import HolidaysPage from "@/app/holidays/page"
 import LeavesPage from "@/app/leaves/page"
 import WorkLogsPage from "@/app/work-logs/page"
 import ProjectsPage from "@/app/projects/page"
+import ProjectDetailsPage from "@/app/projects/project-details-page"
 import TasksPage from "@/app/tasks/page"
 import SettingsPage from "@/app/settings/page"
 import EmployeeProfilePage from "@/app/employees/employee-profile-page"
@@ -65,6 +66,28 @@ function OnboardingGuard() {
   return <Outlet />
 }
 
+function RoleGuard({
+  allowedRoles,
+  redirectTo = "/dashboard",
+}: {
+  allowedRoles: ("admin" | "employee")[]
+  redirectTo?: string
+}) {
+  const auth = useAuth()
+
+  if (auth.status === "loading") return null
+
+  if (auth.status === "unauthenticated" || !auth.user) {
+    return <Navigate to="/login" replace />
+  }
+
+  if (!allowedRoles.includes(auth.user.role)) {
+    return <Navigate to={redirectTo} replace />
+  }
+
+  return <Outlet />
+}
+
 // ------------------------------------------------------------------
 // Router Configuration
 // ------------------------------------------------------------------
@@ -94,23 +117,33 @@ const router = createBrowserRouter([
         element: <DashboardPage />,
         children: [
           { index: true, element: <Navigate to="/dashboard" replace /> },
+          // Shared Routes (Admin & Employee)
           { path: "dashboard", element: <DashboardHome /> },
-          { path: "employees", element: <EmployeesPage /> },
-          { path: "employees/:id", element: <EmployeeProfilePage /> },
-          { path: "employees/:id/*", element: <EmployeeProfilePage /> },
-          { path: "payroll/*", element: <PayrollPage /> },
-          { path: "holidays", element: <HolidaysPage /> },
+          { path: "projects", element: <ProjectsPage /> },
+          { path: "projects/:id", element: <ProjectDetailsPage /> },
+          { path: "projects/:id/*", element: <ProjectDetailsPage /> },
+          { path: "tasks", element: <TasksPage /> },
+          { path: "work-logs", element: <WorkLogsPage /> },
           { path: "leave", element: <LeavesPage /> },
           { path: "leave/*", element: <LeavesPage /> },
           { path: "leaves", element: <Navigate to="/leave" replace /> },
           { path: "leaves/*", element: <Navigate to="/leave" replace /> },
-          { path: "work-logs", element: <WorkLogsPage /> },
-          { path: "projects/*", element: <ProjectsPage /> },
-          { path: "tasks", element: <TasksPage /> },
+          { path: "holidays", element: <HolidaysPage /> },
           { path: "settings/*", element: <SettingsPage /> },
-          { path: "invoice", element: <UnderConstruction title="Invoice" /> },
-          { path: "reports", element: <UnderConstruction title="Reports" /> },
           { path: "pay-slips", element: <UnderConstruction title="Pay Slips" /> },
+
+          // Admin-Only Routes
+          {
+            element: <RoleGuard allowedRoles={["admin"]} redirectTo="/dashboard" />,
+            children: [
+              { path: "employees", element: <EmployeesPage /> },
+              { path: "employees/:id", element: <EmployeeProfilePage /> },
+              { path: "employees/:id/*", element: <EmployeeProfilePage /> },
+              { path: "payroll/*", element: <PayrollPage /> },
+              { path: "invoice", element: <UnderConstruction title="Invoice" /> },
+              { path: "reports", element: <UnderConstruction title="Reports" /> },
+            ],
+          },
         ],
       },
     ],

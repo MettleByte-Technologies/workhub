@@ -304,7 +304,7 @@ export default function TasksPage() {
       </div>
 
       {/* Main Table Area */}
-      <div className="flex-1 pb-6">
+      <div className="flex-1 px-4 lg:px-6 pb-6">
         {isLoading ? (
           <div className="flex h-32 items-center justify-center text-muted-foreground gap-2">
             <IconLoader className="size-5 animate-spin" />

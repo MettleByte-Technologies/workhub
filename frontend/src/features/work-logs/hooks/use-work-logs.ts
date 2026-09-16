@@ -68,6 +68,7 @@ export function useDeleteWorkLog() {
     mutationFn: deleteWorkLog,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workLogs"] })
+      queryClient.invalidateQueries({ queryKey: ["projectWorkLogs"] })
     },
   })
 }
@@ -78,6 +79,7 @@ export function useBulkUpdateWorkLogs() {
     mutationFn: ({ ids, action }) => bulkUpdateWorkLogs(ids, action),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workLogs"] })
+      queryClient.invalidateQueries({ queryKey: ["projectWorkLogs"] })
     },
   })
 }
@@ -88,6 +90,7 @@ export function useBulkDeleteWorkLogs() {
     mutationFn: (ids: string[]) => bulkDeleteWorkLogs(ids),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workLogs"] })
+      queryClient.invalidateQueries({ queryKey: ["projectWorkLogs"] })
     },
   })
 }

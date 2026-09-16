@@ -1,9 +1,11 @@
 import * as React from "react"
-import { IconUserPlus, IconTrash, IconUser } from "@tabler/icons-react"
+import { useNavigate } from "react-router-dom"
+import { IconUserPlus, IconTrash, IconUser, IconSearch } from "@tabler/icons-react"
 import { toast } from "sonner"
-import axios from "axios"
 
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import {
   Table,
@@ -34,23 +36,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { EmployeeCell } from "@/components/employee-cell"
 import { useAuth } from "@/hooks/use-auth"
 import {
   type ProjectMemberDetail,
 } from "@/lib/projects"
 import { useEmployees } from "@/features/employees/hooks/use-employees"
 import { useAddProjectMember, useRemoveProjectMember } from "@/features/projects/hooks/use-projects"
-
-const getErrorMessage = (error: unknown, fallback: string): string => {
-  if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
-    return error.response.data.error.message
-  }
-  if (error instanceof Error) {
-    return error.message
-  }
-  return fallback
-}
+import { getErrorMessage } from "@/lib/utils"
 
 interface ProjectMembersTabProps {
   projectId: string
@@ -58,9 +51,11 @@ interface ProjectMembersTabProps {
 }
 
 export function ProjectMembersTab({ projectId, members }: ProjectMembersTabProps) {
+  const navigate = useNavigate()
   const auth = useAuth()
   const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
 
+  const [searchQuery, setSearchQuery] = React.useState("")
   const [isAddMemberOpen, setIsAddMemberOpen] = React.useState(false)
   const [selectedEmployeeId, setSelectedEmployeeId] = React.useState("")
   const [memberToRemove, setMemberToRemove] = React.useState<ProjectMemberDetail | null>(null)
@@ -107,15 +102,34 @@ export function ProjectMembersTab({ projectId, members }: ProjectMembersTabProps
     }
   }
 
-  const nonMemberEmployees = employees.filter(
-    (emp) => !members.some((m) => m.employeeId === emp.id)
-  )
+  const nonMemberEmployees = React.useMemo(() => {
+    return employees.filter((emp) => !members.some((m) => m.employeeId === emp.id))
+  }, [employees, members])
+
+  const filteredMembers = React.useMemo(() => {
+    if (!searchQuery.trim()) return members
+    const query = searchQuery.toLowerCase().trim()
+    return members.filter((member) => {
+      const fullName = `${member.firstName} ${member.lastName}`.toLowerCase()
+      const email = (member.email || "").toLowerCase()
+      const designation = (member.designation || "").toLowerCase()
+      const code = (member.employeeCode || "").toLowerCase()
+      return fullName.includes(query) || email.includes(query) || designation.includes(query) || code.includes(query)
+    })
+  }, [members, searchQuery])
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <div className="flex flex-col gap-0.5">
-          <h3 className="text-lg font-semibold text-foreground">Project Workspace Members</h3>
+          <div className="flex items-center gap-2">
+            <h3 className="text-lg font-semibold text-foreground">Project Workspace Members</h3>
+            {members.length > 0 && (
+              <Badge variant="secondary" className="text-xs font-normal">
+                {members.length} {members.length === 1 ? "Member" : "Members"}
+              </Badge>
+            )}
+          </div>
           <p className="text-xs text-muted-foreground">
             Manage employee associations assigned to the project and track roles.
           </p>
@@ -139,54 +153,75 @@ export function ProjectMembersTab({ projectId, members }: ProjectMembersTabProps
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Member</TableHead>
-                <TableHead>Designation</TableHead>
-                <TableHead>Email</TableHead>
-                {isAdmin && <TableHead className="text-right">Actions</TableHead>}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {members.map((member) => (
-                <TableRow key={member.memberId}>
-                  <TableCell className="font-medium">
-                    <div className="flex items-center gap-3">
-                      <Avatar size="sm">
-                        <AvatarFallback>
-                          {member.firstName.charAt(0) || ""}{member.lastName.charAt(0) || ""}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="text-sm">
-                        {member.firstName} {member.lastName}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">
-                    {member.designation || "Employee"}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">
-                    {member.email}
-                  </TableCell>
-                  {isAdmin && (
-                    <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setMemberToRemove(member)}
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive h-8 px-2"
-                      >
-                        <IconTrash className="size-4" />
-                        <span className="sr-only">Remove</span>
-                      </Button>
-                    </TableCell>
-                  )}
+        <div className="flex flex-col gap-3">
+          {members.length > 3 && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="relative flex-1 max-w-xs">
+                <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search members..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-8"
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-lg border bg-card overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/40 hover:bg-muted/40">
+                  <TableHead className="w-[320px]">Member</TableHead>
+                  <TableHead>Designation</TableHead>
+                  <TableHead>Email</TableHead>
+                  {isAdmin && <TableHead className="w-[80px] text-right">Actions</TableHead>}
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filteredMembers.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={isAdmin ? 4 : 3} className="h-24 text-center text-muted-foreground text-sm">
+                      {searchQuery ? "No members found matching your search." : "No members assigned."}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredMembers.map((member) => (
+                    <TableRow key={member.memberId}>
+                      <TableCell>
+                        <EmployeeCell
+                          name={`${member.firstName} ${member.lastName}`}
+                          photoUrl={member.photoUrl || member.avatarUrl}
+                          employeeId={member.employeeCode || member.employeeId}
+                          onClick={() => navigate(`/employees/${member.employeeId}`)}
+                        />
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-sm font-normal">
+                        {member.designation || "Employee"}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-sm">
+                        {member.email}
+                      </TableCell>
+                      {isAdmin && (
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setMemberToRemove(member)}
+                            className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 size-8"
+                            title="Remove member"
+                          >
+                            <IconTrash className="size-4" />
+                            <span className="sr-only">Remove</span>
+                          </Button>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </div>
       )}
 

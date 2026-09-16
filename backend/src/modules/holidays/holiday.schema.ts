@@ -41,6 +41,10 @@ export const getHolidaysQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
+export const bulkDeleteHolidaysRequestSchema = z.object({
+  ids: z.array(z.string().uuid('Invalid holiday ID format')).min(1, 'At least one holiday ID is required'),
+});
+
 export const holidayResponseSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
@@ -51,4 +55,6 @@ export type CreateHolidayRequest = z.infer<typeof createHolidayRequestSchema>;
 export type UpdateHolidayRequest = z.infer<typeof updateHolidayRequestSchema>;
 export type HolidayIdParam = z.infer<typeof holidayIdParamSchema>;
 export type GetHolidaysQuery = z.infer<typeof getHolidaysQuerySchema>;
+export type BulkDeleteHolidaysRequest = z.infer<typeof bulkDeleteHolidaysRequestSchema>;
 export type HolidayResponse = z.infer<typeof holidayResponseSchema>;
+

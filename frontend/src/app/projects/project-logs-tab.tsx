@@ -1,10 +1,11 @@
 import * as React from "react"
 import { IconLoader, IconCalendar } from "@tabler/icons-react"
 import { toast } from "sonner"
-import axios from "axios"
 import type { DateRange } from "react-day-picker"
+import type { RowSelectionState } from "@tanstack/react-table"
 
 import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
 import { Field, FieldLabel } from "@/components/ui/field"
 import {
   Select,
@@ -13,34 +14,51 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { DateRangePicker } from "@/components/date-range-picker"
 import { ProjectWorkLogTable } from "@/components/project-work-log-table"
-
-import { getProjectWorkLogs, type ProjectWorkLog } from "@/lib/projects"
-import { getEmployees, type Employee } from "@/lib/employees"
-
-const getErrorMessage = (error: unknown, fallback: string): string => {
-  if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
-    return error.response.data.error.message
-  }
-  if (error instanceof Error) {
-    return error.message
-  }
-  return fallback
-}
+import { WorkLogModal } from "@/components/work-log-modal"
+import { BulkActionBar } from "@/components/bulk-action-bar"
+import { useAuth } from "@/hooks/use-auth"
+import { useProjectWorkLogs } from "@/features/projects/hooks/use-projects"
+import { useEmployees } from "@/features/employees/hooks/use-employees"
+import { useBulkUpdateWorkLogs, useBulkDeleteWorkLogs } from "@/features/work-logs/hooks/use-work-logs"
+import { getErrorMessage } from "@/lib/utils"
 
 interface ProjectLogsTabProps {
   projectId: string
 }
 
 export function ProjectLogsTab({ projectId }: ProjectLogsTabProps) {
-  const [projectLogs, setProjectLogs] = React.useState<ProjectWorkLog[]>([])
-  const [employees, setEmployees] = React.useState<Employee[]>([])
-  const [isLoading, setIsLoading] = React.useState(true)
+  const auth = useAuth()
+  const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
+
+  // Modal State
+  const [selectedWorkLogId, setSelectedWorkLogId] = React.useState<string | null>(null)
+  const [isWorkLogModalOpen, setIsWorkLogModalOpen] = React.useState(false)
 
   // Filters State
   const [selectedEmployeeId, setSelectedEmployeeId] = React.useState<string>("all")
   const [dateRange, setDateRange] = React.useState<DateRange | null>(null)
+
+  // Table Row Selection & Bulk Action States
+  const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
+  const selectedIds = React.useMemo(() => Object.keys(rowSelection), [rowSelection])
+  const [isBulkApproveOpen, setIsBulkApproveOpen] = React.useState(false)
+  const [isBulkRejectOpen, setIsBulkRejectOpen] = React.useState(false)
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = React.useState(false)
+
+  // Reset row selection when filters change
+  React.useEffect(() => {
+    setRowSelection({})
+  }, [selectedEmployeeId, dateRange])
 
   // Format dates for backend API
   const fromDate = React.useMemo(() => {
@@ -61,43 +79,75 @@ export function ProjectLogsTab({ projectId }: ProjectLogsTabProps) {
     return `${year}-${month}-${day}`
   }, [dateRange])
 
-  // Fetch active employees list for filter on load
-  React.useEffect(() => {
-    const fetchEmployeesList = async () => {
-      try {
-        const result = await getEmployees({ status: "active" })
-        setEmployees(result.employees)
-      } catch (error) {
-        console.error("Failed to load employees list:", error)
-      }
-    }
-    fetchEmployeesList()
-  }, [])
+  // --- React Query Hooks ---
+  const { data: employeesData } = useEmployees("active")
+  const employees = React.useMemo(() => employeesData ?? [], [employeesData])
 
-  // Fetch project specific work logs
-  React.useEffect(() => {
-    const fetchLogs = async () => {
-      setIsLoading(true)
-      try {
-        const empIdParam = selectedEmployeeId === "all" ? null : selectedEmployeeId
-        const { workLogs } = await getProjectWorkLogs(projectId, {
-          employeeId: empIdParam,
-          fromDate: fromDate || null,
-          toDate: toDate || null,
-          limit: 100, // Fetch up to 100 logs and let TanStack Table paginate client-side
-          offset: 0,
-        })
-        setProjectLogs(workLogs)
-      } catch (error) {
-        console.error(error)
-        toast.error(getErrorMessage(error, "Failed to load project work logs"))
-      } finally {
-        setIsLoading(false)
-      }
-    }
+  const queryParams = React.useMemo(() => ({
+    employeeId: selectedEmployeeId === "all" ? null : selectedEmployeeId,
+    fromDate: fromDate || null,
+    toDate: toDate || null,
+    limit: 100,
+    offset: 0,
+  }), [selectedEmployeeId, fromDate, toDate])
 
-    fetchLogs()
-  }, [projectId, selectedEmployeeId, fromDate, toDate])
+  const {
+    data: workLogsData,
+    isLoading,
+    error: logsError,
+  } = useProjectWorkLogs(projectId, queryParams)
+
+  const projectLogs = React.useMemo(() => workLogsData?.workLogs ?? [], [workLogsData])
+
+  const bulkUpdateWorkLogsMutation = useBulkUpdateWorkLogs()
+  const bulkDeleteWorkLogsMutation = useBulkDeleteWorkLogs()
+  const isActionLoading = bulkUpdateWorkLogsMutation.isPending || bulkDeleteWorkLogsMutation.isPending
+
+  React.useEffect(() => {
+    if (logsError) {
+      console.error("Failed to load project work logs:", logsError)
+      toast.error("Failed to load project work logs")
+    }
+  }, [logsError])
+
+  const handleConfirmBulkApprove = async () => {
+    if (selectedIds.length === 0) return
+    try {
+      await bulkUpdateWorkLogsMutation.mutateAsync({ ids: selectedIds, action: "approved" })
+      toast.success(`Approved ${selectedIds.length} work logs!`)
+      setRowSelection({})
+      setIsBulkApproveOpen(false)
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to bulk approve work logs"))
+    }
+  }
+
+  const handleConfirmBulkReject = async () => {
+    if (selectedIds.length === 0) return
+    try {
+      await bulkUpdateWorkLogsMutation.mutateAsync({ ids: selectedIds, action: "rejected" })
+      toast.success(`Rejected ${selectedIds.length} work logs!`)
+      setRowSelection({})
+      setIsBulkRejectOpen(false)
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to bulk reject work logs"))
+    }
+  }
+
+  const handleConfirmBulkDelete = async () => {
+    if (selectedIds.length === 0) return
+    try {
+      await bulkDeleteWorkLogsMutation.mutateAsync(selectedIds)
+      toast.success(`Deleted ${selectedIds.length} work log${selectedIds.length === 1 ? "" : "s"}!`)
+      setRowSelection({})
+      setIsBulkDeleteOpen(false)
+    } catch (error) {
+      console.error(error)
+      toast.error(getErrorMessage(error, "Failed to delete work logs"))
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -109,6 +159,8 @@ export function ProjectLogsTab({ projectId }: ProjectLogsTabProps) {
           </p>
         </div>
       </div>
+
+      <Separator />
 
       {/* Filters Row */}
       <div className="flex flex-wrap items-end gap-3 p-4 border rounded-lg bg-card text-card-foreground">
@@ -147,7 +199,7 @@ export function ProjectLogsTab({ projectId }: ProjectLogsTabProps) {
               setSelectedEmployeeId("all")
               setDateRange(null)
             }}
-            className="h-9 text-xs text-muted-foreground hover:text-foreground shrink-0"
+            className="h-9 text-muted-foreground hover:text-foreground shrink-0"
           >
             Reset Filters
           </Button>
@@ -168,8 +220,153 @@ export function ProjectLogsTab({ projectId }: ProjectLogsTabProps) {
           </p>
         </div>
       ) : (
-        <ProjectWorkLogTable data={projectLogs} />
+        <ProjectWorkLogTable
+          data={projectLogs}
+          rowSelection={rowSelection}
+          onRowSelectionChange={setRowSelection}
+          onView={(log) => {
+            setSelectedWorkLogId(log.workLogId)
+            setIsWorkLogModalOpen(true)
+          }}
+        />
       )}
+
+      {/* Floating Bulk Action Bar */}
+      <BulkActionBar
+        show={selectedIds.length > 0}
+        selectedCount={selectedIds.length}
+        entityName="log"
+      >
+        {isAdmin && (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setIsBulkRejectOpen(true)}
+              disabled={isActionLoading}
+              className="border-destructive/30 text-destructive hover:bg-destructive/10 h-8 rounded-full"
+            >
+              Reject Selected
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setIsBulkApproveOpen(true)}
+              disabled={isActionLoading}
+              className="bg-green-600 hover:bg-green-700 text-white h-8 rounded-full"
+            >
+              Approve Selected
+            </Button>
+          </>
+        )}
+        <Button
+          size="sm"
+          variant="destructive"
+          onClick={() => setIsBulkDeleteOpen(true)}
+          disabled={isActionLoading}
+          className="h-8 rounded-full"
+        >
+          Delete Selected
+        </Button>
+      </BulkActionBar>
+
+      {/* Bulk Approve Dialog */}
+      <Dialog open={isBulkApproveOpen} onOpenChange={(open) => !open && setIsBulkApproveOpen(false)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Bulk Approve Work Logs</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to approve all the <strong>{selectedIds.length}</strong> selected work logs?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsBulkApproveOpen(false)}
+              disabled={isActionLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmBulkApprove}
+              disabled={isActionLoading}
+              className="bg-green-600 hover:bg-green-700 text-white"
+            >
+              {isActionLoading ? "Processing..." : "Approve All"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Reject Dialog */}
+      <Dialog open={isBulkRejectOpen} onOpenChange={(open) => !open && setIsBulkRejectOpen(false)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Bulk Reject Work Logs</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to reject all the <strong>{selectedIds.length}</strong> selected work logs?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsBulkRejectOpen(false)}
+              disabled={isActionLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmBulkReject}
+              disabled={isActionLoading}
+            >
+              {isActionLoading ? "Processing..." : "Reject All"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Delete Dialog */}
+      <Dialog open={isBulkDeleteOpen} onOpenChange={(open) => !open && setIsBulkDeleteOpen(false)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete Selected Work Logs</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete all <strong>{selectedIds.length}</strong> selected work logs? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsBulkDeleteOpen(false)}
+              disabled={isActionLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmBulkDelete}
+              disabled={isActionLoading}
+            >
+              {isActionLoading ? "Deleting..." : "Delete Logs"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Work Log View Modal */}
+      <WorkLogModal
+        open={isWorkLogModalOpen}
+        onOpenChange={setIsWorkLogModalOpen}
+        workLogId={selectedWorkLogId}
+        mode="view"
+        onSuccess={() => {}}
+      />
     </div>
   )
 }

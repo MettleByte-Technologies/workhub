@@ -11,6 +11,7 @@ import {
   updateHolidayRequestSchema,
   holidayIdParamSchema,
   getHolidaysQuerySchema,
+  bulkDeleteHolidaysRequestSchema,
 } from './holiday.schema';
 
 const router = Router();
@@ -43,6 +44,14 @@ router.post(
   requireRole('admin'),
   validateRequest({ body: createHolidayRequestSchema }),
   asyncHandler(controller.createHoliday)
+);
+
+// POST /api/holidays/bulk-delete - Bulk delete holidays (Admin only)
+router.post(
+  '/bulk-delete',
+  requireRole('admin'),
+  validateRequest({ body: bulkDeleteHolidaysRequestSchema }),
+  asyncHandler(controller.bulkDeleteHolidays)
 );
 
 // PUT /api/holidays/:id - Update a holiday (Admin only)

@@ -10,6 +10,8 @@ import {
   type ColumnFiltersState,
   type SortingState,
   type VisibilityState,
+  type RowSelectionState,
+  type OnChangeFn,
 } from "@tanstack/react-table"
 
 import { Button } from "@/components/ui/button"
@@ -18,6 +20,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -45,102 +48,145 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconChevronsRight,
+  IconDotsVertical,
 } from "@tabler/icons-react"
 import type { ProjectWorkLog } from "@/lib/projects"
 
 export function ProjectWorkLogTable({
   data,
+  onView,
+  rowSelection: controlledRowSelection,
+  onRowSelectionChange: setControlledRowSelection,
 }: {
   data: ProjectWorkLog[]
+  onView?: (log: ProjectWorkLog) => void
+  rowSelection?: RowSelectionState
+  onRowSelectionChange?: OnChangeFn<RowSelectionState>
 }) {
-  const columns = React.useMemo<ColumnDef<ProjectWorkLog>[]>(() => [
-    {
-      id: "select",
-      header: ({ table }) => (
-        <div className="flex items-center justify-center">
-          <Checkbox
-            checked={
-              table.getIsAllPageRowsSelected() ||
-              (table.getIsSomePageRowsSelected() && "indeterminate")
-            }
-            onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-            aria-label="Select all"
-          />
-        </div>
-      ),
-      cell: ({ row }) => (
-        <div className="flex items-center justify-center">
-          <Checkbox
-            checked={row.getIsSelected()}
-            onCheckedChange={(value) => row.toggleSelected(!!value)}
-            aria-label="Select row"
-          />
-        </div>
-      ),
-      enableSorting: false,
-      enableHiding: false,
-    },
-    {
-      accessorKey: "employee",
-      header: "Employee",
-      cell: ({ row }) => {
-        const { firstName, lastName, email } = row.original
-        return (
-          <div className="flex flex-col">
-            <span className="font-semibold text-foreground text-sm">
-              {firstName} {lastName}
-            </span>
-            <span className="text-xs text-muted-foreground">{email}</span>
+  const columns = React.useMemo<ColumnDef<ProjectWorkLog>[]>(() => {
+    const cols: ColumnDef<ProjectWorkLog>[] = [
+      {
+        id: "select",
+        header: ({ table }) => (
+          <div className="flex items-center justify-center">
+            <Checkbox
+              checked={
+                table.getIsAllPageRowsSelected() ||
+                (table.getIsSomePageRowsSelected() && "indeterminate")
+              }
+              onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+              aria-label="Select all"
+            />
           </div>
-        )
+        ),
+        cell: ({ row }) => (
+          <div className="flex items-center justify-center">
+            <Checkbox
+              checked={row.getIsSelected()}
+              onCheckedChange={(value) => row.toggleSelected(!!value)}
+              aria-label="Select row"
+            />
+          </div>
+        ),
+        enableSorting: false,
+        enableHiding: false,
       },
-      enableHiding: false,
-    },
-    {
-      accessorKey: "logDate",
-      header: "Date",
-      cell: ({ row }) => {
-        const dateStr = row.original.logDate
-        if (!dateStr) return "-"
-        try {
-          const date = new Date(dateStr)
+      {
+        accessorKey: "employee",
+        header: "Employee",
+        cell: ({ row }) => {
+          const { firstName, lastName, email } = row.original
           return (
-            <span className="text-sm text-foreground">
-              {date.toLocaleDateString("en-US", {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-              })}
+            <div className="flex flex-col">
+              <span className="font-semibold text-foreground text-sm">
+                {firstName} {lastName}
+              </span>
+              <span className="text-xs text-muted-foreground">{email}</span>
+            </div>
+          )
+        },
+        enableHiding: false,
+      },
+      {
+        accessorKey: "logDate",
+        header: "Date",
+        cell: ({ row }) => {
+          const dateStr = row.original.logDate
+          if (!dateStr) return "-"
+          try {
+            const date = new Date(dateStr)
+            return (
+              <span className="text-sm text-foreground">
+                {date.toLocaleDateString("en-US", {
+                  year: "numeric",
+                  month: "short",
+                  day: "numeric",
+                })}
+              </span>
+            )
+          } catch {
+            return <span className="text-sm text-foreground">{dateStr}</span>
+          }
+        },
+      },
+      {
+        accessorKey: "workedHours",
+        header: "Worked Hours",
+        cell: ({ row }) => {
+          const hours = row.original.workedHours
+          return <span className="font-semibold text-foreground text-sm">{hours}h</span>
+        },
+      },
+      {
+        accessorKey: "projectSummary",
+        header: "Activity Summary",
+        cell: ({ row }) => {
+          const summary = row.original.projectSummary
+          return (
+            <span className="text-muted-foreground text-sm max-w-sm truncate inline-block">
+              {summary || "-"}
             </span>
           )
-        } catch {
-          return <span className="text-sm text-foreground">{dateStr}</span>
-        }
+        },
       },
-    },
-    {
-      accessorKey: "workedHours",
-      header: "Worked Hours",
-      cell: ({ row }) => {
-        const hours = row.original.workedHours
-        return <span className="font-semibold text-foreground text-sm">{hours}h</span>
-      },
-    },
-    {
-      accessorKey: "projectSummary",
-      header: "Activity Summary",
-      cell: ({ row }) => {
-        const summary = row.original.projectSummary
-        return (
-          <span className="text-muted-foreground text-sm max-w-sm truncate inline-block">
-            {summary || "-"}
-          </span>
-        )
-      },
-    },
-  ], [])
+    ]
 
-  const [rowSelection, setRowSelection] = React.useState({})
+    if (onView) {
+      cols.push({
+        id: "actions",
+        cell: ({ row }) => {
+          const log = row.original
+          return (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className="flex size-8 text-muted-foreground data-[state=open]:bg-muted ml-auto"
+                  size="icon"
+                >
+                  <IconDotsVertical className="size-4" />
+                  <span className="sr-only">Open menu</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-36">
+                <DropdownMenuItem onClick={() => onView(log)}>
+                  View details
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
+        },
+        enableHiding: false,
+      })
+    }
+
+    return cols
+  }, [onView])
+
+  const [internalRowSelection, setInternalRowSelection] = React.useState<RowSelectionState>({})
+  const rowSelection = controlledRowSelection ?? internalRowSelection
+  const onRowSelectionChange = setControlledRowSelection ?? setInternalRowSelection
+
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
   const [sorting, setSorting] = React.useState<SortingState>([])
@@ -161,7 +207,8 @@ export function ProjectWorkLogTable({
       globalFilter,
       pagination,
     },
-    onRowSelectionChange: setRowSelection,
+    getRowId: (row) => row.workLogId,
+    onRowSelectionChange,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,

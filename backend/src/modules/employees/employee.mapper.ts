@@ -71,6 +71,7 @@ export class EmployeeMapper {
       firstName: row.first_name,
       lastName: row.last_name,
       email: row.email,
+      photoUrl: row.photo_url,
       designation: row.designation,
       joiningDate: formatDate(row.joining_date),
       salary: parseNumber(row.salary),
