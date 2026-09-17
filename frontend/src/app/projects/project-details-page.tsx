@@ -6,7 +6,7 @@ import {
   IconTrash,
   IconEdit,
   IconLoader,
-  IconUser,
+  IconUserSquareRounded,
   IconCalendarDue,
   IconCalendarWeek,
 } from "@tabler/icons-react"
@@ -198,7 +198,7 @@ export default function ProjectDetailsPage() {
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <IconUser className="size-4 text-muted-foreground" />
+            <IconUserSquareRounded className="size-4 text-muted-foreground" />
             <span>
               Members: <strong>{detailedMembers.length} active</strong>
             </span>

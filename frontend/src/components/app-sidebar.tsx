@@ -11,45 +11,46 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRail,
 } from "@/components/ui/sidebar"
 import {
   IconBeach,
   IconCalendarEvent,
-  IconChecklist,
   IconDashboard,
   IconFileInvoice,
-  IconFileText,
-  IconFolder,
+  IconCalendarWeek ,
+  IconBriefcase2,
+  IconListDetails,
   IconInnerShadowTop,
   IconReceipt,
   IconReport,
   IconSettings,
-  IconUsers,
+  IconUserSquareRounded,
 } from "@tabler/icons-react"
 
 const adminNavItems = [
-  { title: "Dashboard", url: "/dashboard", icon: <IconDashboard /> },
-  { title: "Employees", url: "/employees", icon: <IconUsers /> },
-  { title: "Projects", url: "/projects", icon: <IconFolder /> },
-  { title: "Tasks", url: "/tasks", icon: <IconChecklist /> },
-  { title: "Work Logs", url: "/work-logs", icon: <IconFileText /> },
-  { title: "Leaves", url: "/leave", icon: <IconCalendarEvent /> },
-  { title: "Holidays", url: "/holidays", icon: <IconBeach /> },
-  { title: "Payroll", url: "/payroll", icon: <IconReceipt /> },
-  { title: "Invoice", url: "/invoice", icon: <IconFileInvoice /> },
-  { title: "Reports", url: "/reports", icon: <IconReport /> },
-  { title: "Settings", url: "/settings", icon: <IconSettings /> },
+  { title: "Dashboard", url: "/dashboard", icon: <IconDashboard stroke={1.25} /> },
+  { title: "Employees", url: "/employees", icon: <IconUserSquareRounded stroke={1.25} /> },
+  { title: "Projects", url: "/projects", icon: <IconBriefcase2 stroke={1.25} /> },
+  { title: "Tasks", url: "/tasks", icon: <IconListDetails stroke={1.25} /> },
+  { title: "Work Logs", url: "/work-logs", icon: <IconCalendarWeek stroke={1.25} /> },
+  { title: "Leaves", url: "/leave", icon: <IconCalendarEvent stroke={1.25} /> },
+  { title: "Holidays", url: "/holidays", icon: <IconBeach stroke={1.25} /> },
+  { title: "Payroll", url: "/payroll", icon: <IconReceipt stroke={1.25} /> },
+  { title: "Invoice", url: "/invoice", icon: <IconFileInvoice stroke={1.25} /> },
+  { title: "Reports", url: "/reports", icon: <IconReport stroke={1.25} /> },
+  { title: "Settings", url: "/settings", icon: <IconSettings stroke={1.25} /> },
 ]
 
 const employeeNavItems = [
-  { title: "Dashboard", url: "/dashboard", icon: <IconDashboard /> },
-  { title: "Projects", url: "/projects", icon: <IconFolder /> },
-  { title: "Tasks", url: "/tasks", icon: <IconChecklist /> },
-  { title: "Work Logs", url: "/work-logs", icon: <IconFileText /> },
-  { title: "Leaves", url: "/leave", icon: <IconCalendarEvent /> },
-  { title: "Holidays", url: "/holidays", icon: <IconBeach /> },
-  { title: "Settings", url: "/settings", icon: <IconSettings /> },
-  { title: "Pay Slips", url: "/pay-slips", icon: <IconReceipt /> },
+  { title: "Dashboard", url: "/dashboard", icon: <IconDashboard stroke={1.25} /> },
+  { title: "Projects", url: "/projects", icon: <IconBriefcase2 stroke={1.25} /> },
+  { title: "Tasks", url: "/tasks", icon: <IconListDetails stroke={1.25} /> },
+  { title: "Work Logs", url: "/work-logs", icon: <IconCalendarWeek stroke={1.25} /> },
+  { title: "Leaves", url: "/leave", icon: <IconCalendarEvent stroke={1.25} /> },
+  { title: "Holidays", url: "/holidays", icon: <IconBeach stroke={1.25} /> },
+  { title: "Settings", url: "/settings", icon: <IconSettings stroke={1.25} /> },
+  { title: "Pay Slips", url: "/pay-slips", icon: <IconReceipt stroke={1.25} /> },
 ]
 
 export function AppSidebar({
@@ -74,7 +75,7 @@ export function AppSidebar({
   const avatarUrl = profile?.photoUrl || ""
 
   return (
-    <Sidebar collapsible="offcanvas" {...props}>
+    <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -102,6 +103,7 @@ export function AppSidebar({
           }}
         />
       </SidebarFooter>
+      <SidebarRail />
     </Sidebar>
   )
 }

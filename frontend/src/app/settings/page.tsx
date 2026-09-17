@@ -6,9 +6,6 @@ import axios from "axios"
 import { format, parseISO } from "date-fns"
 import {
   IconCamera,
-  IconEdit,
-  IconCheck,
-  IconX,
   IconUser,
   IconLoader2,
 } from "@tabler/icons-react"
@@ -19,7 +16,6 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Field, FieldLabel, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Separator } from "@/components/ui/separator"
 import { DatePicker } from "@/components/date-picker"
 import { useNavigate, useLocation } from "react-router-dom"
 import { getEmployeeProfile, updateEmployeeProfile, uploadFile } from "@/lib/employees"
@@ -58,8 +54,6 @@ export default function SettingsPage() {
   const [profile, setProfile] = React.useState<any>(null)
   const [company, setCompany] = React.useState<CompanyData | null>(null)
   const [isLoading, setIsLoading] = React.useState(true)
-  const [isEditMode, setIsEditMode] = React.useState(false)
-  const [isCompanyEditMode, setIsCompanyEditMode] = React.useState(false)
   const [isUploadingPhoto, setIsUploadingPhoto] = React.useState(false)
   const fileInputRef = React.useRef<HTMLInputElement>(null)
 
@@ -74,7 +68,8 @@ export default function SettingsPage() {
     control,
     setValue,
     reset,
-    formState: { errors, isSubmitting },
+    resetField,
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<UpdateProfileRequest>({
     resolver: zodResolver(profileSchema) as any,
     defaultValues: {
@@ -97,7 +92,7 @@ export default function SettingsPage() {
     handleSubmit: handleCompanySubmit,
     control: companyControl,
     reset: resetCompany,
-    formState: { errors: companyErrors, isSubmitting: isCompanySubmitting },
+    formState: { errors: companyErrors, isSubmitting: isCompanySubmitting, isDirty: isCompanyDirty },
   } = useForm<UpdateCompanyRequest>({
     resolver: zodResolver(updateCompanyRequestSchema),
     defaultValues: {
@@ -107,6 +102,24 @@ export default function SettingsPage() {
       address: "",
     },
   })
+
+  // ── Per-section dirty state ──
+  const isPersonalDirty = !!(
+    dirtyFields.firstName ||
+    dirtyFields.lastName ||
+    dirtyFields.photoUrl ||
+    (!isAdmin && (dirtyFields.dateOfBirth || dirtyFields.phoneNumber))
+  )
+  const isBankDirty = !!(
+    dirtyFields.bankAccountNo ||
+    dirtyFields.ifscCode ||
+    dirtyFields.bankCustomerRefNo
+  )
+  const isBeneficiaryDirty = !!(
+    dirtyFields.beneficiaryName ||
+    dirtyFields.beneficiaryEmail ||
+    dirtyFields.beneficiaryMobile
+  )
 
   const fetchProfile = React.useCallback(async () => {
     setIsLoading(true)
@@ -170,6 +183,35 @@ export default function SettingsPage() {
     }
   }
 
+  // ── Helper: build reset values from a profile object ──
+  const buildProfileResetValues = React.useCallback((data: any) => {
+    let dobStr = ""
+    if (data.date_of_birth) {
+      try {
+        const dobDate = new Date(data.date_of_birth)
+        if (!isNaN(dobDate.getTime())) {
+          dobStr = dobDate.toISOString().split("T")[0]
+        }
+      } catch (e) {
+        console.error("Failed to parse DOB", e)
+      }
+    }
+    return {
+      firstName: data.first_name || "",
+      lastName: data.last_name || "",
+      dateOfBirth: dobStr,
+      phoneNumber: data.phone_number || "",
+      photoUrl: data.photo_url || "",
+      beneficiaryName: data.beneficiary_name || "",
+      bankCustomerRefNo: data.bank_customer_ref_no || "",
+      bankAccountNo: data.bank_account_no || "",
+      ifscCode: data.ifsc_code || "",
+      beneficiaryEmail: data.beneficiary_email || "",
+      beneficiaryMobile: data.beneficiary_mobile || "",
+    }
+  }, [])
+
+  // ── Profile save (all sections share the same API call) ──
   const onFormSubmit = async (data: UpdateProfileRequest) => {
     try {
       const payload: any = {
@@ -192,7 +234,8 @@ export default function SettingsPage() {
       const updated = await updateEmployeeProfile(payload)
       toast.success("Profile updated successfully!")
       setProfile(updated)
-      setIsEditMode(false)
+      // Reset form to new saved values so dirtyFields clears
+      reset(buildProfileResetValues(updated))
       auth.refreshProfile()
     } catch (error) {
       console.error(error)
@@ -200,6 +243,7 @@ export default function SettingsPage() {
     }
   }
 
+  // ── Company save ──
   const onCompanyFormSubmit = async (data: UpdateCompanyRequest) => {
     try {
       const updated = await updateCompany({
@@ -210,41 +254,39 @@ export default function SettingsPage() {
       })
       toast.success("Company details updated successfully!")
       setCompany(updated)
-      setIsCompanyEditMode(false)
+      resetCompany({
+        name: updated.name || "",
+        email: updated.email || "",
+        phone: updated.phone || "",
+        address: updated.address || "",
+      })
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to update company details"))
     }
   }
 
-  const handleCancel = () => {
-    if (!profile) return
-    let dobStr = ""
-    if (profile.date_of_birth) {
-      try {
-        const dobDate = new Date(profile.date_of_birth)
-        if (!isNaN(dobDate.getTime())) {
-          dobStr = dobDate.toISOString().split("T")[0]
-        }
-      } catch (e) {
-        console.error("Failed to parse DOB", e)
-      }
+  // ── Per-section cancel handlers (reset only that section's fields) ──
+  const handlePersonalCancel = () => {
+    resetField("firstName")
+    resetField("lastName")
+    resetField("photoUrl")
+    if (!isAdmin) {
+      resetField("dateOfBirth")
+      resetField("phoneNumber")
     }
+  }
 
-    reset({
-      firstName: profile.first_name || "",
-      lastName: profile.last_name || "",
-      dateOfBirth: dobStr,
-      phoneNumber: profile.phone_number || "",
-      photoUrl: profile.photo_url || "",
-      beneficiaryName: profile.beneficiary_name || "",
-      bankCustomerRefNo: profile.bank_customer_ref_no || "",
-      bankAccountNo: profile.bank_account_no || "",
-      ifscCode: profile.ifsc_code || "",
-      beneficiaryEmail: profile.beneficiary_email || "",
-      beneficiaryMobile: profile.beneficiary_mobile || "",
-    })
-    setIsEditMode(false)
+  const handleBankCancel = () => {
+    resetField("bankAccountNo")
+    resetField("ifscCode")
+    resetField("bankCustomerRefNo")
+  }
+
+  const handleBeneficiaryCancel = () => {
+    resetField("beneficiaryName")
+    resetField("beneficiaryEmail")
+    resetField("beneficiaryMobile")
   }
 
   const handleCompanyCancel = () => {
@@ -255,11 +297,10 @@ export default function SettingsPage() {
       phone: company.phone || "",
       address: company.address || "",
     })
-    setIsCompanyEditMode(false)
   }
 
   const handleAvatarClick = () => {
-    if (isEditMode && fileInputRef.current) {
+    if (fileInputRef.current) {
       fileInputRef.current.click()
     }
   }
@@ -271,7 +312,7 @@ export default function SettingsPage() {
     setIsUploadingPhoto(true)
     try {
       const fileUrl = await uploadFile(file)
-      setValue("photoUrl", fileUrl)
+      setValue("photoUrl", fileUrl, { shouldDirty: true })
       toast.success("Photo uploaded successfully!")
     } catch (error) {
       console.error(error)
@@ -315,7 +356,7 @@ export default function SettingsPage() {
       <div className="px-4 lg:px-6 mb-4">
         <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
           <TabsList>
-            <TabsTrigger value="profile">Profile & Account</TabsTrigger>
+            <TabsTrigger value="profile">Profile</TabsTrigger>
             <TabsTrigger value="account">Account Settings</TabsTrigger>
           </TabsList>
         </Tabs>
@@ -324,131 +365,25 @@ export default function SettingsPage() {
       {/* Profile Content */}
       <div className="px-4 lg:px-6 pb-12 flex-1 relative">
         {activeTab === "profile" && profile && (
-          <div className="max-w-4xl space-y-12">
-            
-            {/* Form 1: Profile Details */}
-            <form onSubmit={handleSubmit(onFormSubmit)} noValidate>
-              {/* Sticky Actions Bar */}
-              <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-md py-4 border-b border-border/40 flex items-center justify-between mb-6 gap-4">
-                <div>
-                  <h3 className="text-base font-medium text-foreground">
-                    {isAdmin ? "Admin Details" : "Personal Information"}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {isAdmin ? "Update your personal account details." : "Update your personal, bank, and beneficiary details."}
+          <form onSubmit={handleSubmit(onFormSubmit)} noValidate>
+            <div className="space-y-0">
+
+              {/* ── Section: Personal ── */}
+              <div className="flex flex-col md:flex-row items-start gap-8 py-8 border-b border-border/60">
+                {/* Left — section header */}
+                <div className="w-full md:w-[280px] shrink-0">
+                  <h3 className="text-base font-semibold text-foreground">Personal</h3>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Edit your name and profile picture
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  {!isEditMode ? (
-                    <Button
-                      type="button"
-                      onClick={() => setIsEditMode(true)}
-                      size="sm"
-                      className="h-8 gap-1.5"
-                    >
-                      <IconEdit className="size-3.5" />
-                      <span>Edit Profile</span>
-                    </Button>
-                  ) : (
-                    <>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleCancel}
-                        disabled={isSubmitting}
-                        className="h-8 gap-1.5"
-                      >
-                        <IconX className="size-3.5" />
-                        <span>Cancel</span>
-                      </Button>
-                      <Button
-                        type="submit"
-                        size="sm"
-                        disabled={isSubmitting}
-                        className="h-8 gap-1.5"
-                      >
-                        {isSubmitting ? (
-                          <IconLoader2 className="size-3.5 animate-spin" />
-                        ) : (
-                          <IconCheck className="size-3.5" />
-                        )}
-                        <span>Save Changes</span>
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
 
-              <div className="space-y-6">
-                {/* Profile Photo Element */}
-                <div className="flex items-center gap-4 py-1">
-                  <div className="relative group">
-                    <Avatar
-                      className={`size-20 border border-border/80 transition-colors ${
-                        isEditMode ? "cursor-pointer" : ""
-                      }`}
-                      onClick={handleAvatarClick}
-                    >
-                      <Controller
-                        control={control}
-                        name="photoUrl"
-                        render={({ field }) => (
-                          <AvatarImage src={field.value || undefined} alt={profile.first_name} className="object-cover" />
-                        )}
-                      />
-                      <AvatarFallback className="bg-muted text-muted-foreground">
-                        <IconUser className="size-10 stroke-1" />
-                      </AvatarFallback>
-                    </Avatar>
-
-                    {isEditMode && (
-                      <div
-                        onClick={handleAvatarClick}
-                        className="absolute inset-0 size-20 rounded-full bg-black/60 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer text-white"
-                      >
-                        {isUploadingPhoto ? (
-                          <IconLoader2 className="size-4 animate-spin" />
-                        ) : (
-                          <IconCamera className="size-4" />
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  {isEditMode ? (
-                    <div className="flex flex-col gap-1 text-left">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleAvatarClick}
-                        disabled={isUploadingPhoto}
-                        className="h-7 text-xs"
-                      >
-                        Upload Photo
-                      </Button>
-                      <span className="text-[10px] text-muted-foreground">JPG, PNG or GIF. Max 10MB.</span>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col text-left">
-                      <span className="text-sm font-medium text-foreground">Profile Picture</span>
-                      <span className="text-xs text-muted-foreground">Used across the organization system</span>
-                    </div>
-                  )}
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    className="hidden"
-                    accept="image/*"
-                    onChange={handlePhotoUpload}
-                    disabled={isUploadingPhoto}
-                  />
-                </div>
-
-                {isEditMode ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Right — fields */}
+                <div className="flex-1 space-y-5">
+                  {/* First name + Last name */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Field>
-                      <FieldLabel htmlFor="firstName" required>First Name</FieldLabel>
+                      <FieldLabel htmlFor="firstName" required>First name</FieldLabel>
                       <Controller
                         control={control}
                         name="firstName"
@@ -458,9 +393,8 @@ export default function SettingsPage() {
                       />
                       {errors.firstName && <FieldError>{errors.firstName.message}</FieldError>}
                     </Field>
-
                     <Field>
-                      <FieldLabel htmlFor="lastName" required>Last Name</FieldLabel>
+                      <FieldLabel htmlFor="lastName" required>Last name</FieldLabel>
                       <Controller
                         control={control}
                         name="lastName"
@@ -470,378 +404,419 @@ export default function SettingsPage() {
                       />
                       {errors.lastName && <FieldError>{errors.lastName.message}</FieldError>}
                     </Field>
+                  </div>
 
-                    {!isAdmin && (
-                      <>
+                  {/* Email (auth-owned, always read-only) */}
+                  <Field>
+                    <FieldLabel htmlFor="email">Email</FieldLabel>
+                    <Input
+                      id="email"
+                      value={user?.email || ""}
+                      readOnly
+                      className="bg-muted/40"
+                    />
+                  </Field>
+
+                  {/* Employee-only editable fields */}
+                  {!isAdmin && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Controller
+                        control={control}
+                        name="dateOfBirth"
+                        render={({ field }) => (
+                          <DatePicker
+                            id="dateOfBirth"
+                            label="Date of birth"
+                            placeholder="YYYY-MM-DD"
+                            value={field.value}
+                            onChange={(_date, dateStr) => field.onChange(dateStr)}
+                            error={errors.dateOfBirth?.message}
+                            maxDate={new Date()}
+                          />
+                        )}
+                      />
+                      <Field>
+                        <FieldLabel htmlFor="phoneNumber" required>Phone number</FieldLabel>
                         <Controller
                           control={control}
-                          name="dateOfBirth"
+                          name="phoneNumber"
                           render={({ field }) => (
-                            <DatePicker
-                              id="dateOfBirth"
-                              label="Date of Birth"
-                              placeholder="YYYY-MM-DD"
-                              value={field.value}
-                              onChange={(_date, dateStr) => field.onChange(dateStr)}
-                              error={errors.dateOfBirth?.message}
-                              maxDate={new Date()}
+                            <Input {...field} id="phoneNumber" error={!!errors.phoneNumber} placeholder="+91 98765 43210" />
+                          )}
+                        />
+                        {errors.phoneNumber && <FieldError>{errors.phoneNumber.message}</FieldError>}
+                      </Field>
+                    </div>
+                  )}
+
+                  {/* Employee-only read-only fields */}
+                  {!isAdmin && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Field>
+                        <FieldLabel htmlFor="designationDisplay">Designation</FieldLabel>
+                        <Input
+                          id="designationDisplay"
+                          value={profile.designation || "—"}
+                          readOnly
+                          className="bg-muted/40"
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="joiningDateDisplay">Joining date</FieldLabel>
+                        <Input
+                          id="joiningDateDisplay"
+                          value={profile.joining_date ? format(new Date(profile.joining_date), "dd MMM yyyy") : "—"}
+                          readOnly
+                          className="bg-muted/40"
+                        />
+                      </Field>
+                    </div>
+                  )}
+
+                  {/* Profile picture — avatar with hover upload */}
+                  <div className="flex items-center gap-4 pt-1">
+                    <div className="relative group">
+                      <Avatar className="size-16 border border-border/80 cursor-pointer" onClick={handleAvatarClick}>
+                        <Controller
+                          control={control}
+                          name="photoUrl"
+                          render={({ field }) => (
+                            <AvatarImage src={field.value || undefined} alt={profile.first_name} className="object-cover" />
+                          )}
+                        />
+                        <AvatarFallback className="bg-muted text-muted-foreground">
+                          <IconUser className="size-8 stroke-1" />
+                        </AvatarFallback>
+                      </Avatar>
+                      <div
+                        onClick={handleAvatarClick}
+                        className="absolute inset-0 size-16 rounded-full bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer text-white"
+                      >
+                        {isUploadingPhoto ? (
+                          <IconLoader2 className="size-4 animate-spin" />
+                        ) : (
+                          <IconCamera className="size-4" />
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-col text-left">
+                      <span className="text-sm font-medium text-foreground">Profile picture</span>
+                      <span className="text-xs text-muted-foreground">JPG, PNG or GIF. Max 10MB.</span>
+                    </div>
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      className="hidden"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      disabled={isUploadingPhoto}
+                    />
+                  </div>
+
+                  {/* Save / Cancel — visible only when Personal section is dirty */}
+                  {isPersonalDirty && (
+                    <div className="flex items-center justify-end gap-2 pt-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handlePersonalCancel}
+                        disabled={isSubmitting}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={isSubmitting}
+                      >
+                        {isSubmitting ? <IconLoader2 className="size-3.5 animate-spin mr-1.5" /> : null}
+                        Save
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* ── Section: Bank Account (Employee only) ── */}
+              {!isAdmin && (
+                <div className="flex flex-col md:flex-row items-start gap-8 py-8 border-b border-border/60">
+                  {/* Left */}
+                  <div className="w-full md:w-[280px] shrink-0">
+                    <h3 className="text-base font-semibold text-foreground">Bank Account</h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Your primary bank configuration for payroll.
+                    </p>
+                  </div>
+
+                  {/* Right */}
+                  <div className="flex-1 space-y-5">
+                    <Field>
+                      <FieldLabel htmlFor="bankAccountNo" required>Bank account number</FieldLabel>
+                      <Controller
+                        control={control}
+                        name="bankAccountNo"
+                        render={({ field }) => (
+                          <Input {...field} id="bankAccountNo" error={!!errors.bankAccountNo} placeholder="50100293029193" className="font-mono tracking-wide" />
+                        )}
+                      />
+                      {errors.bankAccountNo && <FieldError>{errors.bankAccountNo.message}</FieldError>}
+                    </Field>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Field>
+                        <FieldLabel htmlFor="ifscCode" required>IFSC code</FieldLabel>
+                        <Controller
+                          control={control}
+                          name="ifscCode"
+                          render={({ field }) => (
+                            <Input
+                              {...field}
+                              id="ifscCode"
+                              error={!!errors.ifscCode}
+                              placeholder="HDFC0000123"
+                              className="font-mono uppercase"
+                              onChange={(e) => field.onChange(e.target.value.toUpperCase())}
                             />
                           )}
                         />
-
-                        <Field>
-                          <FieldLabel htmlFor="phoneNumber" required>Phone Number</FieldLabel>
-                          <Controller
-                            control={control}
-                            name="phoneNumber"
-                            render={({ field }) => (
-                              <Input {...field} id="phoneNumber" error={!!errors.phoneNumber} placeholder="+91 98765 43210" />
-                            )}
-                          />
-                          {errors.phoneNumber && <FieldError>{errors.phoneNumber.message}</FieldError>}
-                        </Field>
-                      </>
-                    )}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-6 text-sm">
-                    <div className="flex flex-col gap-1 py-1 border-b border-border/20">
-                      <span className="text-[11px] text-muted-foreground uppercase tracking-wider">First Name</span>
-                      <span className="text-foreground font-normal">{profile.first_name || "—"}</span>
-                    </div>
-                    <div className="flex flex-col gap-1 py-1 border-b border-border/20">
-                      <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Last Name</span>
-                      <span className="text-foreground font-normal">{profile.last_name || "—"}</span>
-                    </div>
-                    
-                    {!isAdmin && (
-                      <>
-                        <div className="flex flex-col gap-1 py-1 border-b border-border/20">
-                          <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Date of Birth</span>
-                          <span className="text-foreground font-normal">
-                            {formatDateDisplay(profile.date_of_birth)}
-                          </span>
-                        </div>
-                        <div className="flex flex-col gap-1 py-1 border-b border-border/20">
-                          <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Phone Number</span>
-                          <span className="text-foreground font-normal">{profile.phone_number || "—"}</span>
-                        </div>
-                        <div className="flex flex-col gap-1 py-1 border-b border-border/20">
-                          <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Designation</span>
-                          <span className="text-foreground font-normal">{profile.designation || "—"}</span>
-                        </div>
-                        <div className="flex flex-col gap-1 py-1 border-b border-border/20">
-                          <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Joining Date</span>
-                          <span className="text-foreground font-normal">
-                            {profile.joining_date ? format(new Date(profile.joining_date), "dd MMM yyyy") : "—"}
-                          </span>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {!isAdmin && (
-                <>
-                  <Separator className="my-6 border-border/40" />
-
-                  {/* Employee Bank Account Details Section */}
-                  <div className="space-y-6">
-                    <div>
-                      <h4 className="text-base font-medium text-foreground">Bank Account Details</h4>
-                      <p className="text-xs text-muted-foreground mt-0.5">Your primary bank configuration settings for payroll.</p>
+                        {errors.ifscCode && <FieldError>{errors.ifscCode.message}</FieldError>}
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="bankCustomerRefNo" required>Bank customer ref no.</FieldLabel>
+                        <Controller
+                          control={control}
+                          name="bankCustomerRefNo"
+                          render={({ field }) => (
+                            <Input {...field} id="bankCustomerRefNo" error={!!errors.bankCustomerRefNo} placeholder="12345678" className="font-mono" />
+                          )}
+                        />
+                        {errors.bankCustomerRefNo && <FieldError>{errors.bankCustomerRefNo.message}</FieldError>}
+                      </Field>
                     </div>
 
-                    {isEditMode ? (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <Field className="md:col-span-2">
-                          <FieldLabel htmlFor="bankAccountNo" required>Bank Account Number</FieldLabel>
-                          <Controller
-                            control={control}
-                            name="bankAccountNo"
-                            render={({ field }) => (
-                              <Input {...field} id="bankAccountNo" error={!!errors.bankAccountNo} placeholder="50100293029193" />
-                            )}
-                          />
-                          {errors.bankAccountNo && <FieldError>{errors.bankAccountNo.message}</FieldError>}
-                        </Field>
-
-                        <Field>
-                          <FieldLabel htmlFor="ifscCode" required>IFSC Code</FieldLabel>
-                          <Controller
-                            control={control}
-                            name="ifscCode"
-                            render={({ field }) => (
-                              <Input
-                                {...field}
-                                id="ifscCode"
-                                error={!!errors.ifscCode}
-                                placeholder="HDFC0000123"
-                                className="uppercase"
-                                onChange={(e) => field.onChange(e.target.value.toUpperCase())}
-                              />
-                            )}
-                          />
-                          {errors.ifscCode && <FieldError>{errors.ifscCode.message}</FieldError>}
-                        </Field>
-
-                        <Field>
-                          <FieldLabel htmlFor="bankCustomerRefNo" required>Bank Customer Reference Number</FieldLabel>
-                          <Controller
-                            control={control}
-                            name="bankCustomerRefNo"
-                            render={({ field }) => (
-                              <Input {...field} id="bankCustomerRefNo" error={!!errors.bankCustomerRefNo} placeholder="12345678" />
-                            )}
-                          />
-                          {errors.bankCustomerRefNo && <FieldError>{errors.bankCustomerRefNo.message}</FieldError>}
-                        </Field>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-6 text-sm">
-                        <div className="flex flex-col gap-1 py-1 border-b border-border/20 md:col-span-2">
-                          <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Bank Account Number</span>
-                          <span className="text-foreground font-normal font-mono tracking-wide">{profile.bank_account_no || "—"}</span>
-                        </div>
-                        <div className="flex flex-col gap-1 py-1 border-b border-border/20">
-                          <span className="text-[11px] text-muted-foreground uppercase tracking-wider">IFSC Code</span>
-                          <span className="text-foreground font-normal font-mono">{profile.ifsc_code || "—"}</span>
-                        </div>
-                        <div className="flex flex-col gap-1 py-1 border-b border-border/20">
-                          <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Bank Customer Reference Number</span>
-                          <span className="text-foreground font-normal font-mono">{profile.bank_customer_ref_no || "—"}</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <Separator className="my-6 border-border/40" />
-
-                  {/* Employee Beneficiary Details Section */}
-                  <div className="space-y-6">
-                    <div>
-                      <h4 className="text-base font-medium text-foreground">Beneficiary Details</h4>
-                      <p className="text-xs text-muted-foreground mt-0.5">Contact and verification info for the payout recipient.</p>
-                    </div>
-
-                    {isEditMode ? (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <Field className="md:col-span-2">
-                          <FieldLabel htmlFor="beneficiaryName" required>Beneficiary Name</FieldLabel>
-                          <Controller
-                            control={control}
-                            name="beneficiaryName"
-                            render={({ field }) => (
-                              <Input {...field} id="beneficiaryName" error={!!errors.beneficiaryName} placeholder="Jane Doe Sr" />
-                            )}
-                          />
-                          {errors.beneficiaryName && <FieldError>{errors.beneficiaryName.message}</FieldError>}
-                        </Field>
-
-                        <Field>
-                          <FieldLabel htmlFor="beneficiaryEmail">Beneficiary Email ID</FieldLabel>
-                          <Controller
-                            control={control}
-                            name="beneficiaryEmail"
-                            render={({ field }) => (
-                              <Input
-                                {...field}
-                                id="beneficiaryEmail"
-                                value={field.value ?? ""}
-                                error={!!errors.beneficiaryEmail}
-                                placeholder="jane.beneficiary@example.com"
-                              />
-                            )}
-                          />
-                          {errors.beneficiaryEmail && <FieldError>{errors.beneficiaryEmail.message}</FieldError>}
-                        </Field>
-
-                        <Field>
-                          <FieldLabel htmlFor="beneficiaryMobile">Beneficiary Mobile Number</FieldLabel>
-                          <Controller
-                            control={control}
-                            name="beneficiaryMobile"
-                            render={({ field }) => (
-                              <Input
-                                {...field}
-                                id="beneficiaryMobile"
-                                value={field.value ?? ""}
-                                error={!!errors.beneficiaryMobile}
-                                placeholder="9876543210"
-                              />
-                            )}
-                          />
-                          {errors.beneficiaryMobile && <FieldError>{errors.beneficiaryMobile.message}</FieldError>}
-                        </Field>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-6 text-sm">
-                        <div className="flex flex-col gap-1 py-1 border-b border-border/20 md:col-span-2">
-                          <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Beneficiary Name</span>
-                          <span className="text-foreground font-normal">{profile.beneficiary_name || "—"}</span>
-                        </div>
-                        <div className="flex flex-col gap-1 py-1 border-b border-border/20">
-                          <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Beneficiary Email ID</span>
-                          <span className="text-foreground font-normal">{profile.beneficiary_email || "—"}</span>
-                        </div>
-                        <div className="flex flex-col gap-1 py-1 border-b border-border/20">
-                          <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Beneficiary Mobile Number</span>
-                          <span className="text-foreground font-normal">{profile.beneficiary_mobile || "—"}</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </form>
-
-            {/* Form 2: Company Details (Admin only) */}
-            {isAdmin && company && (
-              <form onSubmit={handleCompanySubmit(onCompanyFormSubmit)} noValidate className="pt-8 border-t border-border/60">
-                {/* Company Actions Bar */}
-                <div className="flex items-center justify-between mb-6 gap-4">
-                  <div>
-                    <h3 className="text-base font-medium text-foreground flex items-center gap-2">
-                      <span>Company Details</span>
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">Manage your corporate information and contact details.</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {!isCompanyEditMode ? (
-                      <Button
-                        type="button"
-                        onClick={() => setIsCompanyEditMode(true)}
-                        size="sm"
-                        className="h-8 gap-1.5"
-                      >
-                        <IconEdit className="size-3.5" />
-                        <span>Edit Company</span>
-                      </Button>
-                    ) : (
-                      <>
+                    {/* Save / Cancel — visible only when Bank section is dirty */}
+                    {isBankDirty && (
+                      <div className="flex items-center justify-end gap-2 pt-2">
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
-                          onClick={handleCompanyCancel}
-                          disabled={isCompanySubmitting}
-                          className="h-8 gap-1.5"
+                          onClick={handleBankCancel}
+                          disabled={isSubmitting}
                         >
-                          <IconX className="size-3.5" />
-                          <span>Cancel</span>
+                          Cancel
                         </Button>
                         <Button
                           type="submit"
                           size="sm"
-                          disabled={isCompanySubmitting}
-                          className="h-8 gap-1.5"
+                          disabled={isSubmitting}
                         >
-                          {isCompanySubmitting ? (
-                            <IconLoader2 className="size-3.5 animate-spin" />
-                          ) : (
-                            <IconCheck className="size-3.5" />
-                          )}
-                          <span>Save Changes</span>
+                          {isSubmitting ? <IconLoader2 className="size-3.5 animate-spin mr-1.5" /> : null}
+                          Save
                         </Button>
-                      </>
+                      </div>
                     )}
                   </div>
                 </div>
+              )}
 
-                <div className="space-y-6">
-                  {isCompanyEditMode ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <Field className="md:col-span-2">
-                        <FieldLabel htmlFor="companyName" required>Company Name</FieldLabel>
-                        <Controller
-                          control={companyControl}
-                          name="name"
-                          render={({ field }) => (
-                            <Input {...field} id="companyName" error={!!companyErrors.name} placeholder="MettleByte Technologies" />
-                          )}
-                        />
-                        {companyErrors.name && <FieldError>{companyErrors.name.message}</FieldError>}
-                      </Field>
+              {/* ── Section: Beneficiary (Employee only) ── */}
+              {!isAdmin && (
+                <div className="flex flex-col md:flex-row items-start gap-8 py-8 border-b border-border/60">
+                  {/* Left */}
+                  <div className="w-full md:w-[280px] shrink-0">
+                    <h3 className="text-base font-semibold text-foreground">Beneficiary</h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Contact and verification info for the payout recipient.
+                    </p>
+                  </div>
 
+                  {/* Right */}
+                  <div className="flex-1 max-w-xl space-y-5">
+                    <Field>
+                      <FieldLabel htmlFor="beneficiaryName" required>Beneficiary name</FieldLabel>
+                      <Controller
+                        control={control}
+                        name="beneficiaryName"
+                        render={({ field }) => (
+                          <Input {...field} id="beneficiaryName" error={!!errors.beneficiaryName} placeholder="Jane Doe Sr" />
+                        )}
+                      />
+                      {errors.beneficiaryName && <FieldError>{errors.beneficiaryName.message}</FieldError>}
+                    </Field>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <Field>
-                        <FieldLabel htmlFor="companyEmail">Company Email ID</FieldLabel>
+                        <FieldLabel htmlFor="beneficiaryEmail">Beneficiary email</FieldLabel>
                         <Controller
-                          control={companyControl}
-                          name="email"
+                          control={control}
+                          name="beneficiaryEmail"
                           render={({ field }) => (
                             <Input
                               {...field}
-                              id="companyEmail"
+                              id="beneficiaryEmail"
                               value={field.value ?? ""}
-                              error={!!companyErrors.email}
-                              placeholder="contact@mettlebyte.com"
+                              error={!!errors.beneficiaryEmail}
+                              placeholder="jane@example.com"
                             />
                           )}
                         />
-                        {companyErrors.email && <FieldError>{companyErrors.email.message}</FieldError>}
+                        {errors.beneficiaryEmail && <FieldError>{errors.beneficiaryEmail.message}</FieldError>}
                       </Field>
-
                       <Field>
-                        <FieldLabel htmlFor="companyPhone">Company Phone Number</FieldLabel>
+                        <FieldLabel htmlFor="beneficiaryMobile">Beneficiary mobile</FieldLabel>
                         <Controller
-                          control={companyControl}
-                          name="phone"
+                          control={control}
+                          name="beneficiaryMobile"
                           render={({ field }) => (
                             <Input
                               {...field}
-                              id="companyPhone"
+                              id="beneficiaryMobile"
                               value={field.value ?? ""}
-                              error={!!companyErrors.phone}
-                              placeholder="+91 12345 67890"
+                              error={!!errors.beneficiaryMobile}
+                              placeholder="9876543210"
                             />
                           )}
                         />
-                        {companyErrors.phone && <FieldError>{companyErrors.phone.message}</FieldError>}
-                      </Field>
-
-                      <Field className="md:col-span-2">
-                        <FieldLabel htmlFor="companyAddress">Company Address</FieldLabel>
-                        <Controller
-                          control={companyControl}
-                          name="address"
-                          render={({ field }) => (
-                            <Input
-                              {...field}
-                              id="companyAddress"
-                              value={field.value ?? ""}
-                              error={!!companyErrors.address}
-                              placeholder="123 tech park, Bengaluru"
-                            />
-                          )}
-                        />
-                        {companyErrors.address && <FieldError>{companyErrors.address.message}</FieldError>}
+                        {errors.beneficiaryMobile && <FieldError>{errors.beneficiaryMobile.message}</FieldError>}
                       </Field>
                     </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-6 text-sm">
-                      <div className="flex flex-col gap-1 py-1 border-b border-border/20 md:col-span-2">
-                        <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Company Name</span>
-                        <span className="text-foreground font-normal">{company.name || "—"}</span>
+
+                    {/* Save / Cancel — visible only when Beneficiary section is dirty */}
+                    {isBeneficiaryDirty && (
+                      <div className="flex items-center justify-end gap-2 pt-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={handleBeneficiaryCancel}
+                          disabled={isSubmitting}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={isSubmitting}
+                        >
+                          {isSubmitting ? <IconLoader2 className="size-3.5 animate-spin mr-1.5" /> : null}
+                          Save
+                        </Button>
                       </div>
-                      <div className="flex flex-col gap-1 py-1 border-b border-border/20">
-                        <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Company Email ID</span>
-                        <span className="text-foreground font-normal">{company.email || "—"}</span>
-                      </div>
-                      <div className="flex flex-col gap-1 py-1 border-b border-border/20">
-                        <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Company Phone Number</span>
-                        <span className="text-foreground font-normal">{company.phone || "—"}</span>
-                      </div>
-                      <div className="flex flex-col gap-1 py-1 border-b border-border/20 md:col-span-2">
-                        <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Company Address</span>
-                        <span className="text-foreground font-normal">{company.address || "—"}</span>
-                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+            </div>
+          </form>
+        )}
+
+        {/* ── Section: Company (Admin only, separate form) ── */}
+        {activeTab === "profile" && profile && isAdmin && company && (
+          <form onSubmit={handleCompanySubmit(onCompanyFormSubmit)} noValidate>
+            <div>
+              <div className="flex flex-col md:flex-row items-start gap-8 py-8">
+                {/* Left */}
+                <div className="w-full md:w-[280px] shrink-0">
+                  <h3 className="text-base font-semibold text-foreground">Company</h3>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Manage your corporate information and contact details.
+                  </p>
+                </div>
+
+                {/* Right */}
+                <div className="flex-1 space-y-5">
+                  <Field>
+                    <FieldLabel htmlFor="companyName" required>Company name</FieldLabel>
+                    <Controller
+                      control={companyControl}
+                      name="name"
+                      render={({ field }) => (
+                        <Input {...field} id="companyName" error={!!companyErrors.name} placeholder="MettleByte Technologies" />
+                      )}
+                    />
+                    {companyErrors.name && <FieldError>{companyErrors.name.message}</FieldError>}
+                  </Field>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Field>
+                      <FieldLabel htmlFor="companyEmail">Company email</FieldLabel>
+                      <Controller
+                        control={companyControl}
+                        name="email"
+                        render={({ field }) => (
+                          <Input
+                            {...field}
+                            id="companyEmail"
+                            value={field.value ?? ""}
+                            error={!!companyErrors.email}
+                            placeholder="contact@company.com"
+                          />
+                        )}
+                      />
+                      {companyErrors.email && <FieldError>{companyErrors.email.message}</FieldError>}
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="companyPhone">Company phone</FieldLabel>
+                      <Controller
+                        control={companyControl}
+                        name="phone"
+                        render={({ field }) => (
+                          <Input
+                            {...field}
+                            id="companyPhone"
+                            value={field.value ?? ""}
+                            error={!!companyErrors.phone}
+                            placeholder="+91 12345 67890"
+                          />
+                        )}
+                      />
+                      {companyErrors.phone && <FieldError>{companyErrors.phone.message}</FieldError>}
+                    </Field>
+                  </div>
+                  <Field>
+                    <FieldLabel htmlFor="companyAddress">Company address</FieldLabel>
+                    <Controller
+                      control={companyControl}
+                      name="address"
+                      render={({ field }) => (
+                        <Input
+                          {...field}
+                          id="companyAddress"
+                          value={field.value ?? ""}
+                          error={!!companyErrors.address}
+                          placeholder="123 tech park, Bengaluru"
+                        />
+                      )}
+                    />
+                    {companyErrors.address && <FieldError>{companyErrors.address.message}</FieldError>}
+                  </Field>
+
+                  {/* Save / Cancel — visible only when Company section is dirty */}
+                  {isCompanyDirty && (
+                    <div className="flex items-center justify-end gap-2 pt-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleCompanyCancel}
+                        disabled={isCompanySubmitting}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={isCompanySubmitting}
+                      >
+                        {isCompanySubmitting ? <IconLoader2 className="size-3.5 animate-spin mr-1.5" /> : null}
+                        Save
+                      </Button>
                     </div>
                   )}
                 </div>
-              </form>
-            )}
-          </div>
+              </div>
+            </div>
+          </form>
         )}
 
         {/* Account Settings */}
