@@ -156,10 +156,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [sync])
 
-  const contextValue: AuthContextType = {
-    ...state,
-    refreshProfile: fetchProfile,
-  }
+  const contextValue = React.useMemo<AuthContextType>(
+    () => ({
+      ...state,
+      refreshProfile: fetchProfile,
+    }),
+    [state, fetchProfile]
+  )
 
   return React.createElement(AuthContext.Provider, { value: contextValue }, children)
 }

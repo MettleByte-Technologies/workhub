@@ -13,6 +13,7 @@ import {
 
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
+import { taskPriorityMap, taskStatusMap } from "@/lib/badge-maps"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -65,18 +66,17 @@ function TruncatedText({
 
   const checkTruncation = React.useCallback(() => {
     const el = ref.current
-    if (el) {
-      const hasOverflow =
-        el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight
-      setIsTruncated(hasOverflow)
-    }
+    if (!el) return
+    const hasOverflow =
+      el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight
+    setIsTruncated((prev) => (prev === hasOverflow ? prev : hasOverflow))
   }, [])
 
   React.useEffect(() => {
-    checkTruncation()
     const el = ref.current
     if (!el) return
 
+    checkTruncation()
     const observer = new ResizeObserver(() => {
       checkTruncation()
     })
@@ -93,22 +93,6 @@ function TruncatedText({
       }
     : undefined
 
-  if (!isTruncated) {
-    return (
-      <span
-        ref={ref}
-        className={className}
-        onMouseEnter={checkTruncation}
-        onClick={onClick}
-        onKeyDown={handleKeyDown}
-        role={onClick ? "button" : undefined}
-        tabIndex={onClick ? 0 : undefined}
-      >
-        {text}
-      </span>
-    )
-  }
-
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -124,70 +108,30 @@ function TruncatedText({
           {text}
         </span>
       </TooltipTrigger>
-      <TooltipContent side="top" className="max-w-xs break-words">
-        <p>{text}</p>
-      </TooltipContent>
+      {isTruncated ? (
+        <TooltipContent side="top" className="max-w-xs break-words">
+          <p>{text}</p>
+        </TooltipContent>
+      ) : null}
     </Tooltip>
   )
 }
 
 // --- Badge Configs ---
 
-const priorityConfig: Record<
-  ProjectTask["priority"],
-  { label: string; className: string }
-> = {
-  urgent: {
-    label: "Urgent",
-    className:
-      "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800",
-  },
-  high: {
-    label: "High",
-    className:
-      "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800",
-  },
-  medium: {
-    label: "Medium",
-    className:
-      "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800",
-  },
-  low: {
-    label: "Low",
-    className:
-      "bg-zinc-50 text-zinc-600 border-zinc-200 dark:bg-zinc-800/50 dark:text-zinc-400 dark:border-zinc-700",
-  },
+const priorityConfig: Record<ProjectTask["priority"], string> = {
+  urgent: "Urgent",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
 }
 
-const statusConfig: Record<
-  ProjectTask["status"],
-  { label: string; className: string }
-> = {
-  todo: {
-    label: "To Do",
-    className:
-      "bg-zinc-50 text-zinc-600 border-zinc-200 dark:bg-zinc-800/50 dark:text-zinc-400 dark:border-zinc-700",
-  },
-  in_progress: {
-    label: "In Progress",
-    className:
-      "bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300",
-  },
-  in_review: {
-    label: "In Review",
-    className:
-      "bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300",
-  },
-  done: {
-    label: "Done",
-    className:
-      "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300",
-  },
-  blocked: {
-    label: "Blocked",
-    className:
-      "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300",
-  },
+const statusConfig: Record<ProjectTask["status"], string> = {
+  todo: "To Do",
+  in_progress: "In Progress",
+  in_review: "In Review",
+  done: "Done",
+  blocked: "Blocked",
 }
 
 export function TaskTable({
@@ -294,13 +238,14 @@ export function TaskTable({
           <DataTableColumnHeader column={column} title="Priority" />
         ),
         cell: ({ row }) => {
-          const priority = priorityConfig[row.original.priority]
+          const priorityVal = row.original.priority
+          const priorityLabel = priorityConfig[priorityVal]
           return (
             <Badge
-              variant="outline"
-              className={`text-xs font-medium ${priority.className}`}
+              variant={taskPriorityMap[priorityVal]}
+              className="text-xs font-medium"
             >
-              {priority.label}
+              {priorityLabel}
             </Badge>
           )
         },
@@ -350,8 +295,8 @@ export function TaskTable({
             >
               <SelectTrigger className="h-8 w-28 text-xs bg-background">
                 <SelectValue>
-                  <Badge className={`text-xs ${statusConfig[task.status].className}`}>
-                    {statusConfig[task.status].label}
+                  <Badge variant={taskStatusMap[task.status]} className="text-xs">
+                    {statusConfig[task.status]}
                   </Badge>
                 </SelectValue>
               </SelectTrigger>

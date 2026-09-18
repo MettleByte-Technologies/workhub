@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useLocation, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import axios from "axios"
 import {
@@ -33,11 +34,11 @@ import { Input } from "@/components/ui/input"
 import { useAuth } from "@/hooks/use-auth"
 import { useEmployees } from "@/features/employees/hooks/use-employees"
 import { TaskTable } from "@/components/task-table"
+import { TaskKanban } from "@/components/task-kanban"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { TaskFormDrawer } from "@/components/task-form-drawer"
 import { BulkActionBar } from "@/components/bulk-action-bar"
-import {
-  type ProjectTask,
-} from "@/lib/tasks"
+import { type PaginationState, type SortingState, type RowSelectionState } from "@tanstack/react-table"
 import {
   useTasks,
   useDeleteTask,
@@ -46,8 +47,7 @@ import {
   useBulkDeleteTasks,
 } from "@/features/tasks/hooks/use-tasks"
 import { useDebounce } from "@/hooks/use-debounce"
-import { type PaginationState, type SortingState, type RowSelectionState } from "@tanstack/react-table"
-
+import { type ProjectTask } from "@/lib/tasks"
 const getErrorMessage = (error: unknown, fallback: string): string => {
   if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
     return error.response.data.error.message
@@ -61,6 +61,10 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
 export default function TasksPage() {
   const auth = useAuth()
   const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
+
+  const location = useLocation()
+  const navigate = useNavigate()
+  const currentView = location.pathname.endsWith("/board") ? "kanban" : "list"
 
   // Backend Filters State
   const [statusFilter, setStatusFilter] = React.useState("all")
@@ -311,22 +315,56 @@ export default function TasksPage() {
             <span className="animate-pulse">Loading tasks...</span>
           </div>
         ) : (
-            <div className={isTasksFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
-              <TaskTable
-                data={tasks}
-                totalCount={totalCount}
-                pagination={pagination}
-                onPaginationChange={setPagination}
-                sorting={sorting}
-                onSortingChange={setSorting}
-                rowSelection={rowSelection}
-                onRowSelectionChange={setRowSelection}
-                isAdmin={isAdmin}
-                onEdit={handleOpenEdit}
-                onDelete={(task) => setTaskToDelete(task.id)}
-                onStatusChange={handleStatusChange}
-              />
+          <Tabs 
+            value={currentView} 
+            onValueChange={(val) => {
+              if (val === "kanban") {
+                navigate("/tasks/board")
+              } else {
+                navigate("/tasks")
+              }
+            }}
+            className="w-full flex flex-col h-full"
+          >
+            <div className="flex justify-between items-center mb-4">
+              <TabsList>
+                <TabsTrigger value="list">List</TabsTrigger>
+                <TabsTrigger value="kanban">Kanban</TabsTrigger>
+              </TabsList>
             </div>
+            {currentView === "list" ? (
+              <TabsContent value="list" className="mt-0 focus-visible:outline-none flex-1">
+                <div className={isTasksFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+                  <TaskTable
+                    data={tasks}
+                    totalCount={totalCount}
+                    pagination={pagination}
+                    onPaginationChange={setPagination}
+                    sorting={sorting}
+                    onSortingChange={setSorting}
+                    rowSelection={rowSelection}
+                    onRowSelectionChange={setRowSelection}
+                    isAdmin={isAdmin}
+                    onEdit={handleOpenEdit}
+                    onDelete={(task) => setTaskToDelete(task.id)}
+                    onStatusChange={handleStatusChange}
+                  />
+                </div>
+              </TabsContent>
+            ) : (
+              <TabsContent value="kanban" className="mt-0 focus-visible:outline-none flex-1">
+                <div className={isTasksFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+                  <TaskKanban
+                    data={tasks}
+                    isAdmin={isAdmin}
+                    onEdit={handleOpenEdit}
+                    onDelete={(task) => setTaskToDelete(task.id)}
+                    onStatusChange={handleStatusChange}
+                  />
+                </div>
+              </TabsContent>
+            )}
+          </Tabs>
         )}
       </div>
 

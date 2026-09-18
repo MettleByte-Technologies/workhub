@@ -11,7 +11,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
 } from "@/components/ui/sidebar"
 import {
   IconBeach,
@@ -75,7 +74,7 @@ export function AppSidebar({
   const avatarUrl = profile?.photoUrl || ""
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -103,7 +102,6 @@ export function AppSidebar({
           }}
         />
       </SidebarFooter>
-      <SidebarRail />
     </Sidebar>
   )
 }

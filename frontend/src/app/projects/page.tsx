@@ -11,6 +11,7 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { projectStatusMap } from "@/lib/badge-maps"
 import {
   Card,
   CardHeader,
@@ -59,20 +60,14 @@ import { ProjectFormDrawer } from "@/components/project-form-drawer"
 import { getErrorMessage } from "@/lib/utils"
 
 function getStatusBadge(status: Project["status"]) {
-  switch (status) {
-    case "planned":
-      return <Badge variant="secondary">Planned</Badge>
-    case "in_progress":
-      return <Badge className="bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300">In Progress</Badge>
-    case "completed":
-      return <Badge className="bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300">Completed</Badge>
-    case "on_hold":
-      return <Badge className="bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300">On Hold</Badge>
-    case "cancelled":
-      return <Badge variant="destructive">Cancelled</Badge>
-    default:
-      return <Badge variant="outline">{status}</Badge>
+  const labels: Record<Project["status"], string> = {
+    planned: "Planned",
+    in_progress: "In Progress",
+    completed: "Completed",
+    on_hold: "On Hold",
+    cancelled: "Cancelled",
   }
+  return <Badge variant={projectStatusMap[status]}>{labels[status] || status}</Badge>
 }
 
 export default function ProjectsPage() {

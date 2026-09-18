@@ -5,6 +5,7 @@
 
 import apiClient, { refreshAccessToken } from "./api-client"
 import { storeAuthData, clearAuthData, getStoredUser } from "./auth-storage"
+import { queryClient } from "./query-client"
 import { authResponseSchema, companyResponseSchema, userProfileResponseSchema } from "@/features/auth/auth.schema"
 import type { LoginRequest, AdminSignupRequest, AuthUser, ChangePasswordRequest, UpdateCompanyRequest, UserProfileResponse } from "@/features/auth/auth.schema"
 
@@ -120,6 +121,7 @@ export async function logout(): Promise<void> {
     await apiClient.post("/auth/logout")
   } finally {
     clearAuthData()
+    queryClient.clear()
     window.dispatchEvent(new Event("workhub:logout"))
   }
 }

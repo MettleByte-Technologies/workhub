@@ -5,6 +5,7 @@ import {
   IconLoader,
 } from "@tabler/icons-react"
 import { toast } from "sonner"
+import { useLocation, useNavigate } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -31,6 +32,8 @@ import {
 } from "@/components/ui/dialog"
 import { useAuth } from "@/hooks/use-auth"
 import { TaskTable } from "@/components/task-table"
+import { TaskKanban } from "@/components/task-kanban"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { TaskFormDrawer } from "@/components/task-form-drawer"
 import { BulkActionBar } from "@/components/bulk-action-bar"
 import { type PaginationState, type SortingState, type RowSelectionState } from "@tanstack/react-table"
@@ -55,6 +58,10 @@ interface ProjectTasksTabProps {
 export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
   const auth = useAuth()
   const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
+
+  const location = useLocation()
+  const navigate = useNavigate()
+  const currentView = location.pathname.endsWith("/board") ? "kanban" : "list"
 
   // Drawer States
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false)
@@ -203,20 +210,24 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
             <span>Loading tasks...</span>
           </div>
         ) : (
-          <TaskTable
-            data={tasks}
-            totalCount={totalCount}
-            pagination={pagination}
-            onPaginationChange={setPagination}
-            sorting={sorting}
-            onSortingChange={setSorting}
-            rowSelection={rowSelection}
-            onRowSelectionChange={setRowSelection}
-            isAdmin={isAdmin}
-            onEdit={handleOpenEdit}
-            onDelete={(task) => setTaskToDelete(task.id)}
-            onStatusChange={handleStatusChange}
-            toolbarRight={
+          <Tabs 
+            value={currentView}
+            onValueChange={(val) => {
+              const basePath = `/projects/${projectId}/tasks`
+              if (val === "kanban") {
+                navigate(`${basePath}/board`)
+              } else {
+                navigate(basePath)
+              }
+            }}
+            className="w-full"
+          >
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+              <TabsList>
+                <TabsTrigger value="list">List</TabsTrigger>
+                <TabsTrigger value="kanban">Kanban</TabsTrigger>
+              </TabsList>
+
               <div className="flex flex-wrap items-center gap-2">
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
                   <SelectTrigger id="task-status-filter" className="w-36 bg-background">
@@ -259,8 +270,39 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
                   </Button>
                 )}
               </div>
-            }
-          />
+            </div>
+
+            <TabsContent value="list" className="mt-0 focus-visible:outline-none">
+              {currentView === "list" && (
+                <TaskTable
+                  data={tasks}
+                  totalCount={totalCount}
+                  pagination={pagination}
+                  onPaginationChange={setPagination}
+                  sorting={sorting}
+                  onSortingChange={setSorting}
+                  rowSelection={rowSelection}
+                  onRowSelectionChange={setRowSelection}
+                  isAdmin={isAdmin}
+                  onEdit={handleOpenEdit}
+                  onDelete={(task) => setTaskToDelete(task.id)}
+                  onStatusChange={handleStatusChange}
+                />
+              )}
+            </TabsContent>
+            
+            <TabsContent value="kanban" className="mt-0 focus-visible:outline-none">
+              {currentView === "kanban" && (
+                <TaskKanban
+                  data={tasks}
+                  isAdmin={isAdmin}
+                  onEdit={handleOpenEdit}
+                  onDelete={(task) => setTaskToDelete(task.id)}
+                  onStatusChange={handleStatusChange}
+                />
+              )}
+            </TabsContent>
+          </Tabs>
         )}
       </div>
 

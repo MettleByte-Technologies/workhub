@@ -6,7 +6,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { Link } from "react-router-dom"
+import { Link, useLocation, matchPath } from "react-router-dom"
 import { useAuth } from "@/hooks/use-auth"
 import { getAttendanceStatus, checkIn, checkOut, type AttendanceStatus, type CheckOutResult } from "@/lib/attendance"
 import { WorkLogModal } from "@/components/work-log-modal"
@@ -35,6 +35,7 @@ export function NavMain({
   setActiveTab?: (tab: string) => void
 }) {
   const auth = useAuth()
+  const location = useLocation()
   const [attendance, setAttendance] = React.useState<AttendanceStatus | null>(null)
   const [loading, setLoading] = React.useState(false)
   const [isModalOpen, setIsModalOpen] = React.useState(false)
@@ -136,20 +137,25 @@ export function NavMain({
           </SidebarMenu>
         )}
         <SidebarMenu>
-          {items.map((item) => (
-            <SidebarMenuItem key={item.title}>
-              <SidebarMenuButton
-                tooltip={item.title}
-                isActive={activeTab === item.title}
-                asChild
-              >
-                <Link to={item.url}>
-                  {item.icon}
-                  <span>{item.title}</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
+          {items.map((item) => {
+            // Check if the current URL matches the item's URL or any sub-route of it
+            const isActive = !!matchPath({ path: item.url, end: false }, location.pathname)
+
+            return (
+              <SidebarMenuItem key={item.title}>
+                <SidebarMenuButton
+                  tooltip={item.title}
+                  isActive={isActive}
+                  asChild
+                >
+                  <Link to={item.url}>
+                    {item.icon}
+                    <span>{item.title}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )
+          })}
         </SidebarMenu>
       </SidebarGroupContent>
 

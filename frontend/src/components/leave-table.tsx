@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-table"
 
 import { Badge } from "@/components/ui/badge"
+import { leaveStatusMap } from "@/lib/badge-maps"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -191,7 +192,7 @@ export function LeaveTable({
           const status = row.original.status
           if (status === "approved") {
             return (
-              <Badge variant="outline" className="px-1.5 text-green-700 bg-green-50 dark:text-green-400 dark:bg-green-950/20 border-green-200">
+              <Badge variant={leaveStatusMap[status]} className="px-1.5">
                 <IconCircleCheckFilled className="size-3.5 mr-1" />
                 Approved
               </Badge>
@@ -199,14 +200,14 @@ export function LeaveTable({
           }
           if (status === "rejected") {
             return (
-              <Badge variant="outline" className="px-1.5 text-destructive bg-destructive/5 border-destructive/20">
+              <Badge variant={leaveStatusMap[status]} className="px-1.5">
                 <IconCircleXFilled className="size-3.5 mr-1" />
                 Rejected
               </Badge>
             )
           }
           return (
-            <Badge variant="outline" className="px-1.5 text-amber-700 bg-amber-50 dark:text-amber-400 dark:bg-amber-950/20 border-amber-200">
+            <Badge variant={leaveStatusMap[status]} className="px-1.5">
               <IconLoader className="size-3.5 mr-1" />
               Pending
             </Badge>

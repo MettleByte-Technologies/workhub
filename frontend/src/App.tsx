@@ -123,6 +123,7 @@ const router = createBrowserRouter([
           { path: "projects/:id", element: <ProjectDetailsPage /> },
           { path: "projects/:id/*", element: <ProjectDetailsPage /> },
           { path: "tasks", element: <TasksPage /> },
+          { path: "tasks/board", element: <TasksPage /> },
           { path: "work-logs", element: <WorkLogsPage /> },
           { path: "leave", element: <LeavesPage /> },
           { path: "leave/*", element: <LeavesPage /> },

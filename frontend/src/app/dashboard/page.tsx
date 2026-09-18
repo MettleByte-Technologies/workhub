@@ -25,13 +25,9 @@ export function UnderConstruction({ title }: { title: string }) {
 export default function DashboardPage() {
   const location = useLocation()
   const currentPath = location.pathname
-  const activeTab = currentPath.startsWith("/projects")
-    ? "Projects"
-    : currentPath.startsWith("/settings")
-    ? "Settings"
-    : currentPath.startsWith("/leave") || currentPath.startsWith("/leaves")
-    ? "Leaves"
-    : pathToTitle[currentPath] || "Dashboard"
+  const segments = currentPath.split("/").filter(Boolean)
+  const basePath = segments.length > 0 ? `/${segments[0]}` : "/"
+  const activeTab = pathToTitle[basePath] || pathToTitle[currentPath] || "Dashboard"
 
   return (
     <SidebarProvider
