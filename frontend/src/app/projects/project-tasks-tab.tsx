@@ -185,7 +185,7 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 min-w-0 w-full">
       <div className="flex items-center justify-between">
         <div className="flex flex-col gap-0.5">
           <h3 className="text-lg font-semibold text-foreground">
@@ -203,7 +203,7 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
 
       <Separator />
 
-      <div>
+      <div className="min-w-0 w-full">
         {isLoading ? (
           <div className="flex h-36 items-center justify-center text-muted-foreground gap-2">
             <IconLoader className="size-5 animate-spin" />
@@ -220,7 +220,7 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
                 navigate(basePath)
               }
             }}
-            className="w-full"
+            className="w-full min-w-0"
           >
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
               <TabsList>
@@ -291,7 +291,7 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
               )}
             </TabsContent>
             
-            <TabsContent value="kanban" className="mt-0 focus-visible:outline-none">
+            <TabsContent value="kanban" className="mt-0 focus-visible:outline-none min-w-0 max-w-full">
               {currentView === "kanban" && (
                 <TaskKanban
                   data={tasks}

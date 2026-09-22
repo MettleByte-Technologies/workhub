@@ -8,6 +8,8 @@ export interface DbProjectWorkLog {
   last_name: string;
   email: string;
   avatar_url: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
   hours: string | number;
   project_summary: string;
   total_count: string;
@@ -89,6 +91,8 @@ export class ProjectMapper {
       lastName: row.last_name,
       email: row.email,
       avatarUrl: row.avatar_url || null,
+      startTime: row.start_time || null,
+      endTime: row.end_time || null,
       workedHours: typeof row.hours === 'string' ? parseFloat(row.hours) : row.hours,
       projectSummary: row.project_summary,
     };

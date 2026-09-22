@@ -55,10 +55,13 @@ interface ValidationErrors {
   }
 }
 
-const DEFAULT_PROJECTS: { id: string; name: string }[] = [
-  { id: "workhub", name: "WorkHub" },
-  { id: "assistra", name: "Assistra" },
-]
+const formatTimeToHHMM = (dateInput: string | Date): string => {
+  const d = typeof dateInput === "string" ? new Date(dateInput) : dateInput
+  if (isNaN(d.getTime())) return ""
+  const h = String(d.getHours()).padStart(2, "0")
+  const m = String(d.getMinutes()).padStart(2, "0")
+  return `${h}:${m}`
+}
 
 export function WorkLogModal({
   open,
@@ -78,19 +81,18 @@ export function WorkLogModal({
 
   // --- React Query Hooks ---
   const isCreateMode = open && mode === "create"
-  const { data: myProjectsData, error: myProjectsError } = useMyProjects({ enabled: isCreateMode })
-  const myProjects = React.useMemo(() => {
-    if (myProjectsData && myProjectsData.length > 0) {
-      return myProjectsData
-    }
-    return DEFAULT_PROJECTS
-  }, [myProjectsData])
+  const {
+    data: myProjectsData,
+    isLoading: isProjectsLoading,
+    error: myProjectsError,
+  } = useMyProjects({ enabled: isCreateMode })
 
   const isEditOrViewMode = open && (mode === "edit" || mode === "view") && !!workLogId
   const { data: workLogDetails, isLoading: isDetailsLoading, error: detailsError } = useWorkLogDetails(
     isEditOrViewMode ? workLogId : null
   )
-  const isLoadingDetails = (mode === "edit" || mode === "view") && isDetailsLoading
+  const isLoadingData =
+    (isEditOrViewMode && isDetailsLoading) || (isCreateMode && isProjectsLoading)
 
   const createWorkLogMutation = useCreateWorkLog()
   const updateWorkLogMutation = useUpdateWorkLog()
@@ -117,16 +119,13 @@ export function WorkLogModal({
       const day = String(d.getDate()).padStart(2, "0")
       setDateVal(`${year}-${month}-${day}`)
 
-      const entryTime = new Date(checkoutResult.entryTime)
-      setEntryTimeVal(entryTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }))
-
-      const exitTime = new Date(checkoutResult.exitTime)
-      setExitTimeVal(exitTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }))
+      setEntryTimeVal(formatTimeToHHMM(checkoutResult.entryTime))
+      setExitTimeVal(formatTimeToHHMM(checkoutResult.exitTime))
 
       const targetProjects =
         checkoutResult.projects && checkoutResult.projects.length > 0
           ? checkoutResult.projects.map((p) => ({ id: p.projectId, name: p.projectName }))
-          : DEFAULT_PROJECTS
+          : []
 
       setProjectRows(
         targetProjects.map((p) => ({
@@ -143,7 +142,7 @@ export function WorkLogModal({
 
   // --- Reset Forms for Create Mode ---
   React.useEffect(() => {
-    if (open && mode === "create") {
+    if (open && mode === "create" && !isProjectsLoading) {
       setErrors({})
       const today = new Date()
       const year = today.getFullYear()
@@ -155,7 +154,7 @@ export function WorkLogModal({
       setBreakMinutes(60)
       setOverallSummary("")
 
-      const sourceProjects = myProjects && myProjects.length > 0 ? myProjects : DEFAULT_PROJECTS
+      const sourceProjects = myProjectsData || []
       setProjectRows(
         sourceProjects.map((p) => ({
           projectId: p.id,
@@ -167,7 +166,7 @@ export function WorkLogModal({
         }))
       )
     }
-  }, [open, mode, myProjects])
+  }, [open, mode, myProjectsData, isProjectsLoading])
 
   // --- Reset Forms for Edit / View Mode ---
   React.useEffect(() => {
@@ -176,19 +175,8 @@ export function WorkLogModal({
       const logD = new Date(workLogDetails.logDate).toISOString().split("T")[0]
       setDateVal(logD)
 
-      const entryT = new Date(workLogDetails.entryTime).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
-      setEntryTimeVal(entryT)
-
-      const exitT = new Date(workLogDetails.exitTime).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
-      setExitTimeVal(exitT)
+      setEntryTimeVal(formatTimeToHHMM(workLogDetails.entryTime))
+      setExitTimeVal(formatTimeToHHMM(workLogDetails.exitTime))
 
       setBreakMinutes(workLogDetails.breakMinutes)
 
@@ -485,10 +473,10 @@ export function WorkLogModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-card border border-[#e5e5e5] dark:border-border rounded-xl">
-        {isLoadingDetails ? (
+        {isLoadingData ? (
           <div className="flex h-48 items-center justify-center text-muted-foreground gap-2">
             <IconLoader className="size-5 animate-spin" />
-            <span>Loading log details...</span>
+            <span>Loading details...</span>
           </div>
         ) : (
           <form onSubmit={handleSubmitLog} noValidate className="flex flex-col h-full overflow-hidden">
@@ -611,21 +599,23 @@ export function WorkLogModal({
               {/* ZONE 2: Project Breakdown Section */}
               <div className="flex flex-col gap-3">
                 {/* Heading + Progress Indicator */}
-                <div className="flex items-center justify-between pt-1">
-                  <h3 className="text-sm font-semibold text-foreground tracking-tight">
-                    Project Breakdown
-                  </h3>
-                  <span className="text-xs text-muted-foreground">
-                    <strong className="font-semibold text-foreground">
-                      {loggedProjectHours.toFixed(1)}
-                    </strong>{" "}
-                    of{" "}
-                    <strong className="font-semibold text-foreground">
-                      {workedHoursDisplay.toFixed(1)} hrs
-                    </strong>{" "}
-                    logged
-                  </span>
-                </div>
+                {projectRows.length > 0 && (
+                  <div className="flex items-center justify-between pt-1">
+                    <h3 className="text-sm font-semibold text-foreground tracking-tight">
+                      Project Breakdown
+                    </h3>
+                    <span className="text-xs text-muted-foreground">
+                      <strong className="font-semibold text-foreground">
+                        {loggedProjectHours.toFixed(1)}
+                      </strong>{" "}
+                      of{" "}
+                      <strong className="font-semibold text-foreground">
+                        {workedHoursDisplay.toFixed(1)} hrs
+                      </strong>{" "}
+                      logged
+                    </span>
+                  </div>
+                )}
 
                 {/* Project Cards List */}
                 {projectRows.length > 0 ? (
@@ -731,7 +721,7 @@ export function WorkLogModal({
                   </div>
                 ) : (
                   /* Fallback Overall Summary Card if no projects assigned */
-                  <div className="border border-border rounded-xl bg-white dark:bg-card p-4 sm:p-5 flex flex-col gap-3 shadow-2xs">
+                  <div className="flex flex-col gap-3">
                     <div className="flex flex-col gap-1.5">
                       <label className="text-sm font-medium text-foreground">
                         Work Summary

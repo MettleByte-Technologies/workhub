@@ -115,7 +115,7 @@ export function TaskKanban({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex w-full gap-4 overflow-x-auto pb-4">
+      <div className="flex w-full gap-4 overflow-x-auto pb-4 min-w-0 max-w-full">
         {statusColumns.map((col) => (
           <KanbanColumn
             key={col.id}
@@ -171,7 +171,7 @@ function KanbanColumn({
   })
 
   return (
-    <div className="flex flex-col gap-3 min-w-[280px] max-w-[280px] rounded-xl bg-background shadow-sm border p-3 h-full">
+    <div className="flex flex-col gap-3 w-[280px] min-w-[280px] max-w-[280px] shrink-0 rounded-xl bg-background shadow-sm border p-3 h-full">
       <div className="flex items-center gap-2 mb-2 px-1">
         <span className={cn("font-semibold text-sm flex items-center gap-1.5", statusColorMap[id])}>
           <span className="inline-block size-1.5 rounded-full bg-current opacity-70" />

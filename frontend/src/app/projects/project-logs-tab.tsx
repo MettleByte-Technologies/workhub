@@ -1,5 +1,5 @@
 import * as React from "react"
-import { IconLoader, IconCalendar } from "@tabler/icons-react"
+import { IconLoader, IconCalendar, IconDownload } from "@tabler/icons-react"
 import { toast } from "sonner"
 import type { DateRange } from "react-day-picker"
 import type { RowSelectionState } from "@tanstack/react-table"
@@ -30,13 +30,15 @@ import { useAuth } from "@/hooks/use-auth"
 import { useProjectWorkLogs } from "@/features/projects/hooks/use-projects"
 import { useEmployees } from "@/features/employees/hooks/use-employees"
 import { useBulkUpdateWorkLogs, useBulkDeleteWorkLogs } from "@/features/work-logs/hooks/use-work-logs"
+import { exportProjectWorkLogs } from "@/lib/projects"
 import { getErrorMessage } from "@/lib/utils"
 
 interface ProjectLogsTabProps {
   projectId: string
+  projectName?: string
 }
 
-export function ProjectLogsTab({ projectId }: ProjectLogsTabProps) {
+export function ProjectLogsTab({ projectId, projectName }: ProjectLogsTabProps) {
   const auth = useAuth()
   const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
 
@@ -149,15 +151,71 @@ export function ProjectLogsTab({ projectId }: ProjectLogsTabProps) {
     }
   }
 
+  const [isExporting, setIsExporting] = React.useState(false)
+
+  const handleExportLogs = async () => {
+    try {
+      setIsExporting(true)
+      const { blob, filename } = await exportProjectWorkLogs(projectId, {
+        employeeId: selectedEmployeeId === "all" ? null : selectedEmployeeId,
+        fromDate: fromDate || null,
+        toDate: toDate || null,
+      })
+
+      const sanitizedProjectName = (projectName || "project")
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, "_")
+        .replace(/[^a-z0-9_-]/g, "")
+        .replace(/_+/g, "_")
+      const exportDate = new Date().toISOString().slice(0, 10)
+      const defaultFilename = `${sanitizedProjectName}_timesheet_${exportDate}.xlsx`
+
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = url
+      link.setAttribute("download", filename || defaultFilename)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+      toast.success("Work logs exported successfully!")
+    } catch (error) {
+      console.error("Failed to export work logs:", error)
+      toast.error(getErrorMessage(error, "Failed to export work logs"))
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
+  const logCount = workLogsData?.total ?? projectLogs.length
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-0.5">
           <h3 className="text-lg font-semibold text-foreground">Project Work Logs</h3>
           <p className="text-xs text-muted-foreground">
             Track employee work submissions and hours logged against this project.
           </p>
         </div>
+
+        {isAdmin && logCount > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportLogs}
+            disabled={isExporting}
+            className="h-9 gap-1.5 self-start sm:self-auto cursor-pointer"
+          >
+            {isExporting ? (
+              <IconLoader className="size-4 animate-spin" />
+            ) : (
+              <IconDownload className="size-4" />
+            )}
+            <span>Export</span>
+          </Button>
+        )}
       </div>
 
       <Separator />
