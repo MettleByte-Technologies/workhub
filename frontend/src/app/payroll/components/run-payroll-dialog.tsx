@@ -1,5 +1,4 @@
 import * as React from "react"
-import { useForm, Controller } from "react-hook-form"
 import { toast } from "sonner"
 import {
   
@@ -14,12 +13,6 @@ import {
   IconChecks,
   IconSend,
 } from "@tabler/icons-react"
-import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-  type ColumnDef,
-} from "@tanstack/react-table"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -40,12 +33,6 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs"
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -57,7 +44,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -74,7 +60,6 @@ import {
   downloadSelectedPayrollSlips,
 } from "@/lib/finance"
 
-import { useNavigate, useLocation } from "react-router-dom"
 import {
   
   
@@ -91,10 +76,6 @@ import {
 
   type PayrollReportResponse,
 } from "@/lib/finance"
-import {
-  upsertBankConfigSchema,
-  salaryComponentSchema,
-} from "@/features/finance/finance.schema"
 
 // ------------------------------------------------------------------
 export interface RunPayrollDialogProps {
@@ -141,7 +122,8 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
       document.body.removeChild(a)
       window.URL.revokeObjectURL(url)
       toast.success("Excel downloaded successfully!")
-    } catch (err: any) {
+    } catch (error) {
+      const err = error as Error & { response?: { data?: { message?: string } } };
       console.error(err)
       toast.error("Failed to download Excel file.")
     } finally {
@@ -162,7 +144,8 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
     document.body.removeChild(a)
     window.URL.revokeObjectURL(url)
     toast.success("Salary slips ZIP downloaded successfully!")
-  } catch (err: any) {
+  } catch (error) {
+      const err = error as Error & { response?: { data?: { message?: string } } };
     console.error(err)
     toast.error(err?.response?.data?.message || "Failed to download salary slips.")
   } finally {
@@ -177,7 +160,8 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
       toast.success(
         "Salary slips batch generation and dispatch initiated successfully in the background!"
       )
-    } catch (err: any) {
+    } catch (error) {
+      const err = error as Error & { response?: { data?: { message?: string } } };
       console.error(err)
       toast.error(err?.response?.data?.message || "Failed to initiate sending salary slips.")
     } finally {
@@ -224,7 +208,8 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
       document.body.removeChild(a)
       window.URL.revokeObjectURL(url)
       toast.success("Selected salary slips downloaded successfully!")
-    } catch (err: any) {
+    } catch (error) {
+      const err = error as Error & { response?: { data?: { message?: string } } };
       console.error(err)
       toast.error(err?.response?.data?.message || "Failed to download selected salary slips.")
     } finally {
@@ -242,7 +227,8 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
     try {
       await sendSelectedPayrollSlips(selectedYear, selectedMonth, selectedEmployeeIds)
       toast.success("Selected payslips are being generated and emailed in the background.")
-    } catch (err: any) {
+    } catch (error) {
+      const err = error as Error & { response?: { data?: { message?: string } } };
       console.error(err)
       toast.error(err?.response?.data?.message || "Failed to send selected payslips.")
     } finally {
@@ -255,7 +241,8 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
     try {
       await savePayrollSlips(selectedYear, selectedMonth)
       toast.success("Salary slips batch generation and save process initiated successfully in the background!")
-    } catch (err: any) {
+    } catch (error) {
+      const err = error as Error & { response?: { data?: { message?: string } } };
       console.error(err)
       toast.error(err?.response?.data?.message || "Failed to initiate saving salary slips.")
     } finally {
@@ -272,7 +259,8 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
     try {
       await saveSelectedPayrollSlips(selectedYear, selectedMonth, selectedEmployeeIds)
       toast.success("Selected payslips are being generated and saved in the background.")
-    } catch (err: any) {
+    } catch (error) {
+      const err = error as Error & { response?: { data?: { message?: string } } };
       console.error(err)
       toast.error(err?.response?.data?.message || "Failed to initiate saving selected salary slips.")
     } finally {
@@ -369,7 +357,8 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
                     const data = await getPayrollReport(selectedYear, selectedMonth)
                     setReportData(data)
                     setRunStep(2)
-                  } catch (err: any) {
+                  } catch (error) {
+      const err = error as Error & { response?: { data?: { message?: string } } };
                     console.error(err)
                     setReportError(
                       err.response?.data?.message || err.message || "Failed to generate payroll report."

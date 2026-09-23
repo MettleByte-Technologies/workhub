@@ -69,11 +69,6 @@ import {
   FieldSet,
   FieldDescription,
 } from "@/components/ui/field"
-import {
-  // ... existing imports
-  downloadPayrollSlips,
-  downloadSelectedPayrollSlips,
-} from "@/lib/finance"
 
 import { RunPayrollDialog } from "./components/run-payroll-dialog"
 import { useNavigate, useLocation } from "react-router-dom"
@@ -91,9 +86,11 @@ import {
   type SalaryComponent,
   
 } from "@/lib/finance"
+import { z } from "zod";
 import {
   upsertBankConfigSchema,
   salaryComponentSchema,
+  type UpsertBankConfigInput,
 } from "@/features/finance/finance.schema"
 
 // ------------------------------------------------------------------
@@ -277,10 +274,10 @@ export default function PayrollPage() {
 
   // --- Bank Config View/Edit States ---
   const [isBankEditMode, setIsBankEditMode] = React.useState(false)
-  const [loadedBankConfig, setLoadedBankConfig] = React.useState<any | null>(null)
+  const [loadedBankConfig, setLoadedBankConfig] = React.useState<UpsertBankConfigInput | null>(null)
 
   // --- Forms setup ---
-  const bankForm = useForm<any>({
+  const bankForm = useForm<z.input<typeof upsertBankConfigSchema>>({
     resolver: zodResolver(upsertBankConfigSchema),
     defaultValues: {
       debitAccountNumber: "",
@@ -289,7 +286,7 @@ export default function PayrollPage() {
     },
   })
 
-  const addComponentForm = useForm<any>({
+  const addComponentForm = useForm<z.input<typeof salaryComponentSchema>>({
     resolver: zodResolver(salaryComponentSchema),
     defaultValues: {
       name: "",
@@ -301,7 +298,7 @@ export default function PayrollPage() {
     },
   })
 
-  const editComponentForm = useForm<any>({
+  const editComponentForm = useForm<z.input<typeof salaryComponentSchema>>({
     resolver: zodResolver(salaryComponentSchema),
   })
 
@@ -367,7 +364,7 @@ export default function PayrollPage() {
   }
 
   // --- Form Submissions ---
-  const onBankSubmit = async (data: any) => {
+  const onBankSubmit = async (data: UpsertBankConfigInput) => {
     const codeMap: Record<string, string> = {
       NEFT: "N",
       IMPS: "IMPS",
@@ -376,7 +373,8 @@ export default function PayrollPage() {
     }
     const payload = {
       ...data,
-      transactionType: codeMap[data.transactionType] || data.transactionType,
+      beneficiaryCode: data.beneficiaryCode || "",
+      transactionType: (codeMap[data.transactionType] || data.transactionType) as "NEFT" | "IMPS" | "IFTO" | "RTGS",
     }
     try {
       await upsertBankConfig(payload)
@@ -409,15 +407,15 @@ export default function PayrollPage() {
     setIsBankEditMode(false)
   }
 
-  const onAddSalaryComponentSubmit = async (data: any) => {
+  const onAddSalaryComponentSubmit = async (data: z.input<typeof salaryComponentSchema>) => {
     try {
       const payload = {
         name: data.name,
         category: data.category,
         schedule: data.schedule,
         releaseMonth: data.schedule === "annual" ? Number(data.releaseMonth) : null,
-        isInformational: data.isInformational,
-        isBasic: data.isBasic,
+        isInformational: data.isInformational ?? false,
+        isBasic: data.isBasic ?? false,
       }
       await createSalaryComponent(payload)
       toast.success("Salary component created successfully!")
@@ -429,7 +427,7 @@ export default function PayrollPage() {
     }
   }
 
-  const onEditSalaryComponentSubmit = async (data: any) => {
+  const onEditSalaryComponentSubmit = async (data: z.input<typeof salaryComponentSchema>) => {
     if (!selectedComponent) return
     try {
       const payload = {
@@ -437,9 +435,9 @@ export default function PayrollPage() {
         category: data.category,
         schedule: data.schedule,
         releaseMonth: data.schedule === "annual" ? Number(data.releaseMonth) : null,
-        isActive: data.isActive,
-        isInformational: data.isInformational,
-        isBasic: data.isBasic,
+        isActive: data.isActive ?? true,
+        isInformational: data.isInformational ?? false,
+        isBasic: data.isBasic ?? false,
       }
       await updateSalaryComponent(selectedComponent.id, payload)
       toast.success("Salary component updated successfully!")
