@@ -9,6 +9,7 @@ import { asyncHandler } from '../../shared/utils/async-handler';
 import {
   createProjectRequestSchema,
   updateProjectRequestSchema,
+  updateProjectStatusRequestSchema,
   projectIdParamSchema,
   projectMemberParamSchema,
   addProjectMemberRequestSchema,
@@ -58,6 +59,17 @@ router.put(
     body: updateProjectRequestSchema,
   }),
   asyncHandler(controller.updateProject)
+);
+
+// PATCH /api/projects/:id/status - Update project status (Admin only)
+router.patch(
+  '/:id/status',
+  requireRole('admin'),
+  validateRequest({
+    params: projectIdParamSchema,
+    body: updateProjectStatusRequestSchema,
+  }),
+  asyncHandler(controller.updateProjectStatus)
 );
 
 // DELETE /api/projects/:id - Delete a project (Admin only)

@@ -4,6 +4,7 @@ import {
   getProjectById,
   createProject,
   updateProject,
+  updateProjectStatus,
   deleteProject,
   getProjectMembers,
   addProjectMember,
@@ -81,6 +82,17 @@ export function useUpdateProject() {
       queryClient.invalidateQueries({ queryKey: ["projects"] })
       queryClient.invalidateQueries({ queryKey: ["project", variables.id] })
       queryClient.invalidateQueries({ queryKey: ["projectMembers", variables.id] })
+    },
+  })
+}
+
+export function useUpdateProjectStatus() {
+  const queryClient = useQueryClient()
+  return useMutation<void, Error, { id: string; status: Project["status"] }>({
+    mutationFn: ({ id, status }) => updateProjectStatus(id, status),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["projects"] })
+      queryClient.invalidateQueries({ queryKey: ["project", variables.id] })
     },
   })
 }

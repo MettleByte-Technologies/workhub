@@ -182,16 +182,8 @@ export function mapEmployeeTaskRow(row: DbEmployeeTaskRow): EmployeeTaskResponse
 }
 
 /**
- * Maps a raw DB row from sp_get_project_tasks → ProjectTaskResponse.
+ * Maps a raw DB row to ProjectTaskResponse (using mapTaskListRow).
  */
-export function mapProjectTaskRow(row: DbProjectTaskRow): ProjectTaskResponse {
-  return {
-    id: row.task_id,
-    name: row.name,
-    description: row.description ?? null,
-    priority: normalizePriority(row.priority),
-    status: normalizeStatus(row.status),
-    dueDate: formatDate(row.due_date),
-    assigneeCount: Number(row.assignee_count) || 0,
-  };
+export function mapProjectTaskRow(row: DbTaskListRow): ProjectTaskResponse {
+  return mapTaskListRow(row);
 }

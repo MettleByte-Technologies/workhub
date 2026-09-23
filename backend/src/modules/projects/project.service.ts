@@ -27,6 +27,13 @@ export interface IProjectService {
     modifiedBy: string
   ): Promise<void>;
 
+  updateProjectStatus(
+    id: string,
+    companyId: string,
+    status: string,
+    modifiedBy: string
+  ): Promise<void>;
+
   deleteProject(id: string, companyId: string, modifiedBy: string): Promise<void>;
 
   getProjectById(
@@ -180,6 +187,30 @@ export class ProjectService implements IProjectService {
         memberIds,
         modifiedBy
       );
+    } catch (error: any) {
+      if (error.message && error.message.includes('Project not found')) {
+        throw new NotFoundError('Project not found');
+      }
+      throw error;
+    }
+  }
+
+  async updateProjectStatus(
+    id: string,
+    companyId: string,
+    status: string,
+    modifiedBy: string
+  ): Promise<void> {
+    const basic = await this.repository.getProjectByIdBasic(id);
+    if (!basic) {
+      throw new NotFoundError('Project not found');
+    }
+    if (basic.company_id !== companyId) {
+      throw new ForbiddenError('Access denied: Project belongs to a different company');
+    }
+
+    try {
+      await this.repository.updateProjectStatus(id, status, modifiedBy);
     } catch (error: any) {
       if (error.message && error.message.includes('Project not found')) {
         throw new NotFoundError('Project not found');

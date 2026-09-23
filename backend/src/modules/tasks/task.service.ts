@@ -5,7 +5,6 @@ import {
   mapTaskRow,
   mapTaskListRow,
   mapEmployeeTaskRow,
-  mapProjectTaskRow,
 } from './task.mapper';
 import type {
   CreateTaskRequest,
@@ -279,10 +278,29 @@ export class TaskService implements ITaskService {
       }
     }
 
-    const rows = await this.repository.getProjectTasks(
+    let dbSortBy: string | null = null;
+    if (query.sortBy) {
+      const mapping: Record<string, string> = {
+        name: 'name',
+        projectName: 'project_name',
+        status: 'status',
+        priority: 'priority',
+        dueDate: 'due_date',
+      };
+      dbSortBy = mapping[query.sortBy] || null;
+    }
+
+    const rows = await this.repository.getTasks(
+      companyId,
       projectId,
       query.status || null,
       query.priority || null,
+      null,
+      null,
+      null,
+      query.search || null,
+      dbSortBy,
+      query.sortOrder || null,
       query.limit,
       query.offset
     );
@@ -291,7 +309,7 @@ export class TaskService implements ITaskService {
       return { tasks: [], total: 0, limit: query.limit, offset: query.offset };
     }
 
-    const tasks = rows.map(mapProjectTaskRow);
+    const tasks = rows.map(mapTaskListRow);
     const total = Number(rows[0].total_count) || 0;
 
     return { tasks, total, limit: query.limit, offset: query.offset };

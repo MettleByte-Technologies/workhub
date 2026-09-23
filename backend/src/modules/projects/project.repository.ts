@@ -46,6 +46,12 @@ export interface IProjectRepository {
     modifiedBy: string
   ): Promise<void>;
 
+  updateProjectStatus(
+    id: string,
+    status: string,
+    modifiedBy: string
+  ): Promise<void>;
+
   deleteProject(id: string, modifiedBy: string): Promise<void>;
 
   getProjectById(id: string): Promise<DbProjectRow | null>;
@@ -142,6 +148,18 @@ export class ProjectRepository implements IProjectRepository {
         memberIds,
         modifiedBy,
       ],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async updateProjectStatus(
+    id: string,
+    status: string,
+    modifiedBy: string
+  ): Promise<void> {
+    await callProcedure(
+      'sp_update_project_status',
+      [id, status, modifiedBy],
       { type: 'procedure', outParamsCount: 0 }
     );
   }

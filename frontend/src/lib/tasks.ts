@@ -60,6 +60,9 @@ export interface UpdateTaskPayload {
 export interface GetProjectTasksParams {
   status?: string | null
   priority?: string | null
+  search?: string | null
+  sortBy?: "name" | "projectName" | "status" | "priority" | "dueDate" | null
+  sortOrder?: "asc" | "desc" | null
   limit?: number
   offset?: number
 }

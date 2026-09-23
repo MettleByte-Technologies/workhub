@@ -91,6 +91,9 @@ export const employeeTasksQuerySchema = z.object({
 export const projectTasksQuerySchema = z.object({
   status: taskStatusEnum.optional().nullable(),
   priority: taskPriorityEnum.optional().nullable(),
+  search: z.string().optional().nullable(),
+  sortBy: z.enum(['name', 'projectName', 'status', 'priority', 'dueDate']).optional().nullable(),
+  sortOrder: z.enum(['asc', 'desc']).optional().nullable(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -145,15 +148,7 @@ export const employeeTaskResponseSchema = z.object({
   dueDate: z.string().nullable(),
 });
 
-export const projectTaskResponseSchema = z.object({
-  id: z.string().uuid(),
-  name: z.string(),
-  description: z.string().nullable(),
-  priority: z.string(),
-  status: z.string(),
-  dueDate: z.string().nullable(),
-  assigneeCount: z.number(),
-});
+export const projectTaskResponseSchema = taskListResponseSchema;
 
 // --- Inferred Types ---
 export type TaskIdParam = z.infer<typeof taskIdParamSchema>;

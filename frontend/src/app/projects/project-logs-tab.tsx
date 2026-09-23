@@ -221,7 +221,7 @@ export function ProjectLogsTab({ projectId, projectName }: ProjectLogsTabProps) 
       <Separator />
 
       {/* Filters Row */}
-      <div className="flex flex-wrap items-end gap-3 p-4 border rounded-lg bg-card text-card-foreground">
+      <div className="flex flex-wrap items-end gap-3">
         <Field className="w-full sm:w-56">
           <FieldLabel htmlFor="employee-select">Employee</FieldLabel>
           <Select
