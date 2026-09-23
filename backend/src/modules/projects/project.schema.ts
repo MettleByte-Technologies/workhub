@@ -21,6 +21,12 @@ export const updateProjectRequestSchema = z.object({
   memberIds: z.array(z.string().uuid('Invalid member ID format')).optional().nullable(),
 });
 
+export const updateProjectStatusRequestSchema = z.object({
+  status: z.enum(['planned', 'in_progress', 'completed', 'on_hold', 'cancelled'], {
+    errorMap: () => ({ message: 'Invalid status value. Must be planned, in_progress, completed, on_hold, or cancelled' }),
+  }),
+});
+
 export const projectIdParamSchema = z.object({
   id: z.string().uuid('Invalid project ID format'),
 });
@@ -62,6 +68,7 @@ export const projectResponseSchema = z.object({
 
 export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
 export type UpdateProjectRequest = z.infer<typeof updateProjectRequestSchema>;
+export type UpdateProjectStatusRequest = z.infer<typeof updateProjectStatusRequestSchema>;
 export type ProjectIdParam = z.infer<typeof projectIdParamSchema>;
 export type ProjectMemberParam = z.infer<typeof projectMemberParamSchema>;
 export type AddProjectMemberRequest = z.infer<typeof addProjectMemberRequestSchema>;

@@ -89,6 +89,10 @@ export async function updateProject(id: string, payload: UpdateProjectPayload): 
   await apiClient.put(`/projects/${id}`, payload)
 }
 
+export async function updateProjectStatus(id: string, status: Project["status"]): Promise<void> {
+  await apiClient.patch(`/projects/${id}/status`, { status })
+}
+
 export async function deleteProject(id: string): Promise<void> {
   await apiClient.delete(`/projects/${id}`)
 }

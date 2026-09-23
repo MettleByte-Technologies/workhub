@@ -4,15 +4,15 @@ import {
   IconCalendarEvent,
   IconCopyCheck,
   IconFileInvoice,
-  IconCalendarWeek,
+  IconFiles,
   IconLayout,
   IconSquareRoundedCheck,
   IconInnerShadowTop,
   IconReceipt,
-  IconReport,
   IconSettings,
   IconUserSquareRounded,
   IconStack2,
+  IconNews,
 } from "@tabler/icons-react"
 
 import { useAuth } from "@/hooks/use-auth"
@@ -33,12 +33,12 @@ const adminNavItems: NavMainItem[] = [
   { title: "Employees", url: "/employees", icon: IconUserSquareRounded },
   { title: "Projects", url: "/projects", icon: IconStack2 },
   { title: "Tasks", url: "/tasks", icon: IconCopyCheck },
-  { title: "Work Logs", url: "/work-logs", icon: IconCalendarWeek },
+  { title: "Work Logs", url: "/work-logs", icon: IconNews },
   { title: "Leaves", url: "/leave", icon: IconCalendarEvent },
   { title: "Holidays", url: "/holidays", icon: IconBeach },
   { title: "Payroll", url: "/payroll", icon: IconReceipt },
   { title: "Invoice", url: "/invoice", icon: IconFileInvoice },
-  { title: "Reports", url: "/reports", icon: IconReport },
+  { title: "Reports", url: "/reports", icon: IconFiles },
   { title: "Settings", url: "/settings", icon: IconSettings },
 ]
 
@@ -46,7 +46,7 @@ const employeeNavItems: NavMainItem[] = [
   { title: "Dashboard", url: "/dashboard", icon: IconLayout },
   { title: "Projects", url: "/projects", icon: IconStack2 },
   { title: "Tasks", url: "/tasks", icon: IconSquareRoundedCheck },
-  { title: "Work Logs", url: "/work-logs", icon: IconCalendarWeek },
+  { title: "Work Logs", url: "/work-logs", icon: IconNews },
   { title: "Leaves", url: "/leave", icon: IconCalendarEvent },
   { title: "Holidays", url: "/holidays", icon: IconBeach },
   { title: "Settings", url: "/settings", icon: IconSettings },
@@ -54,8 +54,8 @@ const employeeNavItems: NavMainItem[] = [
 ]
 
 export function AppSidebar({
-  activeTab: _activeTab,
-  setActiveTab: _setActiveTab,
+  activeTab,
+  setActiveTab,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   activeTab?: string
@@ -96,7 +96,7 @@ React.useEffect(() => {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navItems} />
+        <NavMain items={navItems} activeTab={activeTab} setActiveTab={setActiveTab} />
       </SidebarContent>
       <SidebarFooter>
         <NavUser

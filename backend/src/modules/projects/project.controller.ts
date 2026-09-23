@@ -59,6 +59,18 @@ export class ProjectController {
     sendSuccess(res, null, 'Project updated successfully');
   };
 
+  updateProjectStatus = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { companyId, id: userId } = req.user;
+    const { id } = req.params;
+    const { status } = req.body;
+
+    await this.service.updateProjectStatus(id, companyId, status, userId);
+    sendSuccess(res, null, 'Project status updated successfully');
+  };
+
   deleteProject = async (req: Request, res: Response): Promise<void> => {
     if (!req.user) {
       throw new UnauthorizedError('User context is missing');

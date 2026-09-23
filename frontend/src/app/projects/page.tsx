@@ -10,8 +10,6 @@ import {
 } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { projectStatusMap } from "@/lib/badge-maps"
 import {
   Card,
   CardHeader,
@@ -57,18 +55,8 @@ import {
 import { useAuth } from "@/hooks/use-auth"
 import { useDebounce } from "@/hooks/use-debounce"
 import { ProjectFormDrawer } from "@/components/project-form-drawer"
+import { ProjectStatusPill } from "@/components/project-status-pill"
 import { getErrorMessage } from "@/lib/utils"
-
-function getStatusBadge(status: Project["status"]) {
-  const labels: Record<Project["status"], string> = {
-    planned: "Planned",
-    in_progress: "In Progress",
-    completed: "Completed",
-    on_hold: "On Hold",
-    cancelled: "Cancelled",
-  }
-  return <Badge variant={projectStatusMap[status]}>{labels[status] || status}</Badge>
-}
 
 export default function ProjectsPage() {
   const auth = useAuth()
@@ -253,8 +241,12 @@ export default function ProjectsPage() {
                   <p className="text-xs text-muted-foreground line-clamp-3 h-12 overflow-hidden select-none break-words leading-relaxed">
                     {project.description || "No description provided."}
                   </p>
-                  <div className="mt-2 select-none">
-                    {getStatusBadge(project.status)}
+                  <div className="mt-2">
+                    <ProjectStatusPill
+                      projectId={project.id}
+                      status={project.status}
+                      canEdit={isAdmin}
+                    />
                   </div>
                 </CardContent>
 

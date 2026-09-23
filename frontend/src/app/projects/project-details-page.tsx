@@ -12,8 +12,6 @@ import {
 } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { projectStatusMap } from "@/lib/badge-maps"
 import {
   Dialog,
   DialogContent,
@@ -41,17 +39,7 @@ import { getErrorMessage } from "@/lib/utils"
 import { ProjectTasksTab } from "./project-tasks-tab"
 import { ProjectMembersTab } from "./project-members-tab"
 import { ProjectLogsTab } from "./project-logs-tab"
-
-function getStatusBadge(status: Project["status"]) {
-  const labels: Record<Project["status"], string> = {
-    planned: "Planned",
-    in_progress: "In Progress",
-    completed: "Completed",
-    on_hold: "On Hold",
-    cancelled: "Cancelled",
-  }
-  return <Badge variant={projectStatusMap[status]}>{labels[status] || status}</Badge>
-}
+import { ProjectStatusPill } from "@/components/project-status-pill"
 
 export default function ProjectDetailsPage() {
   const auth = useAuth()
@@ -169,7 +157,11 @@ export default function ProjectDetailsPage() {
               style={{ backgroundColor: activeProject.colorHex || "#3B82F6" }}
             />
             <h1 className="text-2xl font-bold tracking-tight text-foreground">{activeProject.title}</h1>
-            {getStatusBadge(activeProject.status)}
+            <ProjectStatusPill
+              projectId={activeProject.id}
+              status={activeProject.status}
+              canEdit={isAdmin}
+            />
           </div>
         </div>
 

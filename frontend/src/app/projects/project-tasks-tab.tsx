@@ -90,9 +90,12 @@ export function ProjectTasksTab({ projectId, members }: ProjectTasksTabProps) {
   }, [statusFilter, priorityFilter])
 
   // --- React Query Hooks ---
+  const currentSort = sorting[0]
   const { data: tasksData, isLoading: isTasksLoading, error: tasksError } = useProjectTasks(projectId, {
     status: statusFilter === "all" ? null : statusFilter,
     priority: priorityFilter === "all" ? null : priorityFilter,
+    sortBy: currentSort ? (currentSort.id as any) : undefined,
+    sortOrder: currentSort ? (currentSort.desc ? "desc" : "asc") : undefined,
     limit: pagination.pageSize,
     offset: pagination.pageIndex * pagination.pageSize,
   })

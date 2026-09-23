@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 export interface NavMainItem {
   title: string
@@ -32,8 +33,12 @@ export interface NavMainItem {
 
 export function NavMain({
   items,
+  activeTab,
+  setActiveTab,
 }: {
   items: NavMainItem[]
+  activeTab?: string
+  setActiveTab?: (tab: string) => void
 }) {
   const auth = useAuth()
   const location = useLocation()
@@ -159,6 +164,7 @@ export function NavMain({
         <SidebarMenu>
           {items.map((item) => {
             const isActive =
+              (activeTab && item.title.toLowerCase() === activeTab.toLowerCase()) ||
               location.pathname === item.url ||
               (item.url !== "/dashboard" && item.url !== "/" && location.pathname.startsWith(item.url))
 
@@ -168,8 +174,18 @@ export function NavMain({
                   tooltip={item.title}
                   isActive={isActive}
                   asChild
+                  className={cn(
+                    "border border-transparent font-normal text-muted-foreground transition-all duration-150",
+                    "hover:text-foreground",
+                    "data-active:border-sidebar-border data-active:bg-background data-active:text-foreground data-active:shadow-xs data-active:font-normal"
+                  )}
                 >
-                  <Link to={item.url}>
+                  <Link
+                    to={item.url}
+                    onClick={() => {
+                      setActiveTab?.(item.title)
+                    }}
+                  >
                     {item.icon && <item.icon stroke={1.25} />}
                     <span>{item.title}</span>
                   </Link>

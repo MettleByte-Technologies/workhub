@@ -801,7 +801,8 @@ export default function PayrollPage() {
               </DialogDescription>
             </DialogHeader>
 
-            <FieldGroup className="py-4">
+            <div className="-mx-4 no-scrollbar max-h-[100dvh] overflow-y-auto px-4">
+                <FieldGroup className="py-4">
               <FieldSet>
                 <Field>
                   <FieldLabel htmlFor="comp-name">Component Name</FieldLabel>
@@ -942,6 +943,7 @@ export default function PayrollPage() {
                 )}
               </FieldSet>
             </FieldGroup>
+            </div>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>
