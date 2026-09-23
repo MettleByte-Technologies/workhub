@@ -3,7 +3,8 @@
 exports.shorthands = undefined;
 
 exports.up = pgm => {
-    pgm.sql(`CREATE OR REPLACE FUNCTION sp_get_employee_compoents(p_employee_id uuid)
+    pgm.sql(`DROP FUNCTION IF EXISTS sp_get_employee_compoents(p_employee_id uuid);
+        CREATE OR REPLACE FUNCTION sp_get_employee_compoents(p_employee_id uuid)
 RETURNS TABLE(
     component_id uuid,
     component_name character varying,

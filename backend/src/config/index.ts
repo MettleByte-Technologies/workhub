@@ -26,6 +26,9 @@ const envSchema = z.object({
   SMTP_FROM: z.string().default('WorkHub <no-reply@workhub.com>'),
   RESEND_API_KEY: z.string().optional().or(z.literal('')),
   RESEND_FROM: z.string().optional().or(z.literal('')),
+  ENCRYPTION_KEY: z.string().min(32, 'ENCRYPTION_KEY must be 32 chars').default('12345678901234567890123456789012'),
+  TELEGRAM_BOT_TOKEN: z.string().optional().or(z.literal('')),
+  TELEGRAM_CHAT_ID: z.string().optional().or(z.literal('')),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -70,6 +73,11 @@ export const config = {
     pass: parsed.data.SMTP_PASS || null,
     from: parsed.data.RESEND_FROM || parsed.data.SMTP_FROM,
   },
+  telegram: {
+    botToken: parsed.data.TELEGRAM_BOT_TOKEN || '',
+    chatId: parsed.data.TELEGRAM_CHAT_ID || '',
+  },
+  encryptionKey: parsed.data.ENCRYPTION_KEY,
 } as const;
 
 export type Config = typeof config;

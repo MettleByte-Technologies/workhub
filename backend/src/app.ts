@@ -6,7 +6,6 @@ import type { Express, Request, Response, NextFunction } from 'express';
 import config from './config/index';
 import authRoutes from './modules/auth/auth.routes';
 import employeeRoutes from './modules/employees/employee.routes';
-import fileRoutes from './modules/files/file.routes';
 import financeRoutes from './modules/finance/finance.routes';
 import payrollRoutes from './modules/payroll/payroll.routes';
 import salaryComponentRoutes from './modules/salary-component/salary-component.routes';
@@ -23,8 +22,7 @@ import { sendSuccess } from './shared/utils/response';
 
 const app: Express = express();
 
-// Serve the 'files' directory statically
-app.use('/files', express.static(path.join(process.cwd(), 'files')));
+app.use(express.static(path.join(process.cwd(), 'public')));
 
 // Standard Middlewares
 app.use(
@@ -48,7 +46,6 @@ app.get('/health', (_req: Request, res: Response) => {
 // Register API Modules
 app.use('/api/auth', authRoutes);
 app.use('/api/employees', employeeRoutes);
-app.use('/api/files', fileRoutes);
 app.use('/api/finance', financeRoutes);
 app.use('/api/payroll', payrollRoutes);
 app.use('/api/salary-components', salaryComponentRoutes);

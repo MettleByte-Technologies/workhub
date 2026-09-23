@@ -207,6 +207,20 @@ export interface IEmployeeRepository {
     month: number
   ): Promise<DbEmployeeDashboardStats | null>;
   getEmployeeComponents(employeeId: string): Promise<DbEmployeeComponent[]>;
+  updateProfileImage(
+    userId: string,
+    telegramFileId: string,
+    telegramIv: string,
+    telegramAuthTag: string,
+    telegramMimeType: string,
+    photoUrl: string
+  ): Promise<void>;
+  getProfileImage(userId: string): Promise<{
+    telegram_file_id: string;
+    telegram_iv: string;
+    telegram_auth_tag: string;
+    telegram_mime_type: string;
+  } | null>;
 }
 
 export class EmployeeRepository implements IEmployeeRepository {
@@ -487,5 +501,39 @@ export class EmployeeRepository implements IEmployeeRepository {
       [employeeId],
       { type: 'function' }
     );
+  }
+
+  async updateProfileImage(
+    userId: string,
+    telegramFileId: string,
+    telegramIv: string,
+    telegramAuthTag: string,
+    telegramMimeType: string,
+    photoUrl: string
+  ): Promise<void> {
+    await callProcedure(
+      'sp_update_employee_profile_image',
+      [userId, telegramFileId, telegramIv, telegramAuthTag, telegramMimeType, photoUrl],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async getProfileImage(userId: string): Promise<{
+    telegram_file_id: string;
+    telegram_iv: string;
+    telegram_auth_tag: string;
+    telegram_mime_type: string;
+  } | null> {
+    const results = await callProcedure<{
+      telegram_file_id: string;
+      telegram_iv: string;
+      telegram_auth_tag: string;
+      telegram_mime_type: string;
+    }>(
+      'sp_get_employee_profile_image',
+      [userId],
+      { type: 'function' }
+    );
+    return results[0] || null;
   }
 }

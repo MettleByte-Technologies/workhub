@@ -1,9 +1,8 @@
 import type { Request, Response } from 'express';
-import path from 'path';
-import fs from 'fs';
 import { ILeaveImportService } from './leave-import.service';
 import { sendSuccess } from '../../shared/utils/response';
 import { UnauthorizedError, BadRequestError } from '../../shared/utils/errors';
+import { FileService } from '../files/file.service';
 
 export class LeaveImportController {
   constructor(private readonly service: ILeaveImportService) {}
@@ -16,12 +15,20 @@ export class LeaveImportController {
       throw new BadRequestError('No file uploaded. Please upload a CSV file with field name "file".');
     }
 
-    const preview = await this.service.previewCSVHeaders(req.file.path);
+    const preview = await this.service.previewCSVHeaders(req.file.buffer);
+
+    const fileService = new FileService();
+
+    // Encrypt and upload to telegram via FileService
+    const { fileId: telegramFileId, iv, authTag } = await fileService.uploadFile(req.file.buffer, req.file.originalname);
+    
+    // Create a composite fileKey
+    const fileKey = `${telegramFileId}:${iv}:${authTag}`;
 
     sendSuccess(
       res,
       {
-        fileKey: req.file.filename,
+        fileKey: fileKey,
         headers: preview.headers,
         previewRows: preview.previewRows,
       },
@@ -37,16 +44,26 @@ export class LeaveImportController {
     const { companyId, id: adminId } = req.user;
     const { fileKey, mappings } = req.body;
 
-    const filePath = path.join(process.cwd(), 'files', fileKey);
-    if (!fs.existsSync(filePath)) {
-      throw new BadRequestError('CSV file not found or has expired. Please upload it again.');
+    const parts = fileKey.split(':');
+    if (parts.length !== 3) {
+      throw new BadRequestError('Invalid fileKey format.');
+    }
+    const [telegramFileId, iv, authTag] = parts;
+
+    // Download and decrypt from Telegram via FileService
+    let buffer: Buffer;
+    try {
+      const fileService = new FileService();
+      buffer = await fileService.retrieveFile(telegramFileId, iv, authTag);
+    } catch (e) {
+      throw new BadRequestError('CSV file not found on Telegram or has expired.');
     }
 
     const job = await this.service.startImport(
       companyId,
       adminId,
-      fileKey, // fallback name or we could pass originalName if stored
-      filePath,
+      'ImportedCSV.csv',
+      buffer,
       mappings
     );
 

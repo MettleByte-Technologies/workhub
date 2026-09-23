@@ -55,6 +55,8 @@ export default function SettingsPage() {
   const [company, setCompany] = React.useState<CompanyData | null>(null)
   const [isLoading, setIsLoading] = React.useState(true)
   const [isUploadingPhoto, setIsUploadingPhoto] = React.useState(false)
+  const [selectedPhoto, setSelectedPhoto] = React.useState<File | null>(null)
+  const [previewPhoto, setPreviewPhoto] = React.useState<string | null>(null)
   const fileInputRef = React.useRef<HTMLInputElement>(null)
 
   // Profile Form (Admin/Employee personal details)
@@ -105,6 +107,7 @@ export default function SettingsPage() {
 
   // ── Per-section dirty state ──
   const isPersonalDirty = !!(
+    selectedPhoto !== null ||
     dirtyFields.firstName ||
     dirtyFields.lastName ||
     dirtyFields.photoUrl ||
@@ -214,10 +217,12 @@ export default function SettingsPage() {
   // ── Profile save (all sections share the same API call) ──
   const onFormSubmit = async (data: UpdateProfileRequest) => {
     try {
+      setIsUploadingPhoto(true)
+
       const payload: any = {
         firstName: data.firstName,
         lastName: data.lastName,
-        photoUrl: data.photoUrl || null,
+        photoUrl: data.photoUrl || null, // Keep existing or null initially
       }
       
       if (!isAdmin) {
@@ -231,15 +236,33 @@ export default function SettingsPage() {
         payload.beneficiaryMobile = data.beneficiaryMobile || null
       }
 
-      const updated = await updateEmployeeProfile(payload)
+      // Submit form first
+      let updated = await updateEmployeeProfile(payload)
+
+      // Upload file only if form succeeds
+      if (selectedPhoto) {
+        try {
+          await uploadFile(selectedPhoto)
+          setSelectedPhoto(null)
+          setPreviewPhoto(null)
+          // The upload API updates the backend DB photo URL automatically
+          // Let's refetch the profile so we get the correct photoUrl
+          updated = await getEmployeeProfile()
+        } catch (uploadErr) {
+          console.error(uploadErr)
+          toast.error("Profile updated, but failed to upload photo to Telegram.")
+        }
+      }
+
       toast.success("Profile updated successfully!")
       setProfile(updated)
-      // Reset form to new saved values so dirtyFields clears
       reset(buildProfileResetValues(updated))
       auth.refreshProfile()
     } catch (error) {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to update profile"))
+    } finally {
+      setIsUploadingPhoto(false)
     }
   }
 
@@ -271,6 +294,8 @@ export default function SettingsPage() {
     resetField("firstName")
     resetField("lastName")
     resetField("photoUrl")
+    setSelectedPhoto(null)
+    setPreviewPhoto(null)
     if (!isAdmin) {
       resetField("dateOfBirth")
       resetField("phoneNumber")
@@ -305,21 +330,12 @@ export default function SettingsPage() {
     }
   }
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
 
-    setIsUploadingPhoto(true)
-    try {
-      const fileUrl = await uploadFile(file)
-      setValue("photoUrl", fileUrl, { shouldDirty: true })
-      toast.success("Photo uploaded successfully!")
-    } catch (error) {
-      console.error(error)
-      toast.error(getErrorMessage(error, "Failed to upload photo"))
-    } finally {
-      setIsUploadingPhoto(false)
-    }
+    setSelectedPhoto(file)
+    setPreviewPhoto(URL.createObjectURL(file))
   }
 
   const formatDateDisplay = (dateStr: string | null | undefined): string => {
@@ -481,7 +497,7 @@ export default function SettingsPage() {
                           control={control}
                           name="photoUrl"
                           render={({ field }) => (
-                            <AvatarImage src={field.value || undefined} alt={profile.first_name} className="object-cover" />
+                            <AvatarImage src={previewPhoto || field.value || undefined} alt={profile.first_name} className="object-cover" />
                           )}
                         />
                         <AvatarFallback className="bg-muted text-muted-foreground">

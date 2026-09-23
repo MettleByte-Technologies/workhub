@@ -26,11 +26,27 @@ const employeeRepository = new EmployeeRepository();
 const employeeService = new EmployeeService(employeeRepository);
 const employeeController = new EmployeeController(employeeService);
 
+import { uploadMemory } from '../../shared/middleware/upload';
+
 // GET /api/employees/profile - Retrieve current employee's detailed profile
 router.get(
   '/profile',
   authenticate,
   asyncHandler(employeeController.getEmployeeProfile)
+);
+
+// POST /api/employees/profile/image - Upload profile image
+router.post(
+  '/profile/image',
+  authenticate,
+  uploadMemory.single('file'),
+  asyncHandler(employeeController.uploadProfileImage)
+);
+
+// GET /api/employees/profile/image/:userId - Get profile image
+router.get(
+  '/profile/image/:userId',
+  asyncHandler(employeeController.getProfileImage)
 );
 
 // PUT /api/employees/profile - Update current employee's detailed profile

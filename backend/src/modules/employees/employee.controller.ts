@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { sendSuccess } from '../../shared/utils/response';
-import { UnauthorizedError } from '../../shared/utils/errors';
+import { UnauthorizedError, BadRequestError } from '../../shared/utils/errors';
 import type { IEmployeeService } from './employee.service';
 import type {
   InviteEmployeeInput,
@@ -127,6 +127,33 @@ export class EmployeeController {
       200
     );
   };
+
+  uploadProfileImage = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) throw new UnauthorizedError('User context is missing');
+    if (!req.file) throw new BadRequestError('No file was uploaded');
+
+    const fileUrl = `${req.protocol}://${req.get('host')}/api/employees/profile/image/${req.user.id}?v=${Date.now()}`;
+    const result = await this.employeeService.uploadProfileImage(
+      req.user.id,
+      req.file.buffer,
+      req.file.originalname,
+      req.file.mimetype,
+      fileUrl
+    );
+
+    sendSuccess(res, result, 'Profile photo uploaded successfully', 200);
+  };
+
+  getProfileImage = async (req: Request, res: Response): Promise<void> => {
+    const { userId } = req.params;
+    
+    const { buffer, mimeType } = await this.employeeService.getProfileImage(userId);
+
+    res.setHeader('Content-Type', mimeType || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400'); // Cache for 24 hours
+    res.send(buffer);
+  };
+
 
   getEmployeeById = async (req: Request, res: Response): Promise<void> => {
     if (!req.user) {

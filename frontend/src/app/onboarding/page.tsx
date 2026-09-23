@@ -52,11 +52,6 @@ export default function OnboardingPage() {
     }
 
     try {
-      let finalPhotoUrl = ""
-      if (selectedFile) {
-        finalPhotoUrl = await uploadFile(selectedFile)
-      }
-
       await completeOnboarding({
         employeeId: profile.employeeId || "",
         bankAccountNo: data.bankAccountNo,
@@ -64,11 +59,20 @@ export default function OnboardingPage() {
         bankCustomerRefNo: data.bankCustomerRefNo,
         dateOfBirth: data.dateOfBirth,
         phoneNumber: data.phoneNumber,
-        photoUrl: finalPhotoUrl || undefined,
+        photoUrl: undefined, // Upload handles this independently now
         beneficiaryName: data.beneficiaryName,
         beneficiaryEmail: data.beneficiaryEmail || undefined,
         beneficiaryMobile: data.beneficiaryMobile || undefined,
       })
+
+      if (selectedFile) {
+        try {
+          await uploadFile(selectedFile)
+        } catch (uploadErr) {
+          console.error("Photo upload failed:", uploadErr)
+          toast.error("Profile activated, but failed to upload photo.")
+        }
+      }
 
       // Update onboarding status in memory session
       const user = getStoredUser()

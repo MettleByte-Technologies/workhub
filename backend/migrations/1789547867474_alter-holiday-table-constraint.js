@@ -3,21 +3,32 @@
 exports.shorthands = undefined;
 
 exports.up = pgm => {
-    pgm.sql(`-- Drop old constraint
-ALTER TABLE public.holiday
-DROP CONSTRAINT holiday_company_id_holiday_date_key;
+    pgm.sql(`
+DO $$
+DECLARE
+    cname text;
+BEGIN
+    SELECT conname INTO cname
+    FROM pg_constraint
+    WHERE conrelid = 'public.holiday'::regclass
+    AND contype = 'u';
 
--- Add partial unique index (only for non-deleted)
+    IF cname IS NOT NULL THEN
+        EXECUTE format('ALTER TABLE public.holiday DROP CONSTRAINT %I', cname);
+    END IF;
+END $$;
+
 CREATE UNIQUE INDEX idx_holiday_company_date_active 
 ON public.holiday(company_id, holiday_date) 
-WHERE is_deleted = false;`)
+WHERE is_deleted = false;
+    `);
 };
 
 exports.down = pgm => {
-    pgm.sql(`-- Drop partial unique index
+    pgm.sql(`
 DROP INDEX idx_holiday_company_date_active;
 
--- Add old constraint
 ALTER TABLE public.holiday
-ADD CONSTRAINT holiday_company_id_holiday_date_key UNIQUE (company_id, holiday_date);`)
+ADD CONSTRAINT holiday_company_id_holiday_date_key UNIQUE (company_id, holiday_date);
+    `);
 };

@@ -6,6 +6,7 @@ import type { IEmployeeRepository } from './employee.repository';
 import type { IAuthRepository } from '../auth/auth.repository';
 import { AuthRepository } from '../auth/auth.repository';
 import { EmployeeMapper } from './employee.mapper';
+import { FileService } from '../files/file.service';
 import type {
   InviteEmployeeInput,
   CompleteOnboardingInput,
@@ -116,6 +117,18 @@ export interface IEmployeeService {
     role: 'admin' | 'employee',
     reqUserId: string
   ): Promise<EmployeeComponentItem[]>;
+
+  uploadProfileImage(
+    userId: string,
+    buffer: Buffer,
+    originalName: string,
+    mimeType: string,
+    fileUrl: string
+  ): Promise<{ fileUrl: string; filename: string }>;
+
+  getProfileImage(
+    userId: string
+  ): Promise<{ buffer: Buffer; mimeType: string }>;
 }
 
 export class EmployeeService implements IEmployeeService {
@@ -543,5 +556,48 @@ export class EmployeeService implements IEmployeeService {
 
     const rows = await this.employeeRepository.getEmployeeComponents(employeeId);
     return rows.map((row) => EmployeeMapper.toComponentItemDTO(row));
+  }
+
+  async uploadProfileImage(
+    userId: string,
+    buffer: Buffer,
+    originalName: string,
+    mimeType: string,
+    fileUrl: string
+  ): Promise<{ fileUrl: string; filename: string }> {
+    const fileService = new FileService();
+
+    const { fileId, iv, authTag } = await fileService.uploadFile(buffer, originalName);
+
+    await this.employeeRepository.updateProfileImage(
+      userId,
+      fileId,
+      iv,
+      authTag,
+      mimeType,
+      fileUrl
+    );
+
+    return { fileUrl, filename: originalName };
+  }
+
+  async getProfileImage(
+    userId: string
+  ): Promise<{ buffer: Buffer; mimeType: string }> {
+    const profileImage = await this.employeeRepository.getProfileImage(userId);
+    
+    if (!profileImage || !profileImage.telegram_file_id) {
+      throw new NotFoundError('Profile image not found');
+    }
+
+    const fileService = new FileService();
+
+    const buffer = await fileService.retrieveFile(
+      profileImage.telegram_file_id,
+      profileImage.telegram_iv,
+      profileImage.telegram_auth_tag
+    );
+
+    return { buffer, mimeType: profileImage.telegram_mime_type };
   }
 }

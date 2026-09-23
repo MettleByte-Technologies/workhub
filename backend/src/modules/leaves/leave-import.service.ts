@@ -1,16 +1,16 @@
-import fs from 'fs';
 import ExcelJS from 'exceljs';
+import { Readable } from 'stream';
 import { ILeaveImportRepository, DbImportJob } from './leave-import.repository';
 import { ImportLeavesStartRequest } from './leave.schema';
 import { NotFoundError, ForbiddenError, BadRequestError } from '../../shared/utils/errors';
 
 export interface ILeaveImportService {
-  previewCSVHeaders(filePath: string): Promise<{ headers: string[]; previewRows: Record<string, any>[] }>;
+  previewCSVHeaders(buffer: Buffer): Promise<{ headers: string[]; previewRows: Record<string, any>[] }>;
   startImport(
     companyId: string,
     adminId: string,
     fileName: string,
-    filePath: string,
+    buffer: Buffer,
     mappings: ImportLeavesStartRequest['mappings']
   ): Promise<DbImportJob>;
   getJobById(id: string, companyId: string): Promise<DbImportJob>;
@@ -19,13 +19,9 @@ export interface ILeaveImportService {
 export class LeaveImportService implements ILeaveImportService {
   constructor(private readonly repository: ILeaveImportRepository) {}
 
-  async previewCSVHeaders(filePath: string): Promise<{ headers: string[]; previewRows: Record<string, any>[] }> {
-    if (!fs.existsSync(filePath)) {
-      throw new NotFoundError('CSV file not found');
-    }
-
+  async previewCSVHeaders(buffer: Buffer): Promise<{ headers: string[]; previewRows: Record<string, any>[] }> {
     const workbook = new ExcelJS.Workbook();
-    await workbook.csv.readFile(filePath);
+    await workbook.csv.read(Readable.from(buffer));
     const worksheet = workbook.getWorksheet(1);
 
     if (!worksheet) {
@@ -65,16 +61,12 @@ export class LeaveImportService implements ILeaveImportService {
     companyId: string,
     adminId: string,
     fileName: string,
-    filePath: string,
+    buffer: Buffer,
     mappings: ImportLeavesStartRequest['mappings']
   ): Promise<DbImportJob> {
-    if (!fs.existsSync(filePath)) {
-      throw new NotFoundError('CSV file not found');
-    }
-
     // 1. Quick validation of file by counting rows
     const workbook = new ExcelJS.Workbook();
-    await workbook.csv.readFile(filePath);
+    await workbook.csv.read(Readable.from(buffer));
     const worksheet = workbook.getWorksheet(1);
     const totalRowsCount = worksheet ? worksheet.rowCount - 1 : 0; // Exclude header row
 
@@ -87,7 +79,7 @@ export class LeaveImportService implements ILeaveImportService {
 
     // 3. Trigger background processing (Fire and Forget - do not await!)
     setImmediate(() => {
-      this.processJob(job.id, companyId, adminId, filePath, mappings).catch((err) => {
+      this.processJob(job.id, companyId, adminId, buffer, mappings).catch((err) => {
         console.error(`❌ Background job ${job.id} failed:`, err);
       });
     });
@@ -111,7 +103,7 @@ export class LeaveImportService implements ILeaveImportService {
     jobId: string,
     companyId: string,
     adminId: string,
-    filePath: string,
+    buffer: Buffer,
     mappings: ImportLeavesStartRequest['mappings']
   ): Promise<void> {
     const rowErrors: { row: number; email: string; error: string }[] = [];
@@ -123,7 +115,7 @@ export class LeaveImportService implements ILeaveImportService {
       await this.repository.updateJobProgress(jobId, 'processing', 0, 0, 0, []);
 
       const workbook = new ExcelJS.Workbook();
-      await workbook.csv.readFile(filePath);
+      await workbook.csv.read(Readable.from(buffer));
       const worksheet = workbook.getWorksheet(1);
 
       if (!worksheet) {
@@ -281,9 +273,7 @@ export class LeaveImportService implements ILeaveImportService {
         rowErrors
       );
 
-      // Clean up uploaded file
-      this.cleanupFile(filePath);
-
+      // Clean up uploaded file - not needed as we use memory buffer
     } catch (error: any) {
       console.error(`❌ Fatal error in CSV background job ${jobId}:`, error);
       // Mark job as failed
@@ -295,7 +285,6 @@ export class LeaveImportService implements ILeaveImportService {
         processedCount,
         [{ row: 0, email: 'system', error: error.message || 'Fatal error parsing CSV file' }]
       );
-      this.cleanupFile(filePath);
     }
   }
 
@@ -371,15 +360,5 @@ export class LeaveImportService implements ILeaveImportService {
     const toUTC = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
     const msPerDay = 1000 * 60 * 60 * 24;
     return Math.max(1, Math.floor((toUTC - fromUTC) / msPerDay) + 1);
-  }
-
-  private cleanupFile(filePath: string): void {
-    try {
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
-      }
-    } catch (err) {
-      console.error(`⚠️ Failed to clean up file ${filePath}:`, err);
-    }
   }
 }

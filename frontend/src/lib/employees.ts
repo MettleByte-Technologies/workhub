@@ -121,7 +121,7 @@ export async function uploadFile(file: File): Promise<string> {
       fileUrl: string
       filename: string
     }
-  }>("/files/upload", formData, {
+  }>("/employees/profile/image", formData, {
     headers: {
       "Content-Type": "multipart/form-data",
     },
