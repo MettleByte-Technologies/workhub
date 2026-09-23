@@ -11,11 +11,7 @@ export class FileController {
       throw new BadRequestError('No file was uploaded. Make sure to attach a file using key name "file".');
     }
 
-    const protocol = req.protocol;
-    const host = req.get('host');
-    const baseUrl = `${protocol}://${host}`;
-
-    const result = await this.fileService.uploadImage(req.file, baseUrl);
+    const result = await this.fileService.uploadImage(req.file.buffer, req.file.originalname);
 
     sendSuccess(
       res,
