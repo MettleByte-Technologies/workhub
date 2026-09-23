@@ -75,6 +75,18 @@ export interface IProjectService {
     limit: number;
     offset: number;
   }>;
+
+  getProjectWorkLogsForExport(
+    projectId: string,
+    companyId: string,
+    employeeId: string | null,
+    fromDate: string | null,
+    toDate: string | null,
+    userContext: { userId: string; role: 'admin' | 'employee' }
+  ): Promise<{
+    project: DbProjectRow;
+    workLogs: DbProjectWorkLog[];
+  }>;
 }
 
 export class ProjectService implements IProjectService {
@@ -400,6 +412,75 @@ export class ProjectService implements IProjectService {
       total,
       limit,
       offset,
+    };
+  }
+
+  async getProjectWorkLogsForExport(
+    projectId: string,
+    companyId: string,
+    employeeId: string | null,
+    fromDate: string | null,
+    toDate: string | null,
+    userContext: { userId: string; role: 'admin' | 'employee' }
+  ): Promise<{
+    project: DbProjectRow;
+    workLogs: DbProjectWorkLog[];
+  }> {
+    // Verify project existence and company alignment
+    const project = await this.repository.getProjectById(projectId);
+    if (!project) {
+      throw new NotFoundError('Project not found');
+    }
+    const basic = await this.repository.getProjectByIdBasic(projectId);
+    if (!basic || basic.company_id !== companyId) {
+      throw new ForbiddenError('Access denied: Project belongs to a different company');
+    }
+
+    // Verify employee assignment if employee role
+    if (userContext.role === 'employee') {
+      const emp = await this.repository.getEmployeeByUserId(userContext.userId);
+      if (!emp) {
+        throw new ForbiddenError('Employee record not found for user');
+      }
+      const isMember = await this.repository.isProjectMember(projectId, emp.id);
+      if (!isMember) {
+        throw new ForbiddenError('Access denied: You are not assigned to this project');
+      }
+    }
+
+    // Validate employee ID filter if provided
+    if (employeeId) {
+      const empCompanyId = await this.repository.getEmployeeCompanyId(employeeId);
+      if (!empCompanyId) {
+        throw new NotFoundError('Employee not found');
+      }
+      if (empCompanyId !== companyId) {
+        throw new ForbiddenError('Access denied: Employee belongs to a different company');
+      }
+    }
+
+    // Validate dates if both are provided
+    if (fromDate && toDate) {
+      const start = new Date(fromDate);
+      const end = new Date(toDate);
+      if (start > end) {
+        throw new BadRequestError('From date must be before or equal to To date');
+      }
+    }
+
+    // Fetch all matching records without pagination (limit = null, offset = 0)
+    const workLogs = await this.repository.getProjectWorkLogs(
+      projectId,
+      employeeId,
+      fromDate,
+      toDate,
+      null,
+      0
+    );
+
+    return {
+      project,
+      workLogs,
     };
   }
 }

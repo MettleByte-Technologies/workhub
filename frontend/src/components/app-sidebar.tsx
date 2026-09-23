@@ -1,7 +1,22 @@
 import * as React from "react"
+import {
+  IconBeach,
+  IconCalendarEvent,
+  IconCopyCheck,
+  IconFileInvoice,
+  IconCalendarWeek,
+  IconLayout,
+  IconSquareRoundedCheck,
+  IconInnerShadowTop,
+  IconReceipt,
+  IconReport,
+  IconSettings,
+  IconUserSquareRounded,
+  IconStack2,
+} from "@tabler/icons-react"
 
 import { useAuth } from "@/hooks/use-auth"
-import { NavMain } from "@/components/nav-main"
+import { NavMain, type NavMainItem } from "@/components/nav-main"
 import { NavUser } from "@/components/nav-user"
 import {
   Sidebar,
@@ -12,49 +27,35 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import {
-  IconBeach,
-  IconCalendarEvent,
-  IconDashboard,
-  IconFileInvoice,
-  IconCalendarWeek ,
-  IconBriefcase2,
-  IconListDetails,
-  IconInnerShadowTop,
-  IconReceipt,
-  IconReport,
-  IconSettings,
-  IconUserSquareRounded,
-} from "@tabler/icons-react"
 
-const adminNavItems = [
-  { title: "Dashboard", url: "/dashboard", icon: <IconDashboard stroke={1.25} /> },
-  { title: "Employees", url: "/employees", icon: <IconUserSquareRounded stroke={1.25} /> },
-  { title: "Projects", url: "/projects", icon: <IconBriefcase2 stroke={1.25} /> },
-  { title: "Tasks", url: "/tasks", icon: <IconListDetails stroke={1.25} /> },
-  { title: "Work Logs", url: "/work-logs", icon: <IconCalendarWeek stroke={1.25} /> },
-  { title: "Leaves", url: "/leave", icon: <IconCalendarEvent stroke={1.25} /> },
-  { title: "Holidays", url: "/holidays", icon: <IconBeach stroke={1.25} /> },
-  { title: "Payroll", url: "/payroll", icon: <IconReceipt stroke={1.25} /> },
-  { title: "Invoice", url: "/invoice", icon: <IconFileInvoice stroke={1.25} /> },
-  { title: "Reports", url: "/reports", icon: <IconReport stroke={1.25} /> },
-  { title: "Settings", url: "/settings", icon: <IconSettings stroke={1.25} /> },
+const adminNavItems: NavMainItem[] = [
+  { title: "Dashboard", url: "/dashboard", icon: IconLayout },
+  { title: "Employees", url: "/employees", icon: IconUserSquareRounded },
+  { title: "Projects", url: "/projects", icon: IconStack2 },
+  { title: "Tasks", url: "/tasks", icon: IconCopyCheck },
+  { title: "Work Logs", url: "/work-logs", icon: IconCalendarWeek },
+  { title: "Leaves", url: "/leave", icon: IconCalendarEvent },
+  { title: "Holidays", url: "/holidays", icon: IconBeach },
+  { title: "Payroll", url: "/payroll", icon: IconReceipt },
+  { title: "Invoice", url: "/invoice", icon: IconFileInvoice },
+  { title: "Reports", url: "/reports", icon: IconReport },
+  { title: "Settings", url: "/settings", icon: IconSettings },
 ]
 
-const employeeNavItems = [
-  { title: "Dashboard", url: "/dashboard", icon: <IconDashboard stroke={1.25} /> },
-  { title: "Projects", url: "/projects", icon: <IconBriefcase2 stroke={1.25} /> },
-  { title: "Tasks", url: "/tasks", icon: <IconListDetails stroke={1.25} /> },
-  { title: "Work Logs", url: "/work-logs", icon: <IconCalendarWeek stroke={1.25} /> },
-  { title: "Leaves", url: "/leave", icon: <IconCalendarEvent stroke={1.25} /> },
-  { title: "Holidays", url: "/holidays", icon: <IconBeach stroke={1.25} /> },
-  { title: "Settings", url: "/settings", icon: <IconSettings stroke={1.25} /> },
-  { title: "Pay Slips", url: "/pay-slips", icon: <IconReceipt stroke={1.25} /> },
+const employeeNavItems: NavMainItem[] = [
+  { title: "Dashboard", url: "/dashboard", icon: IconLayout },
+  { title: "Projects", url: "/projects", icon: IconStack2 },
+  { title: "Tasks", url: "/tasks", icon: IconSquareRoundedCheck },
+  { title: "Work Logs", url: "/work-logs", icon: IconCalendarWeek },
+  { title: "Leaves", url: "/leave", icon: IconCalendarEvent },
+  { title: "Holidays", url: "/holidays", icon: IconBeach },
+  { title: "Settings", url: "/settings", icon: IconSettings },
+  { title: "Pay Slips", url: "/pay-slips", icon: IconReceipt },
 ]
 
 export function AppSidebar({
-  activeTab,
-  setActiveTab,
+  activeTab: _activeTab,
+  setActiveTab: _setActiveTab,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   activeTab?: string
@@ -62,10 +63,14 @@ export function AppSidebar({
 }) {
   const auth = useAuth()
 
-  // This component is only rendered inside a ProtectedRoute so auth is
-  // guaranteed to be "authenticated" here — but we handle the edge case anyway.
   if (auth.status !== "authenticated" || !auth.user) return null
 
+  console.log('AppSidebar rendering');
+
+React.useEffect(() => {
+  console.time('AppSidebar mount');
+  return () => console.timeEnd('AppSidebar mount');
+}, [])
   const { user, profile } = auth
   const navItems = user.role === "employee" ? employeeNavItems : adminNavItems
   const displayName = profile && (profile.firstName || profile.lastName)
@@ -74,7 +79,7 @@ export function AppSidebar({
   const avatarUrl = profile?.photoUrl || ""
 
   return (
-    <Sidebar collapsible="offcanvas" {...props}>
+    <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -91,7 +96,7 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navItems} activeTab={activeTab} />
+        <NavMain items={navItems} />
       </SidebarContent>
       <SidebarFooter>
         <NavUser
@@ -105,3 +110,4 @@ export function AppSidebar({
     </Sidebar>
   )
 }
+

@@ -9,6 +9,7 @@ import {
 } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -227,7 +228,7 @@ export default function TasksPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col min-w-0 w-full">
       {/* Header Panel */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 lg:px-6 py-4 md:py-6">
         <div className="flex flex-col gap-1">
@@ -308,7 +309,7 @@ export default function TasksPage() {
       </div>
 
       {/* Main Table Area */}
-      <div className="flex-1 px-4 lg:px-6 pb-6">
+      <div className="flex-1 px-4 lg:px-6 pb-6 min-w-0 w-full">
         {isLoading ? (
           <div className="flex h-32 items-center justify-center text-muted-foreground gap-2">
             <IconLoader className="size-5 animate-spin" />
@@ -324,7 +325,7 @@ export default function TasksPage() {
                 navigate("/tasks")
               }
             }}
-            className="w-full flex flex-col h-full"
+            className="w-full flex flex-col h-full min-w-0"
           >
             <div className="flex justify-between items-center mb-4">
               <TabsList>
@@ -333,8 +334,8 @@ export default function TasksPage() {
               </TabsList>
             </div>
             {currentView === "list" ? (
-              <TabsContent value="list" className="mt-0 focus-visible:outline-none flex-1">
-                <div className={isTasksFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+              <TabsContent value="list" className="mt-0 focus-visible:outline-none flex-1 min-w-0 w-full">
+                <div className={cn("min-w-0 w-full", isTasksFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200")}>
                   <TaskTable
                     data={tasks}
                     totalCount={totalCount}
@@ -352,8 +353,8 @@ export default function TasksPage() {
                 </div>
               </TabsContent>
             ) : (
-              <TabsContent value="kanban" className="mt-0 focus-visible:outline-none flex-1">
-                <div className={isTasksFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
+              <TabsContent value="kanban" className="mt-0 focus-visible:outline-none flex-1 min-w-0 w-full">
+                <div className={cn("min-w-0 w-full", isTasksFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200")}>
                   <TaskKanban
                     data={tasks}
                     isAdmin={isAdmin}

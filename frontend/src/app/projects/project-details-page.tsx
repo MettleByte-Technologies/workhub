@@ -223,7 +223,7 @@ export default function ProjectDetailsPage() {
           </TabsContent>
 
           <TabsContent value="logs" className="mt-0 outline-hidden">
-            <ProjectLogsTab projectId={routeProjectId!} />
+            <ProjectLogsTab projectId={routeProjectId!} projectName={activeProject?.title} />
           </TabsContent>
         </Tabs>
       </div>

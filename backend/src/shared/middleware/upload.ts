@@ -12,18 +12,6 @@ const fileFilter = (_req: any, file: Express.Multer.File, cb: multer.FileFilterC
   }
 };
 
-// File type filter: allow CSV/text files only
-const csvFileFilter = (_req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
-  const allowedTypes = ['text/csv', 'application/csv', 'application/vnd.ms-excel', 'text/plain', 'text/x-csv'];
-  const ext = path.extname(file.originalname).toLowerCase();
-  
-  if (allowedTypes.includes(file.mimetype) || ext === '.csv') {
-    cb(null, true);
-  } else {
-    cb(new BadRequestError('Only CSV files (.csv) are allowed'));
-  }
-};
-
 export const uploadMemory = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -38,6 +26,18 @@ export const upload = multer({
     fileSize: 5 * 1024 * 1024, // 5MB limit
   },
 });
+
+// File type filter: allow CSV/text files only
+const csvFileFilter = (_req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+  const allowedTypes = ['text/csv', 'application/csv', 'application/vnd.ms-excel', 'text/plain', 'text/x-csv'];
+  const ext = path.extname(file.originalname).toLowerCase();
+  
+  if (allowedTypes.includes(file.mimetype) || ext === '.csv') {
+    cb(null, true);
+  } else {
+    cb(new BadRequestError('Only CSV files (.csv) are allowed'));
+  }
+};
 
 export const uploadCSV = multer({
   storage: multer.memoryStorage(),

@@ -85,6 +85,8 @@ export const projectWorkLogSchema = z.object({
   lastName: z.string(),
   email: z.string(),
   avatarUrl: z.string().nullable().optional(),
+  startTime: z.string().nullable().optional(),
+  endTime: z.string().nullable().optional(),
   workedHours: z.number(),
   projectSummary: z.string(),
 });
@@ -96,7 +98,14 @@ export const projectWorkLogsResponseSchema = z.object({
   offset: z.number(),
 });
 
+export const exportProjectWorkLogsQuerySchema = z.object({
+  employeeId: z.string().uuid('Invalid employee ID format').optional().nullable(),
+  fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid from date format (YYYY-MM-DD)').optional().nullable(),
+  toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid to date format (YYYY-MM-DD)').optional().nullable(),
+});
+
 export type GetProjectWorkLogsQuery = z.infer<typeof getProjectWorkLogsQuerySchema>;
+export type ExportProjectWorkLogsQuery = z.infer<typeof exportProjectWorkLogsQuerySchema>;
 export type ProjectWorkLog = z.infer<typeof projectWorkLogSchema>;
 export type ProjectWorkLogsResponse = z.infer<typeof projectWorkLogsResponseSchema>;
 

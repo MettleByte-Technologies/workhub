@@ -37,7 +37,7 @@ export default function AccountSettings() {
   }
 
   return (
-    <div className="max-w-2xl mt-4">
+    <div className="mt-4">
       <div className="space-y-6 p-6 border border-border/60 rounded-lg bg-card/45">
         <div>
           <h3 className="text-base font-medium text-foreground flex items-center gap-2">

@@ -190,9 +190,10 @@ export function WorkLogTable({
         ),
         cell: ({ row }) => {
           const status = row.original.status || "pending"
+          const statusKey = (status || "pending") as keyof typeof workLogStatusMap
           if (status === "approved") {
             return (
-              <Badge variant={workLogStatusMap[status]} className="px-1.5">
+              <Badge variant={workLogStatusMap[statusKey]} className="px-1.5">
                 <IconCircleCheckFilled className="size-3.5 mr-1" />
                 Approved
               </Badge>
@@ -200,14 +201,14 @@ export function WorkLogTable({
           }
           if (status === "rejected") {
             return (
-              <Badge variant={workLogStatusMap[status]} className="px-1.5">
+              <Badge variant={workLogStatusMap[statusKey]} className="px-1.5">
                 <IconCircleXFilled className="size-3.5 mr-1" />
                 Rejected
               </Badge>
             )
           }
           return (
-            <Badge variant={workLogStatusMap[status]} className="px-1.5">
+            <Badge variant={workLogStatusMap[statusKey]} className="px-1.5">
               <IconLoader className="size-3.5 mr-1" />
               Pending
             </Badge>

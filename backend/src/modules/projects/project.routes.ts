@@ -14,6 +14,7 @@ import {
   addProjectMemberRequestSchema,
   getProjectsQuerySchema,
   getProjectWorkLogsQuerySchema,
+  exportProjectWorkLogsQuerySchema,
 } from './project.schema';
 
 const router = Router();
@@ -72,6 +73,17 @@ router.get(
   '/:id/members',
   validateRequest({ params: projectIdParamSchema }),
   asyncHandler(controller.getProjectMembers)
+);
+
+// GET /api/projects/:id/work-logs/export-excel - Export project work logs to Excel (Admin only)
+router.get(
+  '/:id/work-logs/export-excel',
+  requireRole('admin'),
+  validateRequest({
+    params: projectIdParamSchema,
+    query: exportProjectWorkLogsQuerySchema,
+  }),
+  asyncHandler(controller.exportProjectWorkLogsExcel)
 );
 
 // GET /api/projects/:id/work-logs - Retrieve work logs for a specific project

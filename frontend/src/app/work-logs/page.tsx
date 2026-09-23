@@ -143,7 +143,7 @@ export default function WorkLogsPage() {
     offset: pagination.pageIndex * pagination.pageSize,
   }), [empIdParam, fromDate, toDate, statusFilter, debouncedSearchTerm, sorting, pagination])
 
-  const { data: workLogsData, isLoading: isLogsLoading, isFetching: isLogsFetching, error: logsError } = useWorkLogs(
+  const { data: workLogsData, isLoading: isLogsLoading, isFetching: isLogsFetching, refetch: refetchLogs, error: logsError } = useWorkLogs(
     workLogsParams,
     { enabled: isAdmin || !!auth.profile?.employeeId }
   )
@@ -380,7 +380,7 @@ export default function WorkLogsPage() {
         onOpenChange={setIsModalOpen}
         mode={modalMode}
         workLogId={selectedWorkLogId}
-        onSuccess={() => {}}
+        onSuccess={() => refetchLogs()}
       />
 
       {/* Single Approve Modal */}

@@ -78,7 +78,7 @@ export interface IProjectRepository {
     employeeId: string | null,
     fromDate: string | null,
     toDate: string | null,
-    limit: number,
+    limit: number | null,
     offset: number
   ): Promise<DbProjectWorkLog[]>;
 }
@@ -239,7 +239,7 @@ export class ProjectRepository implements IProjectRepository {
     employeeId: string | null,
     fromDate: string | null,
     toDate: string | null,
-    limit: number,
+    limit: number | null,
     offset: number
   ): Promise<DbProjectWorkLog[]> {
     return await callProcedure<DbProjectWorkLog>(

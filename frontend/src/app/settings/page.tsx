@@ -3,7 +3,7 @@ import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import axios from "axios"
-import { format, parseISO } from "date-fns"
+import { format } from "date-fns"
 import {
   IconCamera,
   IconUser,
@@ -338,16 +338,6 @@ export default function SettingsPage() {
     setPreviewPhoto(URL.createObjectURL(file))
   }
 
-  const formatDateDisplay = (dateStr: string | null | undefined): string => {
-    if (!dateStr) return "—"
-    try {
-      const d = parseISO(dateStr)
-      if (!isNaN(d.getTime())) {
-        return format(d, "dd MMM yyyy")
-      }
-    } catch (e) {}
-    return dateStr
-  }
 
   if (isLoading) {
     return (
@@ -648,7 +638,7 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Right */}
-                  <div className="flex-1 max-w-xl space-y-5">
+                  <div className="flex-1 space-y-5">
                     <Field>
                       <FieldLabel htmlFor="beneficiaryName" required>Beneficiary name</FieldLabel>
                       <Controller

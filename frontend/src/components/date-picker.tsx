@@ -103,11 +103,10 @@ export function DatePicker({
             variant="outline"
             id={id}
             disabled={disabled}
-            aria-invalid={Boolean(error)}
             className={cn(
               "w-full justify-start text-left font-normal h-9 px-3 bg-background",
               !parsedDate && "text-muted-foreground",
-              error && "border-destructive aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20",
+              error && "border-destructive focus-visible:ring-destructive",
             )}
           >
             <IconCalendar className="mr-2 size-4 text-muted-foreground shrink-0" />

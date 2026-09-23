@@ -3,8 +3,15 @@ import { IProjectService } from './project.service';
 import { ProjectMapper } from './project.mapper';
 import { sendSuccess } from '../../shared/utils/response';
 import { UnauthorizedError } from '../../shared/utils/errors';
+import { ExcelBuilderService } from '../../shared/file-generation/excel-builder.service';
+import {
+  projectWorkLogExcelColumns,
+  mapProjectWorkLogsToExcelRows,
+} from './project-work-log-excel.mapper';
 
 export class ProjectController {
+  private readonly excelBuilderService = new ExcelBuilderService();
+
   constructor(private readonly service: IProjectService) {}
 
   createProject = async (req: Request, res: Response): Promise<void> => {
@@ -177,5 +184,43 @@ export class ProjectController {
       },
       'Project work logs retrieved successfully'
     );
+  };
+
+  exportProjectWorkLogsExcel = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { companyId, id: userId, role } = req.user;
+    const { id: projectId } = req.params;
+    const { employeeId, fromDate, toDate } = req.query as {
+      employeeId?: string;
+      fromDate?: string;
+      toDate?: string;
+    };
+
+    const { project, workLogs } = await this.service.getProjectWorkLogsForExport(
+      projectId,
+      companyId,
+      employeeId || null,
+      fromDate || null,
+      toDate || null,
+      { userId, role }
+    );
+
+    const rows = mapProjectWorkLogsToExcelRows(workLogs);
+    const buffer = await this.excelBuilderService.build(projectWorkLogExcelColumns, rows);
+
+    const sanitizedTitle = (project.title || 'project')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, '_')
+      .replace(/[^a-z0-9_-]/g, '')
+      .replace(/_+/g, '_');
+    const exportDate = new Date().toISOString().slice(0, 10);
+    const filename = `${sanitizedTitle}_timesheet_${exportDate}.xlsx`;
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
   };
 }

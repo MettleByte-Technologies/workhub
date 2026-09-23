@@ -73,15 +73,7 @@ function TruncatedText({
   }, [])
 
   React.useEffect(() => {
-    const el = ref.current
-    if (!el) return
-
     checkTruncation()
-    const observer = new ResizeObserver(() => {
-      checkTruncation()
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
   }, [text, checkTruncation])
 
   const handleKeyDown = onClick

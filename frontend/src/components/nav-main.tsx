@@ -1,4 +1,8 @@
+"use client"
+
 import * as React from "react"
+import { Link, useLocation } from "react-router-dom"
+import { IconFingerprint, IconLoader, type Icon } from "@tabler/icons-react"
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -6,12 +10,10 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { Link, useLocation, matchPath } from "react-router-dom"
 import { useAuth } from "@/hooks/use-auth"
 import { getAttendanceStatus, checkIn, checkOut, type AttendanceStatus, type CheckOutResult } from "@/lib/attendance"
 import { WorkLogModal } from "@/components/work-log-modal"
 import { toast } from "sonner"
-import { IconFingerprint, IconLoader } from "@tabler/icons-react"
 import {
   Dialog,
   DialogContent,
@@ -22,17 +24,16 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 
+export interface NavMainItem {
+  title: string
+  url: string
+  icon?: Icon
+}
+
 export function NavMain({
   items,
-  activeTab,
 }: {
-  items: {
-    title: string
-    url: string
-    icon?: React.ReactNode
-  }[]
-  activeTab?: string
-  setActiveTab?: (tab: string) => void
+  items: NavMainItem[]
 }) {
   const auth = useAuth()
   const location = useLocation()
@@ -44,6 +45,26 @@ export function NavMain({
 
   const isEmployee = auth.status === "authenticated" && auth.user?.role === "employee"
 
+  console.log('NavMain rendering');
+
+  React.useEffect(() => {
+    console.log('NavMain mounted');
+    return () => console.log('NavMain unmounted');
+  }, [])
+
+  // const fetchAttendanceStatus = React.useCallback(async () => {
+  //   if (!isEmployee) return
+  //   try {
+  //     const status = await getAttendanceStatus()
+  //     setAttendance(status)
+  //   } catch (err: any) {
+  //     console.error("Failed to fetch attendance status:", err)
+  //   }
+  // }, [isEmployee])
+
+  // React.useEffect(() => {
+  //   fetchAttendanceStatus()
+  // }, [fetchAttendanceStatus])
   const fetchAttendanceStatus = React.useCallback(async () => {
     if (!isEmployee) return
     try {
@@ -52,11 +73,12 @@ export function NavMain({
     } catch (err: any) {
       console.error("Failed to fetch attendance status:", err)
     }
-  }, [isEmployee])
+  }, [])  // ✅ Remove [isEmployee] dependency
 
   React.useEffect(() => {
+    if (!isEmployee) return  // ✅ Guard inside effect
     fetchAttendanceStatus()
-  }, [fetchAttendanceStatus])
+  }, [isEmployee, fetchAttendanceStatus])
 
   const handleCheckIn = async () => {
     if (loading) return
@@ -97,7 +119,7 @@ export function NavMain({
 
   // Determine button state
   let buttonText = ""
-  let buttonAction: () => void = () => {}
+  let buttonAction: () => void = () => { }
   let showButton = false
 
   if (isEmployee && attendance) {
@@ -109,8 +131,6 @@ export function NavMain({
       showButton = true
       buttonText = "Check Out"
       buttonAction = () => setIsConfirmOpen(true)
-    } else {
-      showButton = false
     }
   }
 
@@ -138,8 +158,9 @@ export function NavMain({
         )}
         <SidebarMenu>
           {items.map((item) => {
-            // Check if the current URL matches the item's URL or any sub-route of it
-            const isActive = !!matchPath({ path: item.url, end: false }, location.pathname)
+            const isActive =
+              location.pathname === item.url ||
+              (item.url !== "/dashboard" && item.url !== "/" && location.pathname.startsWith(item.url))
 
             return (
               <SidebarMenuItem key={item.title}>
@@ -149,7 +170,7 @@ export function NavMain({
                   asChild
                 >
                   <Link to={item.url}>
-                    {item.icon}
+                    {item.icon && <item.icon stroke={1.25} />}
                     <span>{item.title}</span>
                   </Link>
                 </SidebarMenuButton>
@@ -159,44 +180,47 @@ export function NavMain({
         </SidebarMenu>
       </SidebarGroupContent>
 
-      <WorkLogModal
-        open={isModalOpen}
-        onOpenChange={setIsModalOpen}
-        checkoutResult={checkoutResult}
-        onSuccess={fetchAttendanceStatus}
-      />
+      {isModalOpen && (
+        <WorkLogModal
+          open={isModalOpen}
+          onOpenChange={setIsModalOpen}
+          checkoutResult={checkoutResult}
+          onSuccess={fetchAttendanceStatus}
+        />
+      )}
 
-      {/* Check-Out Confirmation Modal */}
-      <Dialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Confirm Check-Out</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to check out for today? This will record your exit time and open the daily work log form.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsConfirmOpen(false)}
-              disabled={loading}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={async () => {
-                setIsConfirmOpen(false)
-                await handleCheckOut()
-              }}
-              disabled={loading}
-            >
-              {loading ? "Checking out..." : "Confirm"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {isConfirmOpen && (
+        <Dialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Confirm Check-Out</DialogTitle>
+              <DialogDescription>
+                Are you sure you want to check out for today? This will record your exit time and open the daily work log form.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsConfirmOpen(false)}
+                disabled={loading}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={async () => {
+                  setIsConfirmOpen(false)
+                  await handleCheckOut()
+                }}
+                disabled={loading}
+              >
+                {loading ? "Checking out..." : "Confirm"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </SidebarGroup>
   )
 }

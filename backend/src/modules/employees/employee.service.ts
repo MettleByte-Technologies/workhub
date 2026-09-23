@@ -567,14 +567,14 @@ export class EmployeeService implements IEmployeeService {
   ): Promise<{ fileUrl: string; filename: string }> {
     const fileService = new FileService();
 
-    const { fileId, iv, authTag } = await fileService.uploadFile(buffer, originalName);
+    const { fileId, iv, authTag, mimeType: compressedMimeType } = await fileService.uploadImage(buffer, originalName);
 
     await this.employeeRepository.updateProfileImage(
       userId,
       fileId,
       iv,
       authTag,
-      mimeType,
+      compressedMimeType || mimeType,
       fileUrl
     );
 

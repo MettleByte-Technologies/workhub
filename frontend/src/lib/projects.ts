@@ -147,3 +147,30 @@ export async function getProjectWorkLogs(
   return res.data.data
 }
 
+export interface ExportProjectWorkLogsParams {
+  employeeId?: string | null
+  fromDate?: string | null
+  toDate?: string | null
+}
+
+export async function exportProjectWorkLogs(
+  projectId: string,
+  params?: ExportProjectWorkLogsParams
+): Promise<{ blob: Blob; filename?: string }> {
+  const res = await apiClient.get<Blob>(`/projects/${projectId}/work-logs/export-excel`, {
+    params,
+    responseType: "blob",
+  })
+
+  let filename: string | undefined
+  const disposition = res.headers["content-disposition"]
+  if (disposition) {
+    const match = disposition.match(/filename="?([^";]+)"?/i)
+    if (match?.[1]) {
+      filename = match[1]
+    }
+  }
+
+  return { blob: res.data, filename }
+}
+

@@ -14,7 +14,6 @@ export interface DateRangePickerProps {
   value?: DateRange | null
   onChange?: (range: DateRange | undefined) => void
   disabled?: boolean
-  error?: string
   className?: string
 }
 
@@ -22,7 +21,6 @@ export function DateRangePicker({
   value,
   onChange,
   disabled = false,
-  error,
   className,
 }: DateRangePickerProps) {
   const [open, setOpen] = React.useState(false)
@@ -39,11 +37,9 @@ export function DateRangePicker({
             id="date-range"
             variant="outline"
             disabled={disabled}
-            aria-invalid={Boolean(error)}
             className={cn(
               "w-full justify-start text-left font-normal h-9 px-3 bg-background",
-              !selectedRange && "text-muted-foreground",
-              error && "border-destructive aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
+              !selectedRange && "text-muted-foreground"
             )}
           >
             <IconCalendar className="mr-2 size-4 text-muted-foreground shrink-0" />
