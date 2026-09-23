@@ -209,17 +209,11 @@ export interface IEmployeeRepository {
   getEmployeeComponents(employeeId: string): Promise<DbEmployeeComponent[]>;
   updateProfileImage(
     userId: string,
-    telegramFileId: string,
-    telegramIv: string,
-    telegramAuthTag: string,
-    telegramMimeType: string,
+    profileImageId: string,
     photoUrl: string
   ): Promise<void>;
   getProfileImage(userId: string): Promise<{
-    telegram_file_id: string;
-    telegram_iv: string;
-    telegram_auth_tag: string;
-    telegram_mime_type: string;
+    profile_image_id: string;
   } | null>;
 }
 
@@ -505,30 +499,21 @@ export class EmployeeRepository implements IEmployeeRepository {
 
   async updateProfileImage(
     userId: string,
-    telegramFileId: string,
-    telegramIv: string,
-    telegramAuthTag: string,
-    telegramMimeType: string,
+    profileImageId: string,
     photoUrl: string
   ): Promise<void> {
     await callProcedure(
       'sp_update_employee_profile_image',
-      [userId, telegramFileId, telegramIv, telegramAuthTag, telegramMimeType, photoUrl],
+      [userId, profileImageId, photoUrl],
       { type: 'procedure', outParamsCount: 0 }
     );
   }
 
   async getProfileImage(userId: string): Promise<{
-    telegram_file_id: string;
-    telegram_iv: string;
-    telegram_auth_tag: string;
-    telegram_mime_type: string;
+    profile_image_id: string;
   } | null> {
     const results = await callProcedure<{
-      telegram_file_id: string;
-      telegram_iv: string;
-      telegram_auth_tag: string;
-      telegram_mime_type: string;
+      profile_image_id: string;
     }>(
       'sp_get_employee_profile_image',
       [userId],

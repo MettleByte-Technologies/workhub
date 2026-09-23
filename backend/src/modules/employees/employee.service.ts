@@ -122,7 +122,6 @@ export interface IEmployeeService {
     userId: string,
     buffer: Buffer,
     originalName: string,
-    mimeType: string,
     fileUrl: string
   ): Promise<{ fileUrl: string; filename: string }>;
 
@@ -562,19 +561,15 @@ export class EmployeeService implements IEmployeeService {
     userId: string,
     buffer: Buffer,
     originalName: string,
-    mimeType: string,
     fileUrl: string
   ): Promise<{ fileUrl: string; filename: string }> {
     const fileService = new FileService();
 
-    const { fileId, iv, authTag, mimeType: compressedMimeType } = await fileService.uploadImage(buffer, originalName);
+    const { fileId } = await fileService.uploadImage(buffer, originalName);
 
     await this.employeeRepository.updateProfileImage(
       userId,
       fileId,
-      iv,
-      authTag,
-      compressedMimeType || mimeType,
       fileUrl
     );
 
@@ -586,18 +581,14 @@ export class EmployeeService implements IEmployeeService {
   ): Promise<{ buffer: Buffer; mimeType: string }> {
     const profileImage = await this.employeeRepository.getProfileImage(userId);
     
-    if (!profileImage || !profileImage.telegram_file_id) {
+    if (!profileImage || !profileImage.profile_image_id) {
       throw new NotFoundError('Profile image not found');
     }
 
     const fileService = new FileService();
 
-    const buffer = await fileService.retrieveFile(
-      profileImage.telegram_file_id,
-      profileImage.telegram_iv,
-      profileImage.telegram_auth_tag
-    );
+    const { buffer, mimeType } = await fileService.retrieveFile(profileImage.profile_image_id);
 
-    return { buffer, mimeType: profileImage.telegram_mime_type };
+    return { buffer, mimeType: mimeType || 'image/webp' };
   }
 }

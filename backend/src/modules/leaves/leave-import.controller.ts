@@ -20,10 +20,7 @@ export class LeaveImportController {
     const fileService = new FileService();
 
     // Encrypt and upload to telegram via FileService
-    const { fileId: telegramFileId, iv, authTag } = await fileService.uploadFile(req.file.buffer, req.file.originalname);
-    
-    // Create a composite fileKey
-    const fileKey = `${telegramFileId}:${iv}:${authTag}`;
+    const { fileId: fileKey } = await fileService.uploadFile(req.file.buffer, req.file.originalname, req.file.mimetype);
 
     sendSuccess(
       res,
@@ -44,17 +41,16 @@ export class LeaveImportController {
     const { companyId, id: adminId } = req.user;
     const { fileKey, mappings } = req.body;
 
-    const parts = fileKey.split(':');
-    if (parts.length !== 3) {
-      throw new BadRequestError('Invalid fileKey format.');
+    if (!fileKey) {
+      throw new BadRequestError('fileKey is required.');
     }
-    const [telegramFileId, iv, authTag] = parts;
 
     // Download and decrypt from Telegram via FileService
     let buffer: Buffer;
     try {
       const fileService = new FileService();
-      buffer = await fileService.retrieveFile(telegramFileId, iv, authTag);
+      const result = await fileService.retrieveFile(fileKey);
+      buffer = result.buffer;
     } catch (e) {
       throw new BadRequestError('CSV file not found on Telegram or has expired.');
     }

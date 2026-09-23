@@ -166,6 +166,14 @@ export async function sendSelectedPayrollSlips(year: number, month: number, empl
   await apiClient.post("/payroll/send-slips-selected", { year, month, employeeIds })
 }
 
+export async function savePayrollSlips(year: number, month: number): Promise<void> {
+  await apiClient.post("/payroll/save-slips", { year, month })
+}
+
+export async function saveSelectedPayrollSlips(year: number, month: number, employeeIds: string[]): Promise<void> {
+  await apiClient.post("/payroll/save-slips-selected", { year, month, employeeIds })
+}
+
 export interface SalaryComponent {
   id: string
   name: string

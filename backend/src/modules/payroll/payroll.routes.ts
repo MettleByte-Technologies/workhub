@@ -57,4 +57,16 @@ router.post(
   asyncHandler(payrollController.downloadSelectedPayrollSlips)
 );
 
+router.post(
+  '/save-slips',
+  validateRequest({ body: getPayrollSchema }),
+  asyncHandler(payrollController.savePayrollSlips)
+);
+
+router.post(
+  '/save-slips-selected',
+  validateRequest({ body: selectedPayrollSlipsSchema }),
+  asyncHandler(payrollController.saveSelectedPayrollSlips)
+);
+
 export default router;

@@ -61,6 +61,7 @@ export interface IPayrollRepository {
   getCompanyBankConfig(companyId: string): Promise<DbCompanyBankConfig | null>;
   getPayrollSlipsBatch(companyId: string, year: number, month: number): Promise<DbPayslipBatchEmployee[]>;
   getCompanyDetails(companyId: string): Promise<{ name: string; address: string | null } | null>;
+  savePayrollSlip(employeeId: string, year: number, month: number, fileId: string, adminId: string): Promise<void>;
 }
 
 export class PayrollRepository implements IPayrollRepository {
@@ -96,6 +97,20 @@ export class PayrollRepository implements IPayrollRepository {
       [companyId]
     );
     return result.rows[0] || null;
+  }
+
+  async savePayrollSlip(
+    employeeId: string,
+    year: number,
+    month: number,
+    fileId: string,
+    adminId: string
+  ): Promise<void> {
+    await callProcedure(
+      'sp_save_payroll_slip',
+      [employeeId, year, month, fileId, adminId],
+      { type: 'procedure', outParamsCount: 0 }
+    );
   }
 }
 

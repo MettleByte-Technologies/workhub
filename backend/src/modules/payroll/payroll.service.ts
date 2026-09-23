@@ -5,6 +5,7 @@ import { sendEmailWithAttachment } from '../../shared/utils/email';
 import fs from 'fs/promises';
 import path from 'path';
 import { ZipArchive } from 'archiver';
+import { FileService } from '../files/file.service';
 
 export interface CompanyPayrollData {
   year: number;
@@ -40,6 +41,8 @@ export interface IPayrollService {
   processSelectedPayslipsBatch(companyId: string, year: number, month: number, employeeIds: string[]): Promise<void>;
   downloadPayrollSlipsAsZip(companyId: string, year: number, month: number): Promise<Buffer>;
   downloadSelectedPayrollSlipsAsZip(companyId: string, year: number, month: number, employeeIds: string[]): Promise<Buffer>;
+  saveMonthlyPayslipsBatch(companyId: string, year: number, month: number, adminId: string): Promise<void>;
+  saveSelectedPayslipsBatch(companyId: string, year: number, month: number, employeeIds: string[], adminId: string): Promise<void>;
 }
 
 const MONTH_NAMES = [
@@ -123,9 +126,6 @@ export class PayrollService implements IPayrollService {
    * Runs asynchronously in the background.
    */
   async processMonthlyPayslipsBatch(companyId: string, year: number, month: number): Promise<void> {
-    console.log(
-      `[PayrollService] Starting background batch payslip processing for Company: ${companyId}, Period: ${month}/${year}`
-    );
 
     try {
       const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
@@ -133,7 +133,6 @@ export class PayrollService implements IPayrollService {
       const employees = await this.payrollRepository.getPayrollSlipsBatch(companyId, year, month);
 
       if (employees.length === 0) {
-        console.log(`[PayrollService] No employee payroll records found for Period: ${month}/${year}`);
         return;
       }
 
@@ -149,9 +148,6 @@ export class PayrollService implements IPayrollService {
     month: number,
     employeeIds: string[]
   ): Promise<void> {
-    console.log(
-      `[PayrollService] Starting background selected payslip processing for Company: ${companyId}, Period: ${month}/${year}, employees: ${employeeIds.length}`
-    );
 
     try {
       const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
@@ -161,7 +157,6 @@ export class PayrollService implements IPayrollService {
       );
 
       if (employees.length === 0) {
-        console.log(`[PayrollService] No matching selected employee payroll records found for Period: ${month}/${year}`);
         return;
       }
 
@@ -172,9 +167,6 @@ export class PayrollService implements IPayrollService {
   }
 
   async downloadPayrollSlipsAsZip(companyId: string, year: number, month: number): Promise<Buffer> {
-    console.log(
-      `[PayrollService] Generating payroll slips ZIP for Company: ${companyId}, Period: ${month}/${year}`
-    );
 
     try {
       const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
@@ -198,9 +190,6 @@ export class PayrollService implements IPayrollService {
     month: number,
     employeeIds: string[]
   ): Promise<Buffer> {
-    console.log(
-      `[PayrollService] Generating selected payroll slips ZIP for Company: ${companyId}, Period: ${month}/${year}, employees: ${employeeIds.length}`
-    );
 
     const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
     const companyName = companyDetails?.name || 'WorkHub';
@@ -236,7 +225,6 @@ export class PayrollService implements IPayrollService {
       for (const employee of employees) {
         const fullName = `${employee.firstName} ${employee.lastName}`.trim();
         try {
-          console.log(`[PayrollService] Generating payslip for ${fullName} (${employee.employeeId !== null && employee.employeeId !== undefined ? employee.employeeId : employee.id})`);
           const compiledHtml = this.compileTemplate(
             rawTemplate,
             employee,
@@ -272,12 +260,99 @@ export class PayrollService implements IPayrollService {
       }
     } finally {
       await browser.close();
-      console.log('[PayrollService] Puppeteer browser instance closed.');
     }
 
-    console.log(`[PayrollService] Batch complete. Success: ${successCount}, Failures: ${failCount}`);
     if (failures.length > 0) {
-      console.log('[PayrollService] Failed employees list:', JSON.stringify(failures, null, 2));
+    }
+  }
+
+  async saveMonthlyPayslipsBatch(companyId: string, year: number, month: number, adminId: string): Promise<void> {
+    try {
+      const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
+      const companyName = companyDetails?.name || 'WorkHub';
+      const employees = await this.payrollRepository.getPayrollSlipsBatch(companyId, year, month);
+
+      if (employees.length === 0) {
+        return;
+      }
+
+      await this.savePayslipsForEmployees(employees, companyName, year, month, adminId);
+    } catch (batchError) {
+      console.error('[PayrollService] Fatal error in batch save payslip runner:', batchError);
+    }
+  }
+
+  async saveSelectedPayslipsBatch(
+    companyId: string,
+    year: number,
+    month: number,
+    employeeIds: string[],
+    adminId: string
+  ): Promise<void> {
+    try {
+      const companyDetails = await this.payrollRepository.getCompanyDetails(companyId);
+      const companyName = companyDetails?.name || 'WorkHub';
+      const employees = (await this.payrollRepository.getPayrollSlipsBatch(companyId, year, month)).filter((employee) =>
+        employeeIds.includes(employee.id) || (employee.employeeId !== null && employee.employeeId !== undefined && employeeIds.includes(String(employee.employeeId)))
+      );
+
+      if (employees.length === 0) {
+        return;
+      }
+
+      await this.savePayslipsForEmployees(employees, companyName, year, month, adminId);
+    } catch (batchError) {
+      console.error('[PayrollService] Fatal error in selected save payslip runner:', batchError);
+    }
+  }
+
+  private async savePayslipsForEmployees(
+    employees: DbPayslipBatchEmployee[],
+    companyName: string,
+    year: number,
+    month: number,
+    adminId: string
+  ): Promise<void> {
+    const templatePath = path.join(process.cwd(), 'src/shared/templates/payslip-template.html');
+    const rawTemplate = await fs.readFile(templatePath, 'utf8');
+    const payPeriod = `${MONTH_NAMES[month - 1]} ${year}`;
+    const lastDay = new Date(year, month, 0).getDate();
+    const paymentDate = `${String(lastDay).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+    const browser = await this.pdfService.launchBrowser();
+    const fileService = new FileService();
+
+    try {
+      for (const employee of employees) {
+        const fullName = `${employee.firstName} ${employee.lastName}`.trim();
+        try {
+          const compiledHtml = this.compileTemplate(
+            rawTemplate,
+            employee,
+            companyName,
+            payPeriod,
+            paymentDate,
+            year,
+            month
+          );
+          const pdfBuffer = await this.pdfService.generateFromHtml(browser, compiledHtml);
+          const filename = `${employee.firstName}_${employee.lastName}_Salary_Slip_${MONTH_NAMES[month - 1]}_${year}.pdf`;
+
+          const { fileId } = await fileService.uploadFile(pdfBuffer, filename, 'application/pdf');
+
+          await this.payrollRepository.savePayrollSlip(
+            employee.id,
+            year,
+            month,
+            fileId,
+            adminId
+          );
+
+        } catch (error) {
+          console.error(`[PayrollService] Failed to save payslip for ${fullName}:`, error);
+        }
+      }
+    } finally {
+      await browser.close();
     }
   }
 
@@ -305,7 +380,6 @@ export class PayrollService implements IPayrollService {
         const fullName = `${employee.firstName} ${employee.lastName}`.trim();
 
         try {
-          console.log(`[PayrollService] Generating payslip for ${fullName} (${employee.employeeId !== null && employee.employeeId !== undefined ? employee.employeeId : employee.id})`);
           const htmlContent = this.compileTemplate(
             rawTemplate,
             employee,
@@ -324,13 +398,12 @@ export class PayrollService implements IPayrollService {
       }
 
       await new Promise<void>((resolve, reject) => {
-        archive.on('finish', () => resolve());
+        archive.on('end', () => resolve());
         archive.on('error', reject);
         archive.finalize();
       });
 
       const zipBuffer = Buffer.concat(chunks);
-      console.log(`[PayrollService] ZIP file generated successfully (${zipBuffer.length} bytes)`);
       return zipBuffer;
     } finally {
       await browser.close();
@@ -351,7 +424,8 @@ export class PayrollService implements IPayrollService {
     // Calculate rates and amounts totals
     let totalEarningsRate = 0;
     let totalEarningsAmount = 0;
-    employee.earnings.forEach((e) => {
+    const earnings = employee.earnings || [];
+    earnings.forEach((e) => {
       totalEarningsRate += e.rate ? Math.round(Number(e.rate)) : 0;
       if (e.amount !== null && !e.isInformational) {
         totalEarningsAmount += Math.round(Number(e.amount));
@@ -359,7 +433,7 @@ export class PayrollService implements IPayrollService {
     });
 
     // 1. Calculate dynamic rows for Earnings
-    const earningsHtmlRows = employee.earnings
+    const earningsHtmlRows = earnings
       .map((e) => {
         const isInfo = e.isInformational === true;
         const rateText =
@@ -380,12 +454,13 @@ export class PayrollService implements IPayrollService {
       </tr>`;
 
     let totalDeductionsAmount = 0;
-    employee.deductions.forEach((d) => {
+    const deductions = employee.deductions || [];
+    deductions.forEach((d) => {
       totalDeductionsAmount += Math.round(Number(d.amount));
     });
 
     // 2. Calculate dynamic rows for Deductions
-    const deductionsHtmlRows = employee.deductions
+    const deductionsHtmlRows = deductions
       .map((d) => {
         const amountText = `${Math.round(Number(d.amount)).toLocaleString('en-IN')}`;
         return `<tr>

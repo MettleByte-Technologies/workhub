@@ -68,7 +68,6 @@ export default function SettingsPage() {
   const {
     handleSubmit,
     control,
-    setValue,
     reset,
     resetField,
     formState: { errors, isSubmitting, dirtyFields },

@@ -1,34 +1,51 @@
 import { encrypt, decrypt } from '../../shared/utils/crypto';
 import { uploadToTelegram, downloadFromTelegram } from '../../shared/utils/telegram';
 import sharp from 'sharp';
-import { BadRequestError } from '../../shared/utils/errors';
+import { BadRequestError, NotFoundError } from '../../shared/utils/errors';
+import { FileRepository, IFileRepository } from './file.repository';
 
 const MAX_IMAGE_DIMENSION = 512;
 const WEBP_QUALITY = 80;
 
 export interface FileUploadResult {
   fileId: string;
-  iv: string;
-  authTag: string;
   mimeType?: string;
-  sizeBytes?: number;
+}
+
+export interface FileRetrieveResult {
+  buffer: Buffer;
+  mimeType: string | null;
 }
 
 export interface IFileService {
-  uploadFile(buffer: Buffer, originalName: string): Promise<FileUploadResult>;
+  uploadFile(buffer: Buffer, originalName: string, mimeType?: string): Promise<FileUploadResult>;
   uploadImage(buffer: Buffer, originalName: string): Promise<FileUploadResult>;
-  retrieveFile(fileId: string, iv: string, authTag: string): Promise<Buffer>;
+  retrieveFile(id: string): Promise<FileRetrieveResult>;
 }
 
 export class FileService implements IFileService {
-  async uploadFile(buffer: Buffer, originalName: string): Promise<FileUploadResult> {
+  private readonly fileRepository: IFileRepository;
+
+  constructor(fileRepository?: IFileRepository) {
+    this.fileRepository = fileRepository || new FileRepository();
+  }
+
+  async uploadFile(buffer: Buffer, originalName: string, mimeType?: string): Promise<FileUploadResult> {
     const { encryptedBuffer, iv, authTag } = encrypt(buffer);
-    const fileId = await uploadToTelegram(encryptedBuffer, originalName);
+    const telegramFileId = await uploadToTelegram(encryptedBuffer, originalName);
+    
+    const fileId = await this.fileRepository.createFile({
+      telegramFileId,
+      iv,
+      authTag,
+      originalName,
+      mimeType,
+      sizeBytes: buffer.length
+    });
     
     return {
       fileId,
-      iv,
-      authTag,
+      mimeType,
     };
   }
 
@@ -54,19 +71,35 @@ export class FileService implements IFileService {
       : originalName + '.webp';
 
     const { encryptedBuffer, iv, authTag } = encrypt(compressedBuffer);
-    const fileId = await uploadToTelegram(encryptedBuffer, webpName);
+    const telegramFileId = await uploadToTelegram(encryptedBuffer, webpName);
+
+    const fileId = await this.fileRepository.createFile({
+      telegramFileId,
+      iv,
+      authTag,
+      originalName: webpName,
+      mimeType: 'image/webp',
+      sizeBytes: compressedBuffer.length
+    });
 
     return {
       fileId,
-      iv,
-      authTag,
-      mimeType: 'image/webp',
-      sizeBytes: compressedBuffer.length
+      mimeType: 'image/webp'
     };
   }
 
-  async retrieveFile(fileId: string, iv: string, authTag: string): Promise<Buffer> {
-    const encryptedBuffer = await downloadFromTelegram(fileId);
-    return decrypt(encryptedBuffer, iv, authTag);
+  async retrieveFile(id: string): Promise<FileRetrieveResult> {
+    const record = await this.fileRepository.getFile(id);
+    if (!record) {
+      throw new NotFoundError('File not found in database');
+    }
+
+    const encryptedBuffer = await downloadFromTelegram(record.telegram_file_id);
+    const buffer = decrypt(encryptedBuffer, record.iv, record.auth_tag);
+    
+    return {
+      buffer,
+      mimeType: record.mime_type
+    };
   }
 }

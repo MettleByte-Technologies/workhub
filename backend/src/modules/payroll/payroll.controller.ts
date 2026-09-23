@@ -122,5 +122,49 @@ export class PayrollController {
     res.setHeader('Content-Disposition', `attachment; filename=payroll-selected-slips-${year}-${month}.zip`);
     res.send(zipBuffer);
   };
+
+  savePayrollSlips = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { companyId, id: adminId } = req.user;
+    const year = Number(req.body.year);
+    const month = Number(req.body.month);
+
+    if (!year || !month) {
+      throw new BadRequestError('Year and month are required in body parameters');
+    }
+
+    this.payrollService.saveMonthlyPayslipsBatch(companyId, year, month, adminId).catch((err) => {
+      console.error('[PayrollController] Error saving batch payslips in background:', err);
+    });
+
+    sendSuccess(res, null, 'Payslip generation and save process initiated successfully in the background');
+  };
+
+  saveSelectedPayrollSlips = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+
+    const { companyId, id: adminId } = req.user;
+    const year = Number(req.body.year);
+    const month = Number(req.body.month);
+    const employeeIds = Array.isArray(req.body.employeeIds) ? req.body.employeeIds : [];
+
+    if (!year || !month) {
+      throw new BadRequestError('Year and month are required in body parameters');
+    }
+
+    if (!employeeIds.length) {
+      throw new BadRequestError('Please select at least one employee');
+    }
+
+    this.payrollService.saveSelectedPayslipsBatch(companyId, year, month, employeeIds, adminId).catch((err) => {
+      console.error('[PayrollController] Error saving selected payslips in background:', err);
+    });
+
+    sendSuccess(res, null, 'Selected payslips generation and save process initiated successfully in the background');
+  };
 }
 

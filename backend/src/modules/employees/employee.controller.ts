@@ -137,7 +137,6 @@ export class EmployeeController {
       req.user.id,
       req.file.buffer,
       req.file.originalname,
-      req.file.mimetype,
       fileUrl
     );
 
