@@ -18,7 +18,8 @@ import { Field, FieldLabel, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { DatePicker } from "@/components/date-picker"
 import { useNavigate, useLocation } from "react-router-dom"
-import { getEmployeeProfile, updateEmployeeProfile, uploadFile } from "@/lib/employees"
+import { updateEmployeeProfile, uploadFile } from "@/lib/employees"
+import { useEmployeeProfile } from "@/features/employees/hooks/use-profile"
 import { updateProfileRequestSchema, type UpdateProfileRequest } from "@/features/employees/employees.schema"
 import AccountSettings from "./components/account-settings"
 import { useAuth } from "@/hooks/use-auth"
@@ -123,59 +124,46 @@ export default function SettingsPage() {
     dirtyFields.beneficiaryMobile
   )
 
-  const fetchProfile = React.useCallback(async () => {
-    setIsLoading(true)
-    try {
-      const data = await getEmployeeProfile()
-      setProfile(data)
-      
-      let dobStr = ""
-      if (data.date_of_birth) {
-        try {
-          const dobDate = new Date(data.date_of_birth)
-          if (!isNaN(dobDate.getTime())) {
-            dobStr = dobDate.toISOString().split("T")[0]
-          }
-        } catch (e) {
-          console.error("Failed to parse DOB", e)
-        }
-      }
+  const { data: profileData, isLoading: isProfileLoading, refetch: refetchProfile } = useEmployeeProfile()
 
-      reset({
-        firstName: data.first_name || "",
-        lastName: data.last_name || "",
-        dateOfBirth: dobStr,
-        phoneNumber: data.phone_number || "",
-        photoUrl: data.photo_url || "",
-        beneficiaryName: data.beneficiary_name || "",
-        bankCustomerRefNo: data.bank_customer_ref_no || "",
-        bankAccountNo: data.bank_account_no || "",
-        ifscCode: data.ifsc_code || "",
-        beneficiaryEmail: data.beneficiary_email || "",
-        beneficiaryMobile: data.beneficiary_mobile || "",
-      })
-
-      if (isAdmin) {
-        const comp = await getCompany()
-        setCompany(comp)
-        resetCompany({
-          name: comp.name || "",
-          email: comp.email || "",
-          phone: comp.phone || "",
-          address: comp.address || "",
-        })
-      }
-    } catch (error) {
-      console.error(error)
-      toast.error(getErrorMessage(error, "Failed to load settings data"))
-    } finally {
-      setIsLoading(false)
-    }
-  }, [reset, resetCompany, isAdmin])
+  // We need to wait for both profile and company (if admin) to stop loading
+  // so we still maintain a local loading state for the company part.
+  const [isCompanyLoading, setIsCompanyLoading] = React.useState(isAdmin)
 
   React.useEffect(() => {
-    fetchProfile()
-  }, [fetchProfile])
+    if (profileData) {
+      setProfile(profileData)
+      // We will call reset in a separate effect below once buildProfileResetValues is defined,
+      // or we can just rely on the existing onFormSubmit logic which also updates it.
+    }
+  }, [profileData])
+
+  React.useEffect(() => {
+    if (isAdmin) {
+      setIsCompanyLoading(true)
+      getCompany()
+        .then((comp) => {
+          setCompany(comp)
+          resetCompany({
+            name: comp.name || "",
+            email: comp.email || "",
+            phone: comp.phone || "",
+            address: comp.address || "",
+          })
+        })
+        .catch((error) => {
+          console.error(error)
+          toast.error(getErrorMessage(error, "Failed to load company data"))
+        })
+        .finally(() => setIsCompanyLoading(false))
+    } else {
+      setIsCompanyLoading(false)
+    }
+  }, [isAdmin, resetCompany])
+
+  React.useEffect(() => {
+    setIsLoading(isProfileLoading || isCompanyLoading)
+  }, [isProfileLoading, isCompanyLoading])
 
   const handleTabChange = (value: string) => {
     if (value === "account") {
@@ -213,6 +201,12 @@ export default function SettingsPage() {
     }
   }, [])
 
+  React.useEffect(() => {
+    if (profileData) {
+      reset(buildProfileResetValues(profileData))
+    }
+  }, [profileData, reset, buildProfileResetValues])
+
   // ── Profile save (all sections share the same API call) ──
   const onFormSubmit = async (data: UpdateProfileRequest) => {
     try {
@@ -246,7 +240,8 @@ export default function SettingsPage() {
           setPreviewPhoto(null)
           // The upload API updates the backend DB photo URL automatically
           // Let's refetch the profile so we get the correct photoUrl
-          updated = await getEmployeeProfile()
+          const refetchRes = await refetchProfile()
+          updated = refetchRes.data || updated
         } catch (uploadErr) {
           console.error(uploadErr)
           toast.error("Profile updated, but failed to upload photo to Telegram.")

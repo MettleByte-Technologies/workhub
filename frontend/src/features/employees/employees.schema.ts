@@ -161,4 +161,5 @@ export const updateProfileRequestSchema = z.object({
 
 export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>
 
+export const employeeProfileResponseSchema = z.any();
 

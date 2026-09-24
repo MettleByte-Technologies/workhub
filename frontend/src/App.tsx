@@ -14,6 +14,7 @@ import ProjectDetailsPage from "@/app/projects/project-details-page"
 import TasksPage from "@/app/tasks/page"
 import SettingsPage from "@/app/settings/page"
 import EmployeeProfilePage from "@/app/employees/employee-profile-page"
+import PaySlipsPage from "@/app/pay-slips/page"
 
 // ------------------------------------------------------------------
 // Route guard layout components
@@ -131,7 +132,7 @@ const router = createBrowserRouter([
           { path: "leaves/*", element: <Navigate to="/leave" replace /> },
           { path: "holidays", element: <HolidaysPage /> },
           { path: "settings/*", element: <SettingsPage /> },
-          { path: "pay-slips", element: <UnderConstruction title="Pay Slips" /> },
+          { path: "pay-slips", element: <PaySlipsPage /> },
 
           // Admin-Only Routes
           {

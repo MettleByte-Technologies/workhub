@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
-import { IconArrowLeft, IconLoader, IconSearch } from "@tabler/icons-react"
+import { IconArrowLeft, IconLoader, IconLoader2, IconSearch } from "@tabler/icons-react"
 import { type PaginationState, type SortingState } from "@tanstack/react-table"
 import { toast } from "sonner"
 import axios from "axios"
@@ -65,6 +65,9 @@ import {
   useBulkDeleteWorkLogs,
 } from "@/features/work-logs/hooks/use-work-logs"
 import type { WorkLog } from "@/lib/work-logs"
+import { PayrollSlipTable } from "@/features/payroll-slips/components/payroll-slip-table"
+import { usePayrollSlips, useDownloadPayrollSlip, useBulkDownloadPayrollSlips, useEmailPayrollSlip, useBulkEmailPayrollSlips } from "@/features/payroll-slips/hooks/use-payroll-slips"
+import { MonthYearPicker } from "@/components/month-year-picker"
 import { DateRangePicker } from "@/components/date-range-picker"
 import type { DateRange } from "react-day-picker"
 
@@ -121,6 +124,22 @@ export default function EmployeeProfilePage() {
   const location = useLocation()
   const auth = useAuth()
   const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
+
+  // Determine active tab based on current pathname
+  const activeTab = React.useMemo(() => {
+    const pathname = location.pathname
+    if (pathname.endsWith("/leaves")) return "leaves"
+    if (pathname.endsWith("/payslips")) return "payslips"
+    if (pathname.endsWith("/logs")) return "logs"
+    return "profile"
+  }, [location.pathname])
+
+  const handleTabChange = (value: string) => {
+    if (value === "profile") navigate(`/employees/${id}`)
+    else if (value === "leaves") navigate(`/employees/${id}/leaves`)
+    else if (value === "payslips") navigate(`/employees/${id}/payslips`)
+    else if (value === "logs") navigate(`/employees/${id}/logs`)
+  }
 
   const { data: employee, isLoading, error } = useEmployeeDetails(id || null)
 
@@ -196,6 +215,25 @@ export default function EmployeeProfilePage() {
     return Object.keys(workLogRowSelection).filter((key) => workLogRowSelection[key])
   }, [workLogRowSelection])
 
+  // Payroll Slips state
+  const [payrollSlipYear, setPayrollSlipYear] = React.useState<number | null>(null)
+  const [payrollSlipMonth, setPayrollSlipMonth] = React.useState<number | null>(null)
+  const [payrollSlipSorting, setPayrollSlipSorting] = React.useState<SortingState>([])
+  const [payrollSlipPagination, setPayrollSlipPagination] = React.useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: 10,
+  })
+  const [payrollSlipRowSelection, setPayrollSlipRowSelection] = React.useState<Record<string, boolean>>({})
+
+  React.useEffect(() => {
+    setPayrollSlipPagination((prev) => ({ ...prev, pageIndex: 0 }))
+    setPayrollSlipRowSelection({})
+  }, [payrollSlipYear, payrollSlipMonth, payrollSlipSorting])
+
+  const payrollSlipSelectedIds = React.useMemo(() => {
+    return Object.keys(payrollSlipRowSelection).filter((key) => payrollSlipRowSelection[key])
+  }, [payrollSlipRowSelection])
+
   // Query leaves for this employee
   const leavesParams = React.useMemo(
     () => ({
@@ -264,6 +302,62 @@ export default function EmployeeProfilePage() {
 
   const workLogs = React.useMemo(() => workLogsData?.logs ?? [], [workLogsData])
   const totalWorkLogsCount = workLogsData?.total ?? 0
+
+  // Query payroll slips for this employee
+  const payrollSlipsParams = React.useMemo(() => ({
+    employeeId: id || undefined,
+    year: payrollSlipYear || undefined,
+    month: payrollSlipMonth || undefined,
+    limit: payrollSlipPagination.pageSize,
+    offset: payrollSlipPagination.pageIndex * payrollSlipPagination.pageSize,
+  }), [id, payrollSlipYear, payrollSlipMonth, payrollSlipPagination])
+
+  const {
+    data: payrollSlipsData,
+    isLoading: isPayrollSlipsLoading,
+  } = usePayrollSlips(payrollSlipsParams, {
+    enabled: !!id && activeTab === "payslips",
+  })
+  
+  const payrollSlips = React.useMemo(() => payrollSlipsData?.slips ?? [], [payrollSlipsData])
+  const totalPayrollSlipsCount = payrollSlipsData?.total ?? 0
+
+  const downloadSlipMutation = useDownloadPayrollSlip()
+  const bulkDownloadSlipsMutation = useBulkDownloadPayrollSlips()
+  const emailSlipMutation = useEmailPayrollSlip()
+  const bulkEmailSlipsMutation = useBulkEmailPayrollSlips()
+
+  const handleDownloadPayrollSlip = (slip: any) => {
+    downloadSlipMutation.mutate(slip.id)
+  }
+
+  const handleEmailPayrollSlip = (slip: any) => {
+    emailSlipMutation.mutate(slip.id, {
+      onSuccess: () => toast.success(`Payslip for ${slip.year}-${slip.month} emailed successfully.`),
+      onError: () => toast.error("Failed to email payslip."),
+    });
+  }
+
+  const handleBulkDownloadPayrollSlips = () => {
+    if (payrollSlipSelectedIds.length > 0) {
+      bulkDownloadSlipsMutation.mutate(payrollSlipSelectedIds)
+    }
+  }
+
+  const handleBulkEmailPayrollSlips = () => {
+    if (payrollSlipSelectedIds.length > 0) {
+      bulkEmailSlipsMutation.mutate(payrollSlipSelectedIds, {
+        onSuccess: (data) => {
+          if (data.data.failed > 0) {
+            toast.warning(`Emailed ${data.data.sent} payslips. Failed to email ${data.data.failed}.`);
+          } else {
+            toast.success(`Emailed ${data.data.sent} payslips successfully.`);
+          }
+        },
+        onError: () => toast.error("Failed to bulk email payslips."),
+      });
+    }
+  }
 
   // Quick stats query from backend stored procedure
   const { data: dashboardStats, isLoading: isStatsLoading } = useEmployeeDashboardStats(id || null)
@@ -458,22 +552,6 @@ export default function EmployeeProfilePage() {
       console.error(error)
       toast.error(getErrorMessage(error, "Failed to delete selected work logs"))
     }
-  }
-
-  // Determine active tab based on current pathname
-  const activeTab = React.useMemo(() => {
-    const pathname = location.pathname
-    if (pathname.endsWith("/leaves")) return "leaves"
-    if (pathname.endsWith("/payslips")) return "payslips"
-    if (pathname.endsWith("/logs")) return "logs"
-    return "profile"
-  }, [location.pathname])
-
-  const handleTabChange = (value: string) => {
-    if (value === "profile") navigate(`/employees/${id}`)
-    else if (value === "leaves") navigate(`/employees/${id}/leaves`)
-    else if (value === "payslips") navigate(`/employees/${id}/payslips`)
-    else if (value === "logs") navigate(`/employees/${id}/logs`)
   }
 
   if (isLoading) {
@@ -936,16 +1014,60 @@ export default function EmployeeProfilePage() {
             </div>
           )}
 
-          {/* Placeholder for Payslips Tab */}
+          {/* Payslips Tab */}
           {activeTab === "payslips" && (
-            <div className="rounded-xl border bg-card p-10 flex flex-col items-center justify-center text-center gap-2 shadow-xs min-h-[260px]">
-              <h3 className="text-base font-semibold text-foreground">Payslips Archive</h3>
-              <p className="text-xs text-muted-foreground max-w-sm">
-                Monthly payslip records, tax breakdown, and salary disbursements will be available here.
-              </p>
-              <Badge variant="outline" className="px-2.5 py-0.5 mt-2 text-xs text-muted-foreground font-normal">
-                Coming Soon
-              </Badge>
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <MonthYearPicker
+                    value={
+                      payrollSlipYear && payrollSlipMonth
+                        ? new Date(payrollSlipYear, payrollSlipMonth - 1)
+                        : undefined
+                    }
+                    onChange={(date) => {
+                      if (date) {
+                        setPayrollSlipYear(date.getFullYear());
+                        setPayrollSlipMonth(date.getMonth() + 1);
+                      } else {
+                        setPayrollSlipYear(null);
+                        setPayrollSlipMonth(null);
+                      }
+                    }}
+                    placeholder="Filter by month"
+                  />
+                  {(payrollSlipYear || payrollSlipMonth) && (
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setPayrollSlipYear(null);
+                        setPayrollSlipMonth(null);
+                      }}
+                      className="h-9 px-2 text-muted-foreground"
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {isPayrollSlipsLoading ? (
+                <div className="flex justify-center p-8">Loading payslips...</div>
+              ) : (
+                <PayrollSlipTable
+                  data={payrollSlips}
+                  totalCount={totalPayrollSlipsCount}
+                  pagination={payrollSlipPagination}
+                  onPaginationChange={setPayrollSlipPagination}
+                  sorting={payrollSlipSorting}
+                  onSortingChange={setPayrollSlipSorting}
+                  isAdmin={isAdmin}
+                  onDownload={handleDownloadPayrollSlip}
+                  onEmail={handleEmailPayrollSlip}
+                  rowSelection={payrollSlipRowSelection}
+                  onRowSelectionChange={setPayrollSlipRowSelection}
+                />
+              )}
             </div>
           )}
 
@@ -1385,6 +1507,39 @@ export default function EmployeeProfilePage() {
           className="h-8 rounded-full"
         >
           Delete Selected
+        </Button>
+      </BulkActionBar>
+
+      {/* Floating Bulk Action Bar (Payroll Slips) */}
+      <BulkActionBar
+        show={activeTab === "payslips" && payrollSlipSelectedIds.length > 0}
+        selectedCount={payrollSlipSelectedIds.length}
+        entityName="payslip"
+      >
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={handleBulkEmailPayrollSlips}
+          disabled={bulkEmailSlipsMutation.isPending}
+          className="h-8 rounded-full"
+        >
+          {bulkEmailSlipsMutation.isPending ? (
+            <><IconLoader2 className="mr-2 size-4 animate-spin" /> Mailing...</>
+          ) : (
+            "Mail Selected"
+          )}
+        </Button>
+        <Button
+          size="sm"
+          onClick={handleBulkDownloadPayrollSlips}
+          disabled={bulkDownloadSlipsMutation.isPending}
+          className="bg-primary hover:bg-primary/90 text-white h-8 rounded-full"
+        >
+          {bulkDownloadSlipsMutation.isPending ? (
+            <><IconLoader2 className="mr-2 size-4 animate-spin" /> Downloading...</>
+          ) : (
+            "Download Selected"
+          )}
         </Button>
       </BulkActionBar>
 
