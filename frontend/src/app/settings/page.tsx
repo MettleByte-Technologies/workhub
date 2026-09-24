@@ -562,7 +562,14 @@ export default function SettingsPage() {
                         control={control}
                         name="bankAccountNo"
                         render={({ field }) => (
-                          <Input {...field} id="bankAccountNo" error={!!errors.bankAccountNo} placeholder="50100293029193" className="font-mono tracking-wide" />
+                          <Input
+                            {...field}
+                            id="bankAccountNo"
+                            maxLength={32}
+                            error={!!errors.bankAccountNo}
+                            placeholder="50100293029193"
+                            className="font-mono tracking-wide"
+                          />
                         )}
                       />
                       {errors.bankAccountNo && <FieldError>{errors.bankAccountNo.message}</FieldError>}

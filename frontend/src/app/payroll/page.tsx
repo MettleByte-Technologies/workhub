@@ -72,20 +72,14 @@ import {
 
 import { RunPayrollDialog } from "./components/run-payroll-dialog"
 import { useNavigate, useLocation } from "react-router-dom"
+import { type SalaryComponent } from "@/lib/finance"
+import { useBankConfig, useUpsertBankConfig } from "@/features/finance/hooks/use-bank-config"
 import {
-  getBankConfig,
-  upsertBankConfig,
-  
-  
-  
-  
-  getSalaryComponents,
-  createSalaryComponent,
-  updateSalaryComponent,
-  deleteSalaryComponent,
-  type SalaryComponent,
-  
-} from "@/lib/finance"
+  useSalaryComponents,
+  useCreateSalaryComponent,
+  useUpdateSalaryComponent,
+  useDeleteSalaryComponent,
+} from "@/features/finance/hooks/use-salary-components"
 import { z } from "zod";
 import {
   upsertBankConfigSchema,
@@ -255,16 +249,14 @@ export default function PayrollPage() {
   const location = useLocation()
 
   // Sync tab with route path mapping
-  const [activeSubTab, setActiveSubTab] = React.useState(() => {
+  const activeSubTab = React.useMemo(() => {
     const path = location.pathname
-    if (path === "/payroll/salary") return "salary"
-    if (path === "/payroll/run") return "payrollRun"
+    if (path.startsWith("/payroll/salary")) return "salary"
+    if (path.startsWith("/payroll/run")) return "payrollRun"
     return "company"
-  })
+  }, [location.pathname])
 
   // --- Salary Components States ---
-  const [components, setComponents] = React.useState<SalaryComponent[]>([])
-  const [isComponentsLoading, setIsComponentsLoading] = React.useState(false)
   const [isAddOpen, setIsAddOpen] = React.useState(false)
   const [isEditOpen, setIsEditOpen] = React.useState(false)
   const [selectedComponent, setSelectedComponent] = React.useState<SalaryComponent | null>(null)
@@ -274,7 +266,25 @@ export default function PayrollPage() {
 
   // --- Bank Config View/Edit States ---
   const [isBankEditMode, setIsBankEditMode] = React.useState(false)
-  const [loadedBankConfig, setLoadedBankConfig] = React.useState<UpsertBankConfigInput | null>(null)
+
+  // --- Queries & Mutations (only fetch when corresponding tab is active) ---
+  const {
+    data: bankConfig,
+    isLoading: isBankLoading,
+  } = useBankConfig({
+    enabled: activeSubTab === "company",
+  })
+  const upsertBankMutation = useUpsertBankConfig()
+
+  const {
+    data: components = [],
+    isLoading: isComponentsLoading,
+  } = useSalaryComponents({
+    enabled: activeSubTab === "salary",
+  })
+  const createComponentMutation = useCreateSalaryComponent()
+  const updateComponentMutation = useUpdateSalaryComponent()
+  const deleteComponentMutation = useDeleteSalaryComponent()
 
   // --- Forms setup ---
   const bankForm = useForm<z.input<typeof upsertBankConfigSchema>>({
@@ -285,6 +295,17 @@ export default function PayrollPage() {
       beneficiaryCode: "",
     },
   })
+
+  // Sync loaded bank config into form
+  React.useEffect(() => {
+    if (bankConfig) {
+      bankForm.reset({
+        debitAccountNumber: bankConfig.debitAccountNumber,
+        transactionType: bankConfig.transactionType,
+        beneficiaryCode: bankConfig.beneficiaryCode || "",
+      })
+    }
+  }, [bankConfig, bankForm.reset])
 
   const addComponentForm = useForm<z.input<typeof salaryComponentSchema>>({
     resolver: zodResolver(salaryComponentSchema),
@@ -305,57 +326,13 @@ export default function PayrollPage() {
   const addSchedule = addComponentForm.watch("schedule")
   const editSchedule = editComponentForm.watch("schedule")
 
-  // --- Initialization & Fetchers ---
-  const loadBankConfig = React.useCallback(async () => {
-    try {
-      const config = await getBankConfig()
-      if (config) {
-        setLoadedBankConfig(config)
-        bankForm.reset({
-          debitAccountNumber: config.debitAccountNumber,
-          transactionType: config.transactionType,
-          beneficiaryCode: config.beneficiaryCode || "",
-        })
-      }
-    } catch {
-      toast.error("Failed to load bank configurations.")
-    }
-  }, [bankForm])
-
-  const loadSalaryComponents = React.useCallback(async () => {
-    setIsComponentsLoading(true)
-    try {
-      const list = await getSalaryComponents()
-      setComponents(list)
-    } catch {
-      toast.error("Failed to load salary components.")
-    } finally {
-      setIsComponentsLoading(false)
-    }
-  }, [])
-
   React.useEffect(() => {
     if (location.pathname === "/payroll" || location.pathname === "/payroll/") {
       navigate("/payroll/company", { replace: true })
-    } else {
-      const path = location.pathname
-      if (path === "/payroll/salary") {
-        setActiveSubTab("salary")
-      } else if (path === "/payroll/run") {
-        setActiveSubTab("payrollRun")
-      } else {
-        setActiveSubTab("company")
-      }
     }
   }, [location.pathname, navigate])
 
-  React.useEffect(() => {
-    loadBankConfig()
-    loadSalaryComponents()
-  }, [loadBankConfig, loadSalaryComponents])
-
   const handleTabChange = (val: string) => {
-    setActiveSubTab(val)
     if (val === "payrollRun") {
       navigate("/payroll/run")
     } else {
@@ -377,13 +354,8 @@ export default function PayrollPage() {
       transactionType: (codeMap[data.transactionType] || data.transactionType) as "NEFT" | "IMPS" | "IFTO" | "RTGS",
     }
     try {
-      await upsertBankConfig(payload)
+      await upsertBankMutation.mutateAsync(payload)
       toast.success("Bank configuration saved successfully!")
-      setLoadedBankConfig({
-        debitAccountNumber: data.debitAccountNumber,
-        transactionType: data.transactionType,
-        beneficiaryCode: data.beneficiaryCode || "",
-      })
       setIsBankEditMode(false)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save bank config.")
@@ -391,11 +363,11 @@ export default function PayrollPage() {
   }
 
   const handleCancelBankEdit = () => {
-    if (loadedBankConfig) {
+    if (bankConfig) {
       bankForm.reset({
-        debitAccountNumber: loadedBankConfig.debitAccountNumber,
-        transactionType: loadedBankConfig.transactionType,
-        beneficiaryCode: loadedBankConfig.beneficiaryCode || "",
+        debitAccountNumber: bankConfig.debitAccountNumber,
+        transactionType: bankConfig.transactionType,
+        beneficiaryCode: bankConfig.beneficiaryCode || "",
       })
     } else {
       bankForm.reset({
@@ -417,11 +389,10 @@ export default function PayrollPage() {
         isInformational: data.isInformational ?? false,
         isBasic: data.isBasic ?? false,
       }
-      await createSalaryComponent(payload)
+      await createComponentMutation.mutateAsync(payload)
       toast.success("Salary component created successfully!")
       setIsAddOpen(false)
       addComponentForm.reset()
-      loadSalaryComponents()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to create salary component.")
     }
@@ -439,10 +410,9 @@ export default function PayrollPage() {
         isInformational: data.isInformational ?? false,
         isBasic: data.isBasic ?? false,
       }
-      await updateSalaryComponent(selectedComponent.id, payload)
+      await updateComponentMutation.mutateAsync({ id: selectedComponent.id, payload })
       toast.success("Salary component updated successfully!")
       setIsEditOpen(false)
-      loadSalaryComponents()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update salary component.")
     }
@@ -450,9 +420,8 @@ export default function PayrollPage() {
 
   const handleDeleteSalaryComponent = async (id: string) => {
     try {
-      await deleteSalaryComponent(id)
+      await deleteComponentMutation.mutateAsync(id)
       toast.success("Salary component deleted successfully!")
-      loadSalaryComponents()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to delete salary component.")
     }
@@ -483,101 +452,111 @@ export default function PayrollPage() {
         </div>
 
         <TabsContent value="company" className="px-4 lg:px-6 py-4 max-w-xl">
-          <form onSubmit={bankForm.handleSubmit(onBankSubmit)} noValidate className="flex flex-col gap-6">
-            <FieldGroup>
-              <FieldSet>
-                <Field>
-                  <FieldLabel htmlFor="debitAccountNumber">Debit Account Number</FieldLabel>
-                  <Input
-                    id="debitAccountNumber"
-                    readOnly={!isBankEditMode}
-                    className={cn(
-                      "transition-all duration-200",
-                      !isBankEditMode && "border-transparent bg-transparent shadow-none px-0 cursor-default focus-visible:ring-0 focus-visible:border-transparent"
+          {isBankLoading ? (
+            <div className="flex items-center justify-center p-8">
+              <IconLoader className="animate-spin text-muted-foreground size-8" />
+            </div>
+          ) : (
+            <form onSubmit={bankForm.handleSubmit(onBankSubmit)} noValidate className="flex flex-col gap-6">
+              <FieldGroup>
+                <FieldSet>
+                  <Field>
+                    <FieldLabel htmlFor="debitAccountNumber">Debit Account Number</FieldLabel>
+                    <Input
+                      id="debitAccountNumber"
+                      readOnly={!isBankEditMode}
+                      className={cn(
+                        "transition-all duration-200",
+                        !isBankEditMode && "border-transparent bg-transparent shadow-none px-0 cursor-default focus-visible:ring-0 focus-visible:border-transparent"
+                      )}
+                      placeholder="Enter debit account number"
+                      {...bankForm.register("debitAccountNumber")}
+                    />
+                    {bankForm.formState.errors.debitAccountNumber && (
+                      <FieldError>{String(bankForm.formState.errors.debitAccountNumber.message)}</FieldError>
                     )}
-                    placeholder="Enter debit account number"
-                    {...bankForm.register("debitAccountNumber")}
-                  />
-                  {bankForm.formState.errors.debitAccountNumber && (
-                    <FieldError>{String(bankForm.formState.errors.debitAccountNumber.message)}</FieldError>
-                  )}
-                </Field>
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="transactionType">Transaction Type</FieldLabel>
+                    <Controller
+                      name="transactionType"
+                      control={bankForm.control}
+                      render={({ field }) => (
+                        <Select value={field.value} onValueChange={field.onChange} disabled={!isBankEditMode}>
+                          <SelectTrigger
+                            id="transactionType"
+                            className={cn(
+                              "transition-all duration-200 disabled:opacity-100 disabled:text-foreground disabled:cursor-default disabled:bg-transparent",
+                              !isBankEditMode && "border-transparent bg-transparent shadow-none px-0 [&_svg]:hidden"
+                            )}
+                            disabled={!isBankEditMode}
+                          >
+                            <SelectValue placeholder="Select type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="NEFT">NEFT</SelectItem>
+                              <SelectItem value="IMPS">IMPS</SelectItem>
+                              <SelectItem value="IFTO">IFTO</SelectItem>
+                              <SelectItem value="RTGS">RTGS</SelectItem>
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {bankForm.formState.errors.transactionType && (
+                      <FieldError>{String(bankForm.formState.errors.transactionType.message)}</FieldError>
+                    )}
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="beneficiaryCode">Beneficiary Code</FieldLabel>
+                    <Input
+                      id="beneficiaryCode"
+                      readOnly={!isBankEditMode}
+                      className={cn(
+                        "transition-all duration-200",
+                        !isBankEditMode && "border-transparent bg-transparent shadow-none px-0 cursor-default focus-visible:ring-0 focus-visible:border-transparent"
+                      )}
+                      placeholder="Enter beneficiary code (optional)"
+                      {...bankForm.register("beneficiaryCode")}
+                    />
+                    {bankForm.formState.errors.beneficiaryCode && (
+                      <FieldError>{String(bankForm.formState.errors.beneficiaryCode.message)}</FieldError>
+                    )}
+                  </Field>
+                </FieldSet>
 
                 <Field>
-                  <FieldLabel htmlFor="transactionType">Transaction Type</FieldLabel>
-                  <Controller
-                    name="transactionType"
-                    control={bankForm.control}
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange} disabled={!isBankEditMode}>
-                        <SelectTrigger
-                          id="transactionType"
-                          className={cn(
-                            "transition-all duration-200 disabled:opacity-100 disabled:text-foreground disabled:cursor-default disabled:bg-transparent",
-                            !isBankEditMode && "border-transparent bg-transparent shadow-none px-0 [&_svg]:hidden"
-                          )}
-                          disabled={!isBankEditMode}
-                        >
-                          <SelectValue placeholder="Select type" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="NEFT">NEFT</SelectItem>
-                            <SelectItem value="IMPS">IMPS</SelectItem>
-                            <SelectItem value="IFTO">IFTO</SelectItem>
-                            <SelectItem value="RTGS">RTGS</SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  {bankForm.formState.errors.transactionType && (
-                    <FieldError>{String(bankForm.formState.errors.transactionType.message)}</FieldError>
-                  )}
-                </Field>
-
-                <Field>
-                  <FieldLabel htmlFor="beneficiaryCode">Beneficiary Code</FieldLabel>
-                  <Input
-                    id="beneficiaryCode"
-                    readOnly={!isBankEditMode}
-                    className={cn(
-                      "transition-all duration-200",
-                      !isBankEditMode && "border-transparent bg-transparent shadow-none px-0 cursor-default focus-visible:ring-0 focus-visible:border-transparent"
-                    )}
-                    placeholder="Enter beneficiary code (optional)"
-                    {...bankForm.register("beneficiaryCode")}
-                  />
-                  {bankForm.formState.errors.beneficiaryCode && (
-                    <FieldError>{String(bankForm.formState.errors.beneficiaryCode.message)}</FieldError>
-                  )}
-                </Field>
-              </FieldSet>
-
-              <Field>
-                {isBankEditMode ? (
-                  <div className="flex gap-2">
-                    <Button type="submit" disabled={bankForm.formState.isSubmitting} className="w-fit">
-                      {bankForm.formState.isSubmitting ? "Saving..." : "Save Config"}
+                  {isBankEditMode ? (
+                    <div className="flex gap-2">
+                      <Button
+                        type="submit"
+                        disabled={upsertBankMutation.isPending || bankForm.formState.isSubmitting}
+                        className="w-fit"
+                      >
+                        {upsertBankMutation.isPending || bankForm.formState.isSubmitting ? "Saving..." : "Save Config"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleCancelBankEdit}
+                        disabled={upsertBankMutation.isPending || bankForm.formState.isSubmitting}
+                        className="w-fit"
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button type="button" onClick={() => setIsBankEditMode(true)} className="w-fit">
+                      Edit Settings
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleCancelBankEdit}
-                      disabled={bankForm.formState.isSubmitting}
-                      className="w-fit"
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                ) : (
-                  <Button type="button" onClick={() => setIsBankEditMode(true)} className="w-fit">
-                    Edit Settings
-                  </Button>
-                )}
-              </Field>
-            </FieldGroup>
-          </form>
+                  )}
+                </Field>
+              </FieldGroup>
+            </form>
+          )}
         </TabsContent>
 
         {/* 2. Salary Components Tab */}

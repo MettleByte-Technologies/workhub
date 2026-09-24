@@ -1,9 +1,7 @@
 import * as React from "react"
 import { toast } from "sonner"
 import {
-  
-  
-  
+  IconArrowNarrowRight,  
   IconChevronDown,
   IconX,
   IconDeviceFloppy,
@@ -290,7 +288,7 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
               <span className={`px-2 py-1 rounded ${runStep === 1 ? 'bg-primary text-primary-foreground font-semibold' : 'bg-muted text-muted-foreground'}`}>
                 Step 1: Select Period
               </span>
-              <span className="text-muted-foreground">Ã¢â€ â€™</span>
+              <IconArrowNarrowRight stroke={1} />
               <span className={`px-2 py-1 rounded ${runStep === 2 ? 'bg-primary text-primary-foreground font-semibold' : 'bg-muted text-muted-foreground'}`}>
                 Step 2: Review Report
               </span>
@@ -422,11 +420,11 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
               </div>
 
               {/* Scrollable Table View without Pagination */}
-              <div className="flex-1 border rounded-lg overflow-auto bg-card">
-                <Table>
-                  <TableHeader className="bg-muted sticky top-0 z-10">
-                    <TableRow>
-                      <TableHead className="whitespace-nowrap w-10">
+              <div className="flex-1 border border-border rounded-lg overflow-auto bg-card shadow-xs">
+                <Table className="border-separate border-spacing-0 w-full text-xs">
+                  <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--color-border)]">
+                    <TableRow className="border-none hover:bg-transparent">
+                      <TableHead className="w-10 px-2 py-2 text-center border-b border-r border-border bg-muted/95 whitespace-nowrap">
                         <Checkbox
                           checked={
                             !!reportData &&
@@ -437,87 +435,154 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
                           aria-label="Select all employees"
                         />
                       </TableHead>
-                      <TableHead className="whitespace-nowrap">Transaction Type</TableHead>
-                      <TableHead className="whitespace-nowrap">Beneficiary Code</TableHead>
-                      <TableHead className="whitespace-nowrap">Value Date</TableHead>
-                      <TableHead className="whitespace-nowrap">Debit A/C Number</TableHead>
-                      <TableHead className="text-right whitespace-nowrap">Transaction Amount</TableHead>
-                      <TableHead className="text-right whitespace-nowrap">Gross Salary</TableHead>
-                      <TableHead className="text-center whitespace-nowrap">Total Leaves (LWP)</TableHead>
-                      <TableHead className="text-right whitespace-nowrap">Total Deductions</TableHead>
-                      <TableHead className="whitespace-nowrap">Employee ID</TableHead>
-                      <TableHead className="whitespace-nowrap">Beneficiary Name</TableHead>
-                      <TableHead className="whitespace-nowrap">Beneficiary A/c No.</TableHead>
-                      <TableHead className="whitespace-nowrap">IFSC Code</TableHead>
-                      <TableHead className="whitespace-nowrap">Bene Email ID</TableHead>
-                      <TableHead className="whitespace-nowrap">Beneficiary Mobile No</TableHead>
-                      <TableHead className="whitespace-nowrap">Customer Ref No.</TableHead>
-                      <TableHead className="whitespace-nowrap">Payment Narration</TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        PYMT_PROD_TYPE_CODE
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        PYMT_MODE
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        DEBIT_ACC_NO
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        EMPLOYEE ID (code)
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        BNF_NAME
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        BENE_ACC_NO
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        BENE_IFSC
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-right font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        AMOUNT
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        DEBIT_NARR
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        CREDIT_NARR
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        MOBILE_NUM
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        EMAIL_ID
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        REMARK
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        PYMT_DATE
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        REF_NO
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        ADDL_INFO1
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        ADDL_INFO2
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        ADDL_INFO3
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-r border-border bg-muted/95 whitespace-nowrap">
+                        ADDL_INFO4
+                      </TableHead>
+                      <TableHead className="px-3 py-2 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground border-b border-border bg-muted/95 whitespace-nowrap">
+                        ADDL_INFO5
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {reportData.employees.length ? (
                       reportData.employees.map((emp) => (
-                        <TableRow key={emp.employeeId}>
-                          <TableCell className="w-10">
+                        <TableRow
+                          key={emp.employeeId}
+                          data-state={selectedEmployeeIds.includes(emp.employeeId) ? "selected" : undefined}
+                          className="hover:bg-muted/40 data-[state=selected]:bg-muted/60 transition-colors border-none"
+                        >
+                          <TableCell className="w-10 px-2 py-2 text-center border-b border-r border-border/70 align-middle">
                             <Checkbox
                               checked={selectedEmployeeIds.includes(emp.employeeId)}
                               onCheckedChange={() => handleToggleSelectedEmployee(emp.employeeId)}
                               aria-label={`Select ${emp.beneficiaryName}`}
                             />
                           </TableCell>
-                          <TableCell className="font-mono text-xs">{reportData.company.transactionType}</TableCell>
-                          <TableCell className="font-mono text-xs">{reportData.company.beneficiaryCode || "-"}</TableCell>
-                          <TableCell className="font-mono text-xs">{reportData.company.valueDate}</TableCell>
-                          <TableCell className="font-mono text-xs">{reportData.company.debitAccountNumber}</TableCell>
-                          <TableCell className="text-right font-mono text-xs font-semibold">
+                          <TableCell className="px-3 py-2 font-mono text-xs text-muted-foreground border-b border-r border-border/70 align-middle">
+                            {emp.pymtProdTypeCode || "PAB_VENDOR"}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 font-mono text-xs font-medium text-foreground border-b border-r border-border/70 align-middle">
+                            {emp.pymtMode || reportData.company.transactionType}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 font-mono text-xs text-muted-foreground border-b border-r border-border/70 align-middle">
+                            {emp.debitAccNo || reportData.company.debitAccountNumber}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 font-mono text-xs font-medium text-foreground border-b border-r border-border/70 align-middle">
+                            {emp.employeeCode !== null && emp.employeeCode !== undefined
+                              ? `#${emp.employeeCode}`
+                              : emp.refNo ? `#${emp.refNo}` : "-"}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 text-xs font-medium text-foreground border-b border-r border-border/70 align-middle">
+                            {emp.beneficiaryName}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 font-mono text-xs text-foreground border-b border-r border-border/70 align-middle">
+                            {emp.beneficiaryAccountNo}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 font-mono text-xs text-foreground border-b border-r border-border/70 align-middle">
+                            {emp.ifscCode}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 text-right font-mono text-xs font-semibold text-foreground border-b border-r border-border/70 align-middle">
                             {new Intl.NumberFormat("en-IN", {
                               style: "currency",
                               currency: "INR",
                               maximumFractionDigits: 0,
                             }).format(emp.netSalary)}
                           </TableCell>
-                          <TableCell className="text-right font-mono text-xs text-muted-foreground">
-                            {new Intl.NumberFormat("en-IN", {
-                              style: "currency",
-                              currency: "INR",
-                              maximumFractionDigits: 0,
-                            }).format(emp.grossSalary)}
+                          <TableCell className="px-3 py-2 text-xs text-muted-foreground border-b border-r border-border/70 align-middle">
+                            {emp.debitNarr || "-"}
                           </TableCell>
-                          <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                            {emp.unpaidLeaveDays}
+                          <TableCell className="px-3 py-2 text-xs text-muted-foreground border-b border-r border-border/70 align-middle">
+                            {emp.creditNarr || "-"}
                           </TableCell>
-                          <TableCell className="text-right font-mono text-xs text-muted-foreground">
-                            {new Intl.NumberFormat("en-IN", {
-                              style: "currency",
-                              currency: "INR",
-                              maximumFractionDigits: 0,
-                            }).format(emp.totalDeductions)}
+                          <TableCell className="px-3 py-2 font-mono text-xs text-muted-foreground border-b border-r border-border/70 align-middle">
+                            {emp.beneMobileNo || "-"}
                           </TableCell>
-                          <TableCell className="font-mono text-xs">
-                            {emp.employeeCode !== null && emp.employeeCode !== undefined
-                              ? `#${emp.employeeCode}`
-                              : "-"}
+                          <TableCell className="px-3 py-2 text-xs text-muted-foreground border-b border-r border-border/70 align-middle">
+                            {emp.beneficiaryEmail || "-"}
                           </TableCell>
-                          <TableCell className="text-xs font-medium">{emp.beneficiaryName}</TableCell>
-                          <TableCell className="font-mono text-xs">{emp.beneficiaryAccountNo}</TableCell>
-                          <TableCell className="font-mono text-xs">{emp.ifscCode}</TableCell>
-                          <TableCell className="text-xs">{emp.beneficiaryEmail}</TableCell>
-                          <TableCell className="font-mono text-xs">{emp.beneMobileNo || "-"}</TableCell>
-                          <TableCell className="font-mono text-xs">{emp.customerRefNo}</TableCell>
-                          <TableCell className="text-xs">
-                            Salary Payout - {
-                              [
-                                "January", "February", "March", "April", "May", "June",
-                                "July", "August", "September", "October", "November", "December"
-                              ][selectedMonth - 1]
-                            } {selectedYear}
+                          <TableCell className="px-3 py-2 text-xs text-muted-foreground border-b border-r border-border/70 align-middle">
+                            {emp.remark || "-"}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 font-mono text-xs text-muted-foreground border-b border-r border-border/70 align-middle">
+                            {emp.pymtDate || reportData.company.valueDate}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 font-mono text-xs text-muted-foreground border-b border-r border-border/70 align-middle">
+                            {emp.refNo || (emp.employeeCode !== null && emp.employeeCode !== undefined ? String(emp.employeeCode) : "-")}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 text-xs text-muted-foreground border-b border-r border-border/70 align-middle">
+                            {emp.addlInfo1 || "-"}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 text-xs text-muted-foreground border-b border-r border-border/70 align-middle">
+                            {emp.addlInfo2 || "-"}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 text-xs text-muted-foreground border-b border-r border-border/70 align-middle">
+                            {emp.addlInfo3 || "-"}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 text-xs text-muted-foreground border-b border-r border-border/70 align-middle">
+                            {emp.addlInfo4 || "-"}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 text-xs text-muted-foreground border-b border-border/70 align-middle">
+                            {emp.addlInfo5 || "-"}
                           </TableCell>
                         </TableRow>
                       ))
                     ) : (
                       <TableRow>
-                        <TableCell colSpan={17} className="h-24 text-center text-muted-foreground text-sm">
+                        <TableCell colSpan={21} className="h-28 text-center text-muted-foreground text-sm border-b border-border/70">
                           No employee salary payouts calculated for this period.
                         </TableCell>
                       </TableRow>

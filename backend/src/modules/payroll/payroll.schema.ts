@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { DbPayrollRecord } from './payroll.repository';
 
 export const getPayrollSchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100),
@@ -38,5 +39,19 @@ export type PayrollPreviewResponse = {
     unpaidLeaveDays: number;
     unpaidLeaveDeduction: number;
     netSalary: number;
+    pymtProdTypeCode?: string;
+    pymtMode?: string;
+    debitAccNo?: string;
+    debitNarr?: string;
+    creditNarr?: string;
+    remark?: string;
+    pymtDate?: string;
+    refNo?: string;
+    addlInfo1?: string;
+    addlInfo2?: string;
+    addlInfo3?: string;
+    addlInfo4?: string;
+    addlInfo5?: string;
   }>;
-}
+  rawRecords?: DbPayrollRecord[];
+};

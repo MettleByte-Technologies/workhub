@@ -140,6 +140,7 @@ const router = createBrowserRouter([
               { path: "employees", element: <EmployeesPage /> },
               { path: "employees/:id", element: <EmployeeProfilePage /> },
               { path: "employees/:id/*", element: <EmployeeProfilePage /> },
+              { path: "payroll", element: <Navigate to="/payroll/company" replace /> },
               { path: "payroll/*", element: <PayrollPage /> },
               { path: "invoice", element: <UnderConstruction title="Invoice" /> },
               { path: "reports", element: <UnderConstruction title="Reports" /> },

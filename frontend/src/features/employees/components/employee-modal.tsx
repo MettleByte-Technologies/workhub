@@ -728,12 +728,12 @@ export function EmployeeModal({
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Field>
                         <FieldLabel htmlFor="invite-firstName">First Name</FieldLabel>
-                        <Input id="invite-firstName" placeholder="John" {...register("firstName")} />
+                        <Input id="invite-firstName" placeholder="John" maxLength={500} {...register("firstName")} />
                         {errors.firstName && <FieldError>{String(errors.firstName.message)}</FieldError>}
                       </Field>
                       <Field>
                         <FieldLabel htmlFor="invite-lastName">Last Name</FieldLabel>
-                        <Input id="invite-lastName" placeholder="Doe" {...register("lastName")} />
+                        <Input id="invite-lastName" placeholder="Doe" maxLength={500} {...register("lastName")} />
                         {errors.lastName && <FieldError>{String(errors.lastName.message)}</FieldError>}
                       </Field>
                     </div>
@@ -744,6 +744,7 @@ export function EmployeeModal({
                         id="invite-email"
                         type="email"
                         placeholder="john.doe@company.com"
+                        maxLength={500}
                         readOnly={Boolean(editEmployeeId)}
                         className={editEmployeeId ? "bg-muted/30" : ""}
                         {...register("email")}
@@ -896,6 +897,7 @@ export function EmployeeModal({
                           <Input
                             id="invite-bankAccountNo"
                             placeholder="1234567890123456"
+                            maxLength={32}
                             {...register("bankAccountNo")}
                           />
                           {errors.bankAccountNo && <FieldError>{String(errors.bankAccountNo.message)}</FieldError>}
@@ -906,6 +908,7 @@ export function EmployeeModal({
                           <Input
                             id="invite-confirmBankAccountNo"
                             placeholder="1234567890123456"
+                            maxLength={32}
                             {...register("confirmBankAccountNo")}
                           />
                           {errors.confirmBankAccountNo && (

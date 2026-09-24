@@ -36,6 +36,12 @@ export default function OnboardingPage() {
     resolver: zodResolver(completeOnboardingSchema),
   })
 
+  const maxDob = React.useMemo(() => {
+    const d = new Date()
+    d.setFullYear(d.getFullYear() - 18)
+    return d
+  }, [])
+
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (file) {
@@ -61,8 +67,8 @@ export default function OnboardingPage() {
         phoneNumber: data.phoneNumber,
         photoUrl: undefined, // Upload handles this independently now
         beneficiaryName: data.beneficiaryName,
-        beneficiaryEmail: data.beneficiaryEmail || undefined,
-        beneficiaryMobile: data.beneficiaryMobile || undefined,
+        beneficiaryEmail: data.beneficiaryEmail,
+        beneficiaryMobile: data.beneficiaryMobile,
       })
 
       if (selectedFile) {
@@ -122,7 +128,8 @@ export default function OnboardingPage() {
                     <Input
                       id="phoneNumber"
                       type="tel"
-                      placeholder="+1 (555) 019-2834"
+                      placeholder="9876543210"
+                      maxLength={10}
                       {...register("phoneNumber")}
                     />
                     {errors.phoneNumber && <FieldError>{errors.phoneNumber.message}</FieldError>}
@@ -139,7 +146,7 @@ export default function OnboardingPage() {
                         onChange={(_date, dateStr) => field.onChange(dateStr)}
                         error={errors.dateOfBirth?.message}
                         required
-                        maxDate={new Date()}
+                        maxDate={maxDob}
                       />
                     )}
                   />
@@ -151,6 +158,7 @@ export default function OnboardingPage() {
                     <Input
                       id="beneficiaryName"
                       placeholder="Enter beneficiary name"
+                      maxLength={500}
                       {...register("beneficiaryName")}
                     />
                     {errors.beneficiaryName && <FieldError>{errors.beneficiaryName.message}</FieldError>}
@@ -172,6 +180,7 @@ export default function OnboardingPage() {
                     <Input
                       id="bankAccountNo"
                       placeholder="1234567890"
+                      maxLength={32}
                       {...register("bankAccountNo")}
                     />
                     {errors.bankAccountNo && <FieldError>{errors.bankAccountNo.message}</FieldError>}
@@ -181,6 +190,7 @@ export default function OnboardingPage() {
                     <Input
                       id="confirmBankAccountNo"
                       placeholder="1234567890"
+                      maxLength={32}
                       {...register("confirmBankAccountNo")}
                     />
                     {errors.confirmBankAccountNo && <FieldError>{errors.confirmBankAccountNo.message}</FieldError>}
@@ -192,7 +202,8 @@ export default function OnboardingPage() {
                     <FieldLabel htmlFor="ifscCode">IFSC Code / Routing Number</FieldLabel>
                     <Input
                       id="ifscCode"
-                      placeholder="IFSC0001234"
+                      placeholder="ICIC0000011"
+                      maxLength={11}
                       {...register("ifscCode")}
                     />
                     {errors.ifscCode && <FieldError>{errors.ifscCode.message}</FieldError>}
@@ -205,7 +216,8 @@ export default function OnboardingPage() {
                     <Input
                       id="beneficiaryEmail"
                       type="email"
-                      placeholder="john.doe@example.com (optional)"
+                      placeholder="john.doe@example.com"
+                      maxLength={500}
                       {...register("beneficiaryEmail")}
                     />
                     {errors.beneficiaryEmail && <FieldError>{errors.beneficiaryEmail.message}</FieldError>}
@@ -215,7 +227,8 @@ export default function OnboardingPage() {
                     <Input
                       id="beneficiaryMobile"
                       type="tel"
-                      placeholder="9876543210 (optional)"
+                      placeholder="9876543210"
+                      maxLength={10}
                       {...register("beneficiaryMobile")}
                     />
                     {errors.beneficiaryMobile && <FieldError>{errors.beneficiaryMobile.message}</FieldError>}

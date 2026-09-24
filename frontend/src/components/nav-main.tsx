@@ -175,9 +175,9 @@ export function NavMain({
                   isActive={isActive}
                   asChild
                   className={cn(
-                    "border border-transparent font-normal text-muted-foreground transition-all duration-150",
+                    "font-normal text-muted-foreground transition-all duration-150",
                     "hover:text-foreground",
-                    "data-active:border-sidebar-border data-active:bg-background data-active:text-foreground data-active:shadow-xs data-active:font-normal"
+                    "data-active:bg-background data-active:text-foreground data-active:shadow-xs data-active:ring-1 data-active:ring-sidebar-border data-active:font-normal"
                   )}
                 >
                   <Link
