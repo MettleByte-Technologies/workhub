@@ -229,6 +229,10 @@ export class AuthService implements IAuthService {
       throw new ForbiddenError('Your account has been deactivated. Please contact your administrator.');
     }
 
+    if (dbUser.must_change_password) {
+      throw new ForbiddenError('Password change required. Please log in again.');
+    }
+
     // Check onboarding status for employees
     let onboardingCompleted = true;
     if (dbUser.role === 'employee') {
