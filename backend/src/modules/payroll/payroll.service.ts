@@ -31,7 +31,21 @@ export interface CompanyPayrollData {
     unpaidLeaveDays: number;
     unpaidLeaveDeduction: number;
     netSalary: number;
+    pymtProdTypeCode?: string;
+    pymtMode?: string;
+    debitAccNo?: string;
+    debitNarr?: string;
+    creditNarr?: string;
+    remark?: string;
+    pymtDate?: string;
+    refNo?: string;
+    addlInfo1?: string;
+    addlInfo2?: string;
+    addlInfo3?: string;
+    addlInfo4?: string;
+    addlInfo5?: string;
   }>;
+  rawRecords?: DbPayrollRecord[];
 }
 
 export interface IPayrollService {
@@ -89,7 +103,7 @@ export class PayrollService implements IPayrollService {
       year,
       month,
       company: {
-        debitAccountNumber: bankConfig.debit_account_number,
+        debitAccountNumber: payrollRecords[0]?.debit_acc_no || bankConfig.debit_account_number,
         transactionType: (() => {
           const typeMap: Record<string, string> = {
             'N': 'NEFT',
@@ -97,27 +111,59 @@ export class PayrollService implements IPayrollService {
             'I': 'IFTO',
             'R': 'RTGS',
           };
-          return typeMap[bankConfig.transaction_type] || bankConfig.transaction_type;
+          const rawType = payrollRecords[0]?.pymt_mode || bankConfig.transaction_type;
+          return typeMap[rawType] || rawType;
         })(),
         beneficiaryCode: bankConfig.beneficiary_code || null,
         valueDate,
       },
-      employees: payrollRecords.map((r) => ({
-        employeeId: r.employee_id,
-        employeeCode: r.employee_code,
-        beneficiaryName: `${r.first_name} ${r.last_name}`.trim(),
-        beneficiaryAccountNo: r.bank_account_no,
-        ifscCode: r.ifsc_code,
-        beneficiaryEmail: r.email,
-        beneMobileNo: r.phone || null,
-        customerRefNo: r.bank_customer_ref_no,
-        grossSalary: Math.round(Number(r.gross_salary)),
-        totalAdditions: Math.round(Number(r.total_additions)),
-        totalDeductions: Math.round(Number(r.total_deductions)),
-        unpaidLeaveDays: Number(r.unpaid_leave_days),
-        unpaidLeaveDeduction: Math.round(Number(r.unpaid_leave_deduction)),
-        netSalary: Math.round(Number(r.net_salary)),
-      })),
+      employees: payrollRecords.map((r) => {
+        let formattedDate = valueDate;
+        if (r.pymt_date) {
+          if (r.pymt_date instanceof Date) {
+            const d = String(r.pymt_date.getDate()).padStart(2, '0');
+            const m = String(r.pymt_date.getMonth() + 1).padStart(2, '0');
+            const y = r.pymt_date.getFullYear();
+            formattedDate = `${d}-${m}-${y}`;
+          } else if (typeof r.pymt_date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(r.pymt_date)) {
+            const [y, m, d] = r.pymt_date.split('T')[0].split('-');
+            formattedDate = `${d}-${m}-${y}`;
+          }
+        }
+
+        const numericAmount = Math.round(Number(r.amount) || 0);
+
+        return {
+          employeeId: r.ref_no || r.bene_acc_no,
+          employeeCode: r.ref_no ? (isNaN(Number(r.ref_no)) ? null : Number(r.ref_no)) : null,
+          beneficiaryName: r.bnf_name || '',
+          beneficiaryAccountNo: r.bene_acc_no || '',
+          ifscCode: r.bene_ifsc || '',
+          beneficiaryEmail: r.email_id || '',
+          beneMobileNo: r.mobile_num || null,
+          customerRefNo: r.ref_no || '',
+          grossSalary: numericAmount,
+          totalAdditions: 0,
+          totalDeductions: 0,
+          unpaidLeaveDays: 0,
+          unpaidLeaveDeduction: 0,
+          netSalary: numericAmount,
+          pymtProdTypeCode: r.pymt_prod_type_code,
+          pymtMode: r.pymt_mode,
+          debitAccNo: r.debit_acc_no,
+          debitNarr: r.debit_narr,
+          creditNarr: r.credit_narr,
+          remark: r.remark,
+          pymtDate: formattedDate,
+          refNo: r.ref_no,
+          addlInfo1: r.addl_info1,
+          addlInfo2: r.addl_info2,
+          addlInfo3: r.addl_info3,
+          addlInfo4: r.addl_info4,
+          addlInfo5: r.addl_info5,
+        };
+      }),
+      rawRecords: payrollRecords,
     };
   }
 

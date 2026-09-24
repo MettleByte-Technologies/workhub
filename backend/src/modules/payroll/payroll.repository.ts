@@ -8,21 +8,25 @@ export interface DbCompanyBankConfig {
 }
 
 export interface DbPayrollRecord {
-  employee_id: string;
-  employee_code: number | null;
-  first_name: string;
-  last_name: string;
-  email: string;
-  phone: string;
-  bank_account_no: string;
-  ifsc_code: string;
-  bank_customer_ref_no: string;
-  gross_salary: number;
-  total_additions: number;
-  total_deductions: number;
-  unpaid_leave_days: number;
-  unpaid_leave_deduction: number;
-  net_salary: number;
+  pymt_prod_type_code: string;
+  pymt_mode: string;
+  debit_acc_no: string;
+  bnf_name: string;
+  bene_acc_no: string;
+  bene_ifsc: string;
+  amount: number;
+  debit_narr: string;
+  credit_narr: string;
+  mobile_num: string;
+  email_id: string;
+  remark: string;
+  pymt_date: string | Date;
+  ref_no: string;
+  addl_info1: string;
+  addl_info2: string;
+  addl_info3: string;
+  addl_info4: string;
+  addl_info5: string;
 }
 
 export interface DbEarningsRecord {

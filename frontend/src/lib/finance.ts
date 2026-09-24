@@ -137,7 +137,21 @@ export interface PayrollReportResponse {
     unpaidLeaveDays: number
     unpaidLeaveDeduction: number
     netSalary: number
+    pymtProdTypeCode?: string
+    pymtMode?: string
+    debitAccNo?: string
+    debitNarr?: string
+    creditNarr?: string
+    remark?: string
+    pymtDate?: string
+    refNo?: string
+    addlInfo1?: string
+    addlInfo2?: string
+    addlInfo3?: string
+    addlInfo4?: string
+    addlInfo5?: string
   }>
+  rawRecords?: any[]
 }
 
 export async function getPayrollReport(year: number, month: number): Promise<PayrollReportResponse> {
