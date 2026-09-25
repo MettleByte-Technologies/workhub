@@ -52,12 +52,20 @@ export const inviteEmployeeSchema = z
         message: "Employee ID must be a positive integer",
       }),
     panCard: z.string().length(10, "PAN card must be exactly 10 characters").regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, "Invalid PAN card format"),
+    phoneNumber: z
+      .string()
+      .min(1, "Phone number is required")
+      .regex(/^[6-9]\d{9}$/, "Phone number must be a valid 10-digit Indian phone number (starts with 6-9)"),
     bankAccountNo: z
       .string()
       .min(1, "Bank account number is required")
       .max(32, "Bank account number must be at most 32 characters")
       .regex(/^\d+$/, "Bank account number must contain only numeric characters"),
     confirmBankAccountNo: z.string().min(1, "Confirm bank account number is required"),
+    ifscCode: z
+      .string()
+      .min(1, "IFSC code is required")
+      .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Invalid IFSC code format (e.g., ICIC0000011)"),
     components: z
       .array(
         z.object({
@@ -101,12 +109,20 @@ export const updateEmployeeSchema = z
         message: "Employee ID must be a positive integer",
       }),
     panCard: z.string().length(10, "PAN card must be exactly 10 characters").regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, "Invalid PAN card format"),
+    phoneNumber: z
+      .string()
+      .min(1, "Phone number is required")
+      .regex(/^[6-9]\d{9}$/, "Phone number must be a valid 10-digit Indian phone number (starts with 6-9)"),
     bankAccountNo: z
       .string()
       .min(1, "Bank account number is required")
       .max(32, "Bank account number must be at most 32 characters")
       .regex(/^\d+$/, "Bank account number must contain only numeric characters"),
     confirmBankAccountNo: z.string().min(1, "Confirm bank account number is required"),
+    ifscCode: z
+      .string()
+      .min(1, "IFSC code is required")
+      .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Invalid IFSC code format (e.g., ICIC0000011)"),
     components: z
       .array(
         z.object({

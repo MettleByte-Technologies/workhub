@@ -243,6 +243,7 @@ export function EmployeeModal({
       firstName: "",
       lastName: "",
       email: "",
+      phoneNumber: "",
       employeeId: "",
       panCard: "",
       designation: "",
@@ -250,6 +251,7 @@ export function EmployeeModal({
       password: "",
       bankAccountNo: "",
       confirmBankAccountNo: "",
+      ifscCode: "",
       components: [],
     },
   })
@@ -296,8 +298,10 @@ export function EmployeeModal({
               ? String(initialEmployee.employeeId)
               : "",
           panCard: initialEmployee.panCard || "",
+          phoneNumber: initialEmployee.phoneNumber || "",
           bankAccountNo: initialEmployee.bankAccountNo || "",
           confirmBankAccountNo: initialEmployee.bankAccountNo || "",
+          ifscCode: initialEmployee.ifscCode || "",
           components: [],
         })
       }
@@ -314,6 +318,7 @@ export function EmployeeModal({
         email: "",
         firstName: "",
         lastName: "",
+        phoneNumber: "",
         designation: "",
         joiningDate: new Date().toISOString().split("T")[0],
         password: pw,
@@ -321,6 +326,7 @@ export function EmployeeModal({
         panCard: "",
         bankAccountNo: "",
         confirmBankAccountNo: "",
+        ifscCode: "",
         components: [],
       })
     }
@@ -354,8 +360,10 @@ export function EmployeeModal({
             ? String(employeeDetails.employeeId)
             : "",
         panCard: employeeDetails.panCard || "",
+        phoneNumber: employeeDetails.phoneNumber || "",
         bankAccountNo: employeeDetails.bankAccountNo || "",
         confirmBankAccountNo: employeeDetails.bankAccountNo || "",
+        ifscCode: employeeDetails.ifscCode || "",
         components: mappedComponents.map((c: any) => ({ componentId: c.componentId, amount: c.amount })),
       })
       setAllocatedComponents(mappedComponents)
@@ -520,7 +528,7 @@ export function EmployeeModal({
 
   const validateStep = async (step: number): Promise<boolean> => {
     if (step === 1) {
-      const step1Fields = ["firstName", "lastName", "email", "panCard", "employeeId"]
+      const step1Fields = ["firstName", "lastName", "email", "phoneNumber", "panCard", "employeeId"]
       const result = await trigger(step1Fields as any)
       return result
     }
@@ -585,7 +593,9 @@ export function EmployeeModal({
         joiningDate: data.joiningDate,
         employeeId: parsedEmployeeId,
         panCard: data.panCard,
+        phoneNumber: data.phoneNumber,
         bankAccountNo: data.bankAccountNo,
+        ifscCode: data.ifscCode,
         components: allocatedComponents.map((c) => ({
           componentId: c.componentId,
           amount: c.amount,
@@ -738,19 +748,33 @@ export function EmployeeModal({
                       </Field>
                     </div>
 
-                    <Field>
-                      <FieldLabel htmlFor="invite-email">Email Address</FieldLabel>
-                      <Input
-                        id="invite-email"
-                        type="email"
-                        placeholder="john.doe@company.com"
-                        maxLength={500}
-                        readOnly={Boolean(editEmployeeId)}
-                        className={editEmployeeId ? "bg-muted/30" : ""}
-                        {...register("email")}
-                      />
-                      {errors.email && <FieldError>{String(errors.email.message)}</FieldError>}
-                    </Field>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field>
+                        <FieldLabel htmlFor="invite-email">Email Address</FieldLabel>
+                        <Input
+                          id="invite-email"
+                          type="email"
+                          placeholder="john.doe@company.com"
+                          maxLength={500}
+                          readOnly={Boolean(editEmployeeId)}
+                          className={editEmployeeId ? "bg-muted/30" : ""}
+                          {...register("email")}
+                        />
+                        {errors.email && <FieldError>{String(errors.email.message)}</FieldError>}
+                      </Field>
+
+                      <Field>
+                        <FieldLabel htmlFor="invite-phoneNumber">Phone Number</FieldLabel>
+                        <Input
+                          id="invite-phoneNumber"
+                          type="tel"
+                          placeholder="9876543210"
+                          maxLength={10}
+                          {...register("phoneNumber")}
+                        />
+                        {errors.phoneNumber && <FieldError>{String(errors.phoneNumber.message)}</FieldError>}
+                      </Field>
+                    </div>
 
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Field>
@@ -914,6 +938,23 @@ export function EmployeeModal({
                           {errors.confirmBankAccountNo && (
                             <FieldError>{String(errors.confirmBankAccountNo.message)}</FieldError>
                           )}
+                        </Field>
+                      </div>
+
+                      <div className="grid gap-4 sm:grid-cols-2 mt-4">
+                        <Field>
+                          <FieldLabel htmlFor="invite-ifscCode">IFSC Code / Routing Number</FieldLabel>
+                          <Input
+                            id="invite-ifscCode"
+                            placeholder="ICIC0000011"
+                            maxLength={11}
+                            {...register("ifscCode", {
+                              onChange: (e) => {
+                                e.target.value = e.target.value.toUpperCase()
+                              },
+                            })}
+                          />
+                          {errors.ifscCode && <FieldError>{String(errors.ifscCode.message)}</FieldError>}
                         </Field>
                       </div>
                     </div>
