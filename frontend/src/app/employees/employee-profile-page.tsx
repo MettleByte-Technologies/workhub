@@ -255,7 +255,7 @@ export default function EmployeeProfilePage() {
     isLoading: isLeavesLoading,
     isFetching: isLeavesFetching,
   } = useLeaves(leavesParams, {
-    enabled: !!id,
+    enabled: !!id && activeTab === "leaves",
   })
 
   // Query work logs for this employee
@@ -297,7 +297,7 @@ export default function EmployeeProfilePage() {
     isLoading: isWorkLogsLoading,
     isFetching: isWorkLogsFetching,
   } = useWorkLogs(workLogsParams, {
-    enabled: !!id,
+    enabled: !!id && activeTab === "logs",
   })
 
   const workLogs = React.useMemo(() => workLogsData?.logs ?? [], [workLogsData])
