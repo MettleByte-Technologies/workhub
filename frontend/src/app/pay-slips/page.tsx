@@ -15,6 +15,7 @@ import {
   useEmailPayrollSlip,
   useBulkEmailPayrollSlips,
 } from "@/features/payroll-slips/hooks/use-payroll-slips";
+import { type PayrollSlip } from "@/lib/payroll-slips";
 
 export default function PaySlipsPage() {
   const auth = useAuth();
@@ -29,11 +30,6 @@ export default function PaySlipsPage() {
   });
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [rowSelection, setRowSelection] = React.useState<Record<string, boolean>>({});
-
-  React.useEffect(() => {
-    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-    setRowSelection({});
-  }, [payrollSlipYear, payrollSlipMonth, sorting]);
 
   const selectedIds = React.useMemo(() => {
     return Object.keys(rowSelection).filter((key) => rowSelection[key]);
@@ -59,11 +55,11 @@ export default function PaySlipsPage() {
   const emailSlipMutation = useEmailPayrollSlip();
   const bulkEmailSlipsMutation = useBulkEmailPayrollSlips();
 
-  const handleDownloadPayrollSlip = (slip: any) => {
+  const handleDownloadPayrollSlip = (slip: PayrollSlip) => {
     downloadSlipMutation.mutate(slip.id);
   };
 
-  const handleEmailPayrollSlip = (slip: any) => {
+  const handleEmailPayrollSlip = (slip: PayrollSlip) => {
     emailSlipMutation.mutate(slip.id, {
       onSuccess: () => toast.success(`Payslip for ${slip.year}-${slip.month} emailed successfully.`),
       onError: () => toast.error("Failed to email payslip."),
@@ -119,6 +115,8 @@ export default function PaySlipsPage() {
                 setPayrollSlipYear(null);
                 setPayrollSlipMonth(null);
               }
+              setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+              setRowSelection({});
             }}
             placeholder="Filter by month"
           />
@@ -128,6 +126,8 @@ export default function PaySlipsPage() {
               onClick={() => {
                 setPayrollSlipYear(null);
                 setPayrollSlipMonth(null);
+                setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                setRowSelection({});
               }}
               className="h-9 px-2 text-muted-foreground"
             >
@@ -147,7 +147,11 @@ export default function PaySlipsPage() {
             pagination={pagination}
             onPaginationChange={setPagination}
             sorting={sorting}
-            onSortingChange={setSorting}
+            onSortingChange={(updater) => {
+              setSorting(updater);
+              setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+              setRowSelection({});
+            }}
             isAdmin={isAdmin}
             showEmployeeColumn={isAdmin}
             onDownload={handleDownloadPayrollSlip}
