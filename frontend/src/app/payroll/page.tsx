@@ -1,245 +1,32 @@
 import * as React from "react"
-import { useForm, Controller } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
+import { useNavigate, useLocation } from "react-router-dom"
 import { toast } from "sonner"
-import {
-  IconPlus,
-  IconDotsVertical,
-  IconCircleCheckFilled,
-  IconLoader,
-} from "@tabler/icons-react"
-import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-  type ColumnDef,
-} from "@tanstack/react-table"
+import { IconPlus, IconLoader } from "@tabler/icons-react"
 
-import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
-import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-  FieldError,
-  FieldSet,
-  FieldDescription,
-} from "@/components/ui/field"
-
-import { RunPayrollDialog } from "./components/run-payroll-dialog"
-import { useNavigate, useLocation } from "react-router-dom"
 import { type SalaryComponent } from "@/lib/finance"
-import { useBankConfig, useUpsertBankConfig } from "@/features/finance/hooks/use-bank-config"
 import {
   useSalaryComponents,
   useCreateSalaryComponent,
   useUpdateSalaryComponent,
   useDeleteSalaryComponent,
 } from "@/features/finance/hooks/use-salary-components"
-import { z } from "zod";
+
+import { CompanyBankForm } from "./components/company-bank-form"
+import { SalaryComponentsTable } from "./components/salary-components-table"
 import {
-  upsertBankConfigSchema,
-  salaryComponentSchema,
-  type UpsertBankConfigInput,
-} from "@/features/finance/finance.schema"
+  SalaryComponentDialog,
+  type SalaryComponentFormData,
+} from "./components/salary-component-dialog"
+import { DeleteComponentDialog } from "./components/delete-component-dialog"
+import { RunPayrollDialog } from "./components/run-payroll-dialog"
 
-// ------------------------------------------------------------------
-// Sub-component: Salary Components Table
-// ------------------------------------------------------------------
-interface SalaryComponentsTableProps {
-  data: SalaryComponent[]
-  onEdit: (component: SalaryComponent) => void
-  onDelete: (id: string) => void
-}
-
-function SalaryComponentsTable({ data, onEdit, onDelete }: SalaryComponentsTableProps) {
-  const columns = React.useMemo<ColumnDef<SalaryComponent>[]>(
-    () => [
-      {
-        accessorKey: "name",
-        header: "Name",
-        cell: (info) => (
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-foreground">{String(info.getValue())}</span>
-            {info.row.original.isBasic && (
-              <Badge variant="default" className="bg-primary/10 text-primary hover:bg-primary/20 border-0 text-[10px] py-0 px-1.5 h-5">
-                Basic
-              </Badge>
-            )}
-          </div>
-        ),
-      },
-      {
-        accessorKey: "category",
-        header: "Category",
-        cell: (info) => {
-          const val = String(info.getValue())
-          return (
-            <Badge variant={val === "addition" ? "default" : "secondary"}>
-              {val === "addition" ? "Addition" : "Deduction"}
-            </Badge>
-          )
-        },
-      },
-      {
-        accessorKey: "schedule",
-        header: "Schedule",
-        cell: (info) => {
-          const val = String(info.getValue())
-          return val === "every_month" ? "Every Month" : "Annual"
-        },
-      },
-      {
-        accessorKey: "releaseMonth",
-        header: "Release Month",
-        cell: (info) => {
-          const val = info.getValue()
-          if (!val) return "-"
-          return [
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-          ][Number(val) - 1]
-        },
-      },
-      {
-        accessorKey: "isActive",
-        header: "Status",
-        cell: (info) => {
-          const isActive = !!info.getValue()
-          return (
-            <Badge variant="outline" className="px-1.5 text-muted-foreground">
-              {isActive ? (
-                <IconCircleCheckFilled className="fill-green-500 dark:fill-green-400" />
-              ) : (
-                <IconLoader className="animate-spin text-amber-500" />
-              )}
-              {isActive ? "Active" : "Inactive"}
-            </Badge>
-          )
-        },
-      },
-      {
-        id: "actions",
-        cell: (info) => (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="flex size-8 text-muted-foreground data-[state=open]:bg-muted ml-auto" size="icon">
-                <IconDotsVertical className="size-4" />
-                <span className="sr-only">Open menu</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-36">
-              <DropdownMenuItem onClick={() => onEdit(info.row.original)}>
-                Edit Component
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                onClick={() => {
-                  if (confirm("Are you sure you want to delete this salary component?")) {
-                    onDelete(info.row.original.id)
-                  }
-                }}
-              >
-                Delete Component
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ),
-      },
-    ],
-    [onEdit, onDelete]
-  )
-
-  const table = useReactTable({
-    data,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-  })
-
-  return (
-    <div className="border rounded-md bg-card overflow-x-auto">
-      <Table>
-        <TableHeader className="bg-muted">
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <TableHead key={header.id}>
-                  {header.isPlaceholder
-                    ? null
-                    : flexRender(header.column.columnDef.header, header.getContext())}
-                </TableHead>
-              ))}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {table.getRowModel().rows.length ? (
-            table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id}>
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
-          ) : (
-            <TableRow>
-              <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                No salary components found.
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
-    </div>
-  )
-}
-
-// ------------------------------------------------------------------
-// Main Component: PayrollPage
-// ------------------------------------------------------------------
 export default function PayrollPage() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -251,76 +38,6 @@ export default function PayrollPage() {
     if (path.startsWith("/payroll/run")) return "payrollRun"
     return "company"
   }, [location.pathname])
-
-  // --- Salary Components States ---
-  const [isAddOpen, setIsAddOpen] = React.useState(false)
-  const [isEditOpen, setIsEditOpen] = React.useState(false)
-  const [selectedComponent, setSelectedComponent] = React.useState<SalaryComponent | null>(null)
-
-  // --- Payroll Run States ---
-  const [isRunOpen, setIsRunOpen] = React.useState(false)
-
-  // --- Bank Config View/Edit States ---
-  const [isBankEditMode, setIsBankEditMode] = React.useState(false)
-
-  // --- Queries & Mutations (only fetch when corresponding tab is active) ---
-  const {
-    data: bankConfig,
-    isLoading: isBankLoading,
-  } = useBankConfig({
-    enabled: activeSubTab === "company",
-  })
-  const upsertBankMutation = useUpsertBankConfig()
-
-  const {
-    data: components = [],
-    isLoading: isComponentsLoading,
-  } = useSalaryComponents({
-    enabled: activeSubTab === "salary",
-  })
-  const createComponentMutation = useCreateSalaryComponent()
-  const updateComponentMutation = useUpdateSalaryComponent()
-  const deleteComponentMutation = useDeleteSalaryComponent()
-
-  // --- Forms setup ---
-  const bankForm = useForm<z.input<typeof upsertBankConfigSchema>>({
-    resolver: zodResolver(upsertBankConfigSchema),
-    defaultValues: {
-      debitAccountNumber: "",
-      transactionType: "NEFT",
-      beneficiaryCode: "",
-    },
-  })
-
-  // Sync loaded bank config into form
-  React.useEffect(() => {
-    if (bankConfig) {
-      bankForm.reset({
-        debitAccountNumber: bankConfig.debitAccountNumber,
-        transactionType: bankConfig.transactionType,
-        beneficiaryCode: bankConfig.beneficiaryCode || "",
-      })
-    }
-  }, [bankConfig, bankForm.reset])
-
-  const addComponentForm = useForm<z.input<typeof salaryComponentSchema>>({
-    resolver: zodResolver(salaryComponentSchema),
-    defaultValues: {
-      name: "",
-      category: "addition",
-      schedule: "every_month",
-      releaseMonth: null,
-      isInformational: false,
-      isBasic: false,
-    },
-  })
-
-  const editComponentForm = useForm<z.input<typeof salaryComponentSchema>>({
-    resolver: zodResolver(salaryComponentSchema),
-  })
-
-  const addSchedule = addComponentForm.watch("schedule")
-  const editSchedule = editComponentForm.watch("schedule")
 
   React.useEffect(() => {
     if (location.pathname === "/payroll" || location.pathname === "/payroll/") {
@@ -336,90 +53,91 @@ export default function PayrollPage() {
     }
   }
 
-  // --- Form Submissions ---
-  const onBankSubmit = async (data: UpsertBankConfigInput) => {
-    const codeMap: Record<string, string> = {
-      NEFT: "NEFT",
-      IMPS: "IMPS",
-      IFTO: "IFTO",
-      RTGS: "RTGS",
-    }
-    const payload = {
-      ...data,
-      beneficiaryCode: data.beneficiaryCode || "",
-      transactionType: (codeMap[data.transactionType] || data.transactionType) as "NEFT" | "IMPS" | "IFTO" | "RTGS",
-    }
-    try {
-      await upsertBankMutation.mutateAsync(payload)
-      toast.success("Bank configuration saved successfully!")
-      setIsBankEditMode(false)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save bank config.")
-    }
-  }
+  // --- Salary Components Queries & Mutations ---
+  const {
+    data: components = [],
+    isLoading: isComponentsLoading,
+  } = useSalaryComponents({
+    enabled: activeSubTab === "salary",
+  })
+  const createComponentMutation = useCreateSalaryComponent()
+  const updateComponentMutation = useUpdateSalaryComponent()
+  const deleteComponentMutation = useDeleteSalaryComponent()
 
-  const handleCancelBankEdit = () => {
-    if (bankConfig) {
-      bankForm.reset({
-        debitAccountNumber: bankConfig.debitAccountNumber,
-        transactionType: bankConfig.transactionType,
-        beneficiaryCode: bankConfig.beneficiaryCode || "",
-      })
-    } else {
-      bankForm.reset({
-        debitAccountNumber: "",
-        transactionType: "NEFT",
-        beneficiaryCode: "",
-      })
-    }
-    setIsBankEditMode(false)
-  }
+  // --- Modal States ---
+  const [dialogState, setDialogState] = React.useState<{
+    isOpen: boolean
+    mode: "add" | "edit"
+    component: SalaryComponent | null
+  }>({
+    isOpen: false,
+    mode: "add",
+    component: null,
+  })
 
-  const onAddSalaryComponentSubmit = async (data: z.input<typeof salaryComponentSchema>) => {
+  const [deleteTarget, setDeleteTarget] = React.useState<SalaryComponent | null>(null)
+  const [isRunOpen, setIsRunOpen] = React.useState(false)
+
+  // --- Handlers ---
+  const handleOpenAdd = React.useCallback(() => {
+    setDialogState({ isOpen: true, mode: "add", component: null })
+  }, [])
+
+  const handleOpenEdit = React.useCallback((comp: SalaryComponent) => {
+    setDialogState({ isOpen: true, mode: "edit", component: comp })
+  }, [])
+
+  const handleOpenDelete = React.useCallback((comp: SalaryComponent) => {
+    setDeleteTarget(comp)
+  }, [])
+
+  const handleComponentSubmit = async (data: SalaryComponentFormData) => {
     try {
-      const payload = {
-        name: data.name,
-        category: data.category,
-        schedule: data.schedule,
-        releaseMonth: data.schedule === "annual" ? Number(data.releaseMonth) : null,
-        isInformational: data.isInformational ?? false,
-        isBasic: data.isBasic ?? false,
+      if (dialogState.mode === "add") {
+        const payload = {
+          name: data.name,
+          category: data.category,
+          schedule: data.schedule,
+          releaseMonth: data.schedule === "annual" ? Number(data.releaseMonth) : null,
+          isInformational: data.isInformational ?? false,
+          isBasic: data.isBasic ?? false,
+        }
+        await createComponentMutation.mutateAsync(payload)
+        toast.success("Salary component created successfully!")
+      } else if (dialogState.component) {
+        const payload = {
+          name: data.name,
+          category: data.category,
+          schedule: data.schedule,
+          releaseMonth: data.schedule === "annual" ? Number(data.releaseMonth) : null,
+          isActive: data.isActive ?? true,
+          isInformational: data.isInformational ?? false,
+          isBasic: data.isBasic ?? false,
+        }
+        await updateComponentMutation.mutateAsync({
+          id: dialogState.component.id,
+          payload,
+        })
+        toast.success("Salary component updated successfully!")
       }
-      await createComponentMutation.mutateAsync(payload)
-      toast.success("Salary component created successfully!")
-      setIsAddOpen(false)
-      addComponentForm.reset()
+      setDialogState((prev) => ({ ...prev, isOpen: false }))
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to create salary component.")
+      toast.error(
+        err instanceof Error ? err.message : "Failed to save salary component."
+      )
     }
   }
 
-  const onEditSalaryComponentSubmit = async (data: z.input<typeof salaryComponentSchema>) => {
-    if (!selectedComponent) return
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
     try {
-      const payload = {
-        name: data.name,
-        category: data.category,
-        schedule: data.schedule,
-        releaseMonth: data.schedule === "annual" ? Number(data.releaseMonth) : null,
-        isActive: data.isActive ?? true,
-        isInformational: data.isInformational ?? false,
-        isBasic: data.isBasic ?? false,
-      }
-      await updateComponentMutation.mutateAsync({ id: selectedComponent.id, payload })
-      toast.success("Salary component updated successfully!")
-      setIsEditOpen(false)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update salary component.")
-    }
-  }
-
-  const handleDeleteSalaryComponent = async (id: string) => {
-    try {
-      await deleteComponentMutation.mutateAsync(id)
+      await deleteComponentMutation.mutateAsync(deleteTarget.id)
       toast.success("Salary component deleted successfully!")
+      setDeleteTarget(null)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete salary component.")
+      toast.error(
+        err instanceof Error ? err.message : "Failed to delete salary component."
+      )
     }
   }
 
@@ -447,138 +165,24 @@ export default function PayrollPage() {
           </TabsList>
         </div>
 
+        {/* 1. Company Settings Tab */}
         <TabsContent value="company" className="px-4 lg:px-6 py-4 max-w-xl">
-          {isBankLoading ? (
-            <div className="flex items-center justify-center p-8">
-              <IconLoader className="animate-spin text-muted-foreground size-8" />
-            </div>
-          ) : (
-            <form onSubmit={bankForm.handleSubmit(onBankSubmit)} noValidate className="flex flex-col gap-6">
-              <FieldGroup>
-                <FieldSet>
-                  <Field>
-                    <FieldLabel htmlFor="debitAccountNumber">Debit Account Number</FieldLabel>
-                    <Input
-                      id="debitAccountNumber"
-                      readOnly={!isBankEditMode}
-                      className={cn(
-                        "transition-all duration-200",
-                        !isBankEditMode && "border-transparent bg-transparent shadow-none px-0 cursor-default focus-visible:ring-0 focus-visible:border-transparent"
-                      )}
-                      placeholder="Enter debit account number"
-                      {...bankForm.register("debitAccountNumber")}
-                    />
-                    {bankForm.formState.errors.debitAccountNumber && (
-                      <FieldError>{String(bankForm.formState.errors.debitAccountNumber.message)}</FieldError>
-                    )}
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="transactionType">Transaction Type</FieldLabel>
-                    <Controller
-                      name="transactionType"
-                      control={bankForm.control}
-                      render={({ field }) => (
-                        <Select value={field.value} onValueChange={field.onChange} disabled={!isBankEditMode}>
-                          <SelectTrigger
-                            id="transactionType"
-                            className={cn(
-                              "transition-all duration-200 disabled:opacity-100 disabled:text-foreground disabled:cursor-default disabled:bg-transparent",
-                              !isBankEditMode && "border-transparent bg-transparent shadow-none px-0 [&_svg]:hidden"
-                            )}
-                            disabled={!isBankEditMode}
-                          >
-                            <SelectValue placeholder="Select type" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              <SelectItem value="NEFT">NEFT</SelectItem>
-                              <SelectItem value="IMPS">IMPS</SelectItem>
-                              <SelectItem value="IFTO">IFTO</SelectItem>
-                              <SelectItem value="RTGS">RTGS</SelectItem>
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                    {bankForm.formState.errors.transactionType && (
-                      <FieldError>{String(bankForm.formState.errors.transactionType.message)}</FieldError>
-                    )}
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="beneficiaryCode">Beneficiary Code</FieldLabel>
-                    <Input
-                      id="beneficiaryCode"
-                      readOnly={!isBankEditMode}
-                      className={cn(
-                        "transition-all duration-200",
-                        !isBankEditMode && "border-transparent bg-transparent shadow-none px-0 cursor-default focus-visible:ring-0 focus-visible:border-transparent"
-                      )}
-                      placeholder="Enter beneficiary code (optional)"
-                      {...bankForm.register("beneficiaryCode")}
-                    />
-                    {bankForm.formState.errors.beneficiaryCode && (
-                      <FieldError>{String(bankForm.formState.errors.beneficiaryCode.message)}</FieldError>
-                    )}
-                  </Field>
-                </FieldSet>
-
-                <Field>
-                  {isBankEditMode ? (
-                    <div className="flex gap-2">
-                      <Button
-                        type="submit"
-                        disabled={upsertBankMutation.isPending || bankForm.formState.isSubmitting}
-                        className="w-fit"
-                      >
-                        {upsertBankMutation.isPending || bankForm.formState.isSubmitting ? "Saving..." : "Save Config"}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleCancelBankEdit}
-                        disabled={upsertBankMutation.isPending || bankForm.formState.isSubmitting}
-                        className="w-fit"
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button type="button" onClick={() => setIsBankEditMode(true)} className="w-fit">
-                      Edit Settings
-                    </Button>
-                  )}
-                </Field>
-              </FieldGroup>
-            </form>
-          )}
+          <CompanyBankForm enabled={activeSubTab === "company"} />
         </TabsContent>
 
         {/* 2. Salary Components Tab */}
         <TabsContent value="salary" className="px-4 lg:px-6 py-4 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div className="flex flex-col gap-1">
-              <h3 className="text-base font-semibold text-foreground">Salary Components Catalog</h3>
+              <h3 className="text-base font-semibold text-foreground">
+                Salary Components Catalog
+              </h3>
               <p className="text-sm text-muted-foreground">
                 Manage base salary earnings additions and custom deduction component definitions.
               </p>
             </div>
-            <Button
-              onClick={() => {
-                addComponentForm.reset({
-                  name: "",
-                  category: "addition",
-                  schedule: "every_month",
-                  releaseMonth: null,
-                  isInformational: false,
-                  isBasic: false,
-                })
-                setIsAddOpen(true)
-              }}
-              size="sm"
-            >
-              <IconPlus className="size-4 mr-2" />
+            <Button onClick={handleOpenAdd} size="sm">
+              <IconPlus data-icon="inline-start" />
               Add Component
             </Button>
           </div>
@@ -590,20 +194,8 @@ export default function PayrollPage() {
           ) : (
             <SalaryComponentsTable
               data={components}
-              onEdit={(comp) => {
-                setSelectedComponent(comp)
-                editComponentForm.reset({
-                  name: comp.name,
-                  category: comp.category,
-                  schedule: comp.schedule,
-                  releaseMonth: comp.releaseMonth,
-                  isActive: comp.isActive,
-                  isInformational: comp.isInformational,
-                  isBasic: comp.isBasic,
-                })
-                setIsEditOpen(true)
-              }}
-              onDelete={handleDeleteSalaryComponent}
+              onEdit={handleOpenEdit}
+              onDelete={handleOpenDelete}
             />
           )}
         </TabsContent>
@@ -617,372 +209,36 @@ export default function PayrollPage() {
             </p>
           </div>
           <div>
-            <Button onClick={() => {
-
-
-
-              setIsRunOpen(true)
-            }} className="w-fit">
+            <Button onClick={() => setIsRunOpen(true)} className="w-fit">
               Generate Payroll Report
             </Button>
           </div>
         </TabsContent>
       </Tabs>
 
-      {/* --- Salary Component Add Modal --- */}
-      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="sm:max-w-md">
-          <form onSubmit={addComponentForm.handleSubmit(onAddSalaryComponentSubmit)}>
-            <DialogHeader>
-              <DialogTitle>Add Salary Component</DialogTitle>
-              <DialogDescription>
-                Create a new company salary calculation component.
-              </DialogDescription>
-            </DialogHeader>
+      {/* Salary Component Add / Edit Dialog */}
+      <SalaryComponentDialog
+        open={dialogState.isOpen}
+        onOpenChange={(isOpen) =>
+          setDialogState((prev) => ({ ...prev, isOpen }))
+        }
+        mode={dialogState.mode}
+        initialData={dialogState.component}
+        onSubmit={handleComponentSubmit}
+      />
 
-            <div className="-mx-4 no-scrollbar max-h-[100dvh] overflow-y-auto px-4">
-                <FieldGroup className="py-4">
-              <FieldSet>
-                <Field>
-                  <FieldLabel htmlFor="comp-name">Component Name</FieldLabel>
-                  <Input id="comp-name" required placeholder="HRA, Professional Tax" {...addComponentForm.register("name")} />
-                  {addComponentForm.formState.errors.name && (
-                    <FieldError>{String(addComponentForm.formState.errors.name.message)}</FieldError>
-                  )}
-                </Field>
+      {/* Radix / shadcn Alert Dialog for Deletion */}
+      <DeleteComponentDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        componentName={deleteTarget?.name}
+        onConfirm={handleConfirmDelete}
+        isDeleting={deleteComponentMutation.isPending}
+      />
 
-                <Field>
-                  <FieldLabel htmlFor="comp-category">Category</FieldLabel>
-                  <Controller
-                    name="category"
-                    control={addComponentForm.control}
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="comp-category">
-                          <SelectValue placeholder="Select Category" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="addition">Addition (Earning)</SelectItem>
-                          <SelectItem value="deduction">Deduction</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  {addComponentForm.formState.errors.category && (
-                    <FieldError>{String(addComponentForm.formState.errors.category.message)}</FieldError>
-                  )}
-                </Field>
-
-                <Field>
-                  <FieldLabel htmlFor="comp-schedule">Schedule</FieldLabel>
-                  <Controller
-                    name="schedule"
-                    control={addComponentForm.control}
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={(val) => {
-                        field.onChange(val)
-                        if (val === "every_month") {
-                          addComponentForm.setValue("releaseMonth", null)
-                        }
-                      }}>
-                        <SelectTrigger id="comp-schedule">
-                          <SelectValue placeholder="Select Schedule" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="every_month">Every Month</SelectItem>
-                          <SelectItem value="annual">Annual (One-time)</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  {addComponentForm.formState.errors.schedule && (
-                    <FieldError>{String(addComponentForm.formState.errors.schedule.message)}</FieldError>
-                  )}
-                </Field>
-
-                {addSchedule === "annual" && (
-                  <Field>
-                    <FieldLabel htmlFor="comp-release-month">Release Month</FieldLabel>
-                    <Controller
-                      name="releaseMonth"
-                      control={addComponentForm.control}
-                      render={({ field }) => (
-                        <Select value={String(field.value || "")} onValueChange={(val) => field.onChange(val ? Number(val) : null)}>
-                          <SelectTrigger id="comp-release-month">
-                            <SelectValue placeholder="Select Month" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {[
-                              { value: 1, label: "January" },
-                              { value: 2, label: "February" },
-                              { value: 3, label: "March" },
-                              { value: 4, label: "April" },
-                              { value: 5, label: "May" },
-                              { value: 6, label: "June" },
-                              { value: 7, label: "July" },
-                              { value: 8, label: "August" },
-                              { value: 9, label: "September" },
-                              { value: 10, label: "October" },
-                              { value: 11, label: "November" },
-                              { value: 12, label: "December" },
-                            ].map((m) => (
-                              <SelectItem key={m.value} value={String(m.value)}>{m.label}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                    {addComponentForm.formState.errors.releaseMonth && (
-                      <FieldError>{String(addComponentForm.formState.errors.releaseMonth.message)}</FieldError>
-                    )}
-                  </Field>
-                )}
-
-                <Field orientation="horizontal" className="items-center justify-between">
-                  <div className="space-y-0.5">
-                    <FieldLabel htmlFor="comp-informational">Informational Component</FieldLabel>
-                    <FieldDescription>
-                      Used for tracking payouts/deductions that don't affect net pay.
-                    </FieldDescription>
-                  </div>
-                  <Controller
-                    name="isInformational"
-                    control={addComponentForm.control}
-                    render={({ field }) => (
-                      <Checkbox
-                        id="comp-informational"
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    )}
-                  />
-                </Field>
-
-                <Field orientation="horizontal" className="items-center justify-between">
-                  <div className="space-y-0.5">
-                    <FieldLabel htmlFor="comp-basic">Basic Salary Component</FieldLabel>
-                    <FieldDescription>
-                      Mark this component as the employee's Basic Salary.
-                    </FieldDescription>
-                  </div>
-                  <Controller
-                    name="isBasic"
-                    control={addComponentForm.control}
-                    render={({ field }) => (
-                      <Checkbox
-                        id="comp-basic"
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    )}
-                  />
-                </Field>
-                {addComponentForm.formState.errors.isBasic && (
-                  <FieldError>{String(addComponentForm.formState.errors.isBasic.message)}</FieldError>
-                )}
-              </FieldSet>
-            </FieldGroup>
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={addComponentForm.formState.isSubmitting}>
-                {addComponentForm.formState.isSubmitting ? "Adding..." : "Add Component"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* --- Salary Component Edit Modal --- */}
-      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <DialogContent className="sm:max-w-md">
-          <form onSubmit={editComponentForm.handleSubmit(onEditSalaryComponentSubmit)}>
-            <DialogHeader>
-              <DialogTitle>Edit Salary Component</DialogTitle>
-              <DialogDescription>
-                Modify details of the company salary component.
-              </DialogDescription>
-            </DialogHeader>
-
-            <FieldGroup className="py-4">
-              <FieldSet>
-                <Field>
-                  <FieldLabel htmlFor="comp-edit-name">Component Name</FieldLabel>
-                  <Input id="comp-edit-name" required placeholder="HRA, Professional Tax" {...editComponentForm.register("name")} />
-                  {editComponentForm.formState.errors.name && (
-                    <FieldError>{String(editComponentForm.formState.errors.name.message)}</FieldError>
-                  )}
-                </Field>
-
-                <Field>
-                  <FieldLabel htmlFor="comp-edit-category">Category</FieldLabel>
-                  <Controller
-                    name="category"
-                    control={editComponentForm.control}
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="comp-edit-category">
-                          <SelectValue placeholder="Select Category" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="addition">Addition (Earning)</SelectItem>
-                          <SelectItem value="deduction">Deduction</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  {editComponentForm.formState.errors.category && (
-                    <FieldError>{String(editComponentForm.formState.errors.category.message)}</FieldError>
-                  )}
-                </Field>
-
-                <Field>
-                  <FieldLabel htmlFor="comp-edit-schedule">Schedule</FieldLabel>
-                  <Controller
-                    name="schedule"
-                    control={editComponentForm.control}
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={(val) => {
-                        field.onChange(val)
-                        if (val === "every_month") {
-                          editComponentForm.setValue("releaseMonth", null)
-                        }
-                      }}>
-                        <SelectTrigger id="comp-edit-schedule">
-                          <SelectValue placeholder="Select Schedule" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="every_month">Every Month</SelectItem>
-                          <SelectItem value="annual">Annual (One-time)</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  {editComponentForm.formState.errors.schedule && (
-                    <FieldError>{String(editComponentForm.formState.errors.schedule.message)}</FieldError>
-                  )}
-                </Field>
-
-                {editSchedule === "annual" && (
-                  <Field>
-                    <FieldLabel htmlFor="comp-edit-release-month">Release Month</FieldLabel>
-                    <Controller
-                      name="releaseMonth"
-                      control={editComponentForm.control}
-                      render={({ field }) => (
-                        <Select value={String(field.value || "")} onValueChange={(val) => field.onChange(val ? Number(val) : null)}>
-                          <SelectTrigger id="comp-edit-release-month">
-                            <SelectValue placeholder="Select Month" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {[
-                              { value: 1, label: "January" },
-                              { value: 2, label: "February" },
-                              { value: 3, label: "March" },
-                              { value: 4, label: "April" },
-                              { value: 5, label: "May" },
-                              { value: 6, label: "June" },
-                              { value: 7, label: "July" },
-                              { value: 8, label: "August" },
-                              { value: 9, label: "September" },
-                              { value: 10, label: "October" },
-                              { value: 11, label: "November" },
-                              { value: 12, label: "December" },
-                            ].map((m) => (
-                              <SelectItem key={m.value} value={String(m.value)}>{m.label}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                    {editComponentForm.formState.errors.releaseMonth && (
-                      <FieldError>{String(editComponentForm.formState.errors.releaseMonth.message)}</FieldError>
-                    )}
-                  </Field>
-                )}
-
-                <Field orientation="horizontal" className="items-center justify-between">
-                  <div className="space-y-0.5">
-                    <FieldLabel htmlFor="comp-edit-informational">Informational Component</FieldLabel>
-                    <FieldDescription>
-                      Used for tracking payouts/deductions that don't affect net pay.
-                    </FieldDescription>
-                  </div>
-                  <Controller
-                    name="isInformational"
-                    control={editComponentForm.control}
-                    render={({ field }) => (
-                      <Checkbox
-                        id="comp-edit-informational"
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    )}
-                  />
-                </Field>
-
-                <Field orientation="horizontal" className="items-center justify-between">
-                  <div className="space-y-0.5">
-                    <FieldLabel htmlFor="comp-edit-basic">Basic Salary Component</FieldLabel>
-                    <FieldDescription>
-                      Mark this component as the employee's Basic Salary.
-                    </FieldDescription>
-                  </div>
-                  <Controller
-                    name="isBasic"
-                    control={editComponentForm.control}
-                    render={({ field }) => (
-                      <Checkbox
-                        id="comp-edit-basic"
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    )}
-                  />
-                </Field>
-                {editComponentForm.formState.errors.isBasic && (
-                  <FieldError>{String(editComponentForm.formState.errors.isBasic.message)}</FieldError>
-                )}
-
-                <Field>
-                  <FieldLabel htmlFor="comp-edit-status">Status</FieldLabel>
-                  <Controller
-                    name="isActive"
-                    control={editComponentForm.control}
-                    render={({ field }) => (
-                      <Select value={field.value ? "true" : "false"} onValueChange={(val) => field.onChange(val === "true")}>
-                        <SelectTrigger id="comp-edit-status">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="true">Active</SelectItem>
-                          <SelectItem value="false">Inactive</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  {editComponentForm.formState.errors.isActive && (
-                    <FieldError>{String(editComponentForm.formState.errors.isActive.message)}</FieldError>
-                  )}
-                </Field>
-              </FieldSet>
-            </FieldGroup>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsEditOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={editComponentForm.formState.isSubmitting}>
-                {editComponentForm.formState.isSubmitting ? "Saving..." : "Save Changes"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
+      {/* Run Payroll Dialog */}
       <RunPayrollDialog open={isRunOpen} onOpenChange={setIsRunOpen} />
     </div>
   )
