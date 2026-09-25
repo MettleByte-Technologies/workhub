@@ -31,11 +31,11 @@ export function mapPayrollToExcelRows(data: CompanyPayrollData, year?: number, m
         const dd = String(r.pymt_date.getDate()).padStart(2, '0');
         const mm = String(r.pymt_date.getMonth() + 1).padStart(2, '0');
         const yyyy = r.pymt_date.getFullYear();
-        formattedDate = `${dd}/${mm}/${yyyy}`;
+        formattedDate = `${dd}-${mm}-${yyyy}`;
       } else if (typeof r.pymt_date === 'string' && r.pymt_date) {
         if (/^\d{4}-\d{2}-\d{2}/.test(r.pymt_date)) {
           const [y, m, d] = r.pymt_date.split('T')[0].split('-');
-          formattedDate = `${d}/${m}/${y}`;
+          formattedDate = `${d}-${m}-${y}`;
         } else {
           formattedDate = r.pymt_date;
         }
