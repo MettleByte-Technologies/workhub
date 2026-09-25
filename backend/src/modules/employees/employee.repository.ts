@@ -110,6 +110,8 @@ export interface InviteEmployeeRepoParams {
   employeeId: number | null;
   panCard: string;
   bankAccountNo: string;
+  phoneNumber?: string | null;
+  ifscCode?: string | null;
   components: Array<{ componentId: string; amount: number }> | null;
   createdBy: string;
 }
@@ -137,6 +139,8 @@ export interface UpdateEmployeeRepoParams {
   employeeCode: number | null;
   panCard: string;
   bankAccountNo: string;
+  phoneNumber?: string | null;
+  ifscCode?: string | null;
   components: Array<{ componentId: string; amount: number }> | null;
   modifiedBy: string;
 }
@@ -236,6 +240,8 @@ export class EmployeeRepository implements IEmployeeRepository {
         params.employeeId ?? null,
         params.panCard,
         params.bankAccountNo,
+        params.phoneNumber ?? null,
+        params.ifscCode ?? null,
         dbComponents,
         params.createdBy,
       ],
@@ -314,6 +320,8 @@ export class EmployeeRepository implements IEmployeeRepository {
         params.employeeCode ?? null,
         params.panCard,
         params.bankAccountNo,
+        params.phoneNumber ?? null,
+        params.ifscCode ?? null,
         dbComponents,
         params.modifiedBy,
       ],

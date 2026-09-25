@@ -35,6 +35,14 @@ export const inviteEmployeeSchema = z.object({
     .min(1, 'Bank account number is required')
     .max(32, 'Bank account number must be at most 32 characters')
     .regex(/^\d+$/, 'Bank account number must contain only numeric characters'),
+  phoneNumber: z
+    .string()
+    .min(1, 'Phone number is required')
+    .regex(/^[6-9]\d{9}$/, 'Phone number must be a valid 10-digit Indian phone number (starts with 6-9)'),
+  ifscCode: z
+    .string()
+    .min(1, 'IFSC code is required')
+    .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Invalid IFSC code format (e.g., ICIC0000011)'),
   components: z
     .array(
       z.object({
@@ -145,6 +153,14 @@ export const updateEmployeeRequestSchema = z.object({
     .min(1, 'Bank account number is required')
     .max(32, 'Bank account number must be at most 32 characters')
     .regex(/^\d+$/, 'Bank account number must contain only numeric characters'),
+  phoneNumber: z
+    .string()
+    .min(1, 'Phone number is required')
+    .regex(/^[6-9]\d{9}$/, 'Phone number must be a valid 10-digit Indian phone number (starts with 6-9)'),
+  ifscCode: z
+    .string()
+    .min(1, 'IFSC code is required')
+    .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Invalid IFSC code format (e.g., ICIC0000011)'),
   components: z
     .array(
       z.object({

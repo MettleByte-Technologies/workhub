@@ -7,10 +7,6 @@ import {
   IconDotsVertical,
   IconCircleCheckFilled,
   IconLoader,
-  
-  
-  
-  
 } from "@tabler/icons-react"
 import {
   flexRender,
@@ -343,10 +339,10 @@ export default function PayrollPage() {
   // --- Form Submissions ---
   const onBankSubmit = async (data: UpsertBankConfigInput) => {
     const codeMap: Record<string, string> = {
-      NEFT: "N",
+      NEFT: "NEFT",
       IMPS: "IMPS",
-      IFTO: "I",
-      RTGS: "R",
+      IFTO: "IFTO",
+      RTGS: "RTGS",
     }
     const payload = {
       ...data,
