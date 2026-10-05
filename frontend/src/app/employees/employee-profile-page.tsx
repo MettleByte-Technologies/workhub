@@ -588,6 +588,7 @@ export default function EmployeeProfilePage() {
   let calculatedMonthlyGross = 0
   let calculatedMonthlyDeductions = 0
   salaryComponents.forEach((c: any) => {
+    if (c.is_informations) return
     const amt = Number(c.amount) || 0
     if (c.category === "addition" && c.schedule === "every_month") {
       calculatedMonthlyGross += amt

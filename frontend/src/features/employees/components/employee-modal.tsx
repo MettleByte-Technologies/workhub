@@ -129,6 +129,7 @@ export function EmployeeModal({
       category?: "addition" | "deduction"
       schedule?: "every_month" | "annual"
       amount: number
+      is_informations?: boolean
     }>
   >([])
   const [selectedComponentId, setSelectedComponentId] = React.useState("")
@@ -190,17 +191,22 @@ export function EmployeeModal({
       const category = item.category || catalogItem?.category || "addition"
       const schedule = item.schedule || catalogItem?.schedule || "every_month"
       const amt = Number(item.amount) || 0
+      const isInformational = item.is_informations ?? (catalogItem as any)?.is_informations
 
       if (category === "addition") {
         if (schedule === "every_month") {
-          monthlyAdditions += amt
+          if (!isInformational) {
+            monthlyAdditions += amt
+          }
           annualAdditions += amt * 12
         } else if (schedule === "annual") {
           annualAdditions += amt
         }
       } else if (category === "deduction") {
         if (schedule === "every_month") {
-          monthlyDeductions += amt
+          if (!isInformational) {
+            monthlyDeductions += amt
+          }
           annualDeductions += amt * 12
         } else if (schedule === "annual") {
           annualDeductions += amt
@@ -344,6 +350,7 @@ export function EmployeeModal({
               category: (c.category || catalogItem?.category || "addition") as "addition" | "deduction",
               schedule: (c.schedule || catalogItem?.schedule || "every_month") as "every_month" | "annual",
               amount: c.amount,
+              is_informations: c.is_informations ?? (catalogItem as any)?.is_informations,
             }
           })
         : []
@@ -426,6 +433,7 @@ export function EmployeeModal({
       category: componentDetails.category,
       schedule: componentDetails.schedule,
       amount: amountVal,
+      is_informations: (componentDetails as any).is_informations,
     }
     const updated = [...allocatedComponents, newComponent]
     setAllocatedComponents(updated)
@@ -475,6 +483,7 @@ export function EmployeeModal({
           category: (comp.category || catalogItem?.category || "addition") as "addition" | "deduction",
           schedule: (comp.schedule || catalogItem?.schedule || "every_month") as "every_month" | "annual",
           amount: Number(comp.amount) || 0,
+          is_informations: (comp as any).is_informations ?? (catalogItem as any)?.is_informations,
         }
       })
 
