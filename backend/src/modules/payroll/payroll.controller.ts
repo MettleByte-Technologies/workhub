@@ -3,6 +3,7 @@ import { IPayrollService } from './payroll.service';
 import { sendSuccess } from '../../shared/utils/response';
 import { UnauthorizedError, BadRequestError } from '../../shared/utils/errors';
 import { mapPayrollToExcelRows, payrollExcelColumns } from './payroll-excel.mapper';
+import { mapPayrollToIndusindExcelRows, indusindPayrollExcelColumns } from './payroll-indusind-excel.mapper';
 import { ExcelBuilderService } from '../../shared/file-generation/excel-builder.service';
 
 export class PayrollController {
@@ -31,6 +32,24 @@ export class PayrollController {
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename=payroll-${year}-${month}.xlsx`);
+    res.send(buffer);
+  };
+
+  downloadIciciExcel = this.downloadExcel;
+
+  downloadIndusindExcel = async (req: Request, res: Response): Promise<void> => {
+    const { year, month } = req.query;
+    const data = await this.payrollService.getCompanyPayrollReport(req.user!.companyId, Number(year), Number(month));
+
+    const rows = mapPayrollToIndusindExcelRows(data, Number(year), Number(month));
+    const buffer = await this.excelBuilderService.build(indusindPayrollExcelColumns, rows, {
+      sheetName: 'IndusInd_Payout',
+      headerFillColor: 'FFD2691E',
+      headerFontColor: 'FFFFFFFF',
+    });
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename=payroll-indusind-${year}-${month}.xlsx`);
     res.send(buffer);
   };
 

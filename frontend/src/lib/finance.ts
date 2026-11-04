@@ -131,6 +131,7 @@ export interface PayrollReportResponse {
     beneficiaryEmail: string
     beneMobileNo: string | null
     customerRefNo: string
+    bankCustomerRefNo?: string | null
     grossSalary: number
     totalAdditions: number
     totalDeductions: number
@@ -166,6 +167,16 @@ export async function getPayrollReport(year: number, month: number): Promise<Pay
 
 export async function downloadPayrollExcel(year: number, month: number): Promise<Blob> {
   const res = await apiClient.get("/payroll/download", {
+    params: { year, month },
+    responseType: "blob",
+  })
+  return res.data
+}
+
+export const downloadIciciPayrollExcel = downloadPayrollExcel
+
+export async function downloadIndusindPayrollExcel(year: number, month: number): Promise<Blob> {
+  const res = await apiClient.get("/payroll/download-indusind", {
     params: { year, month },
     responseType: "blob",
   })

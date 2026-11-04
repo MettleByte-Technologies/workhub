@@ -27,6 +27,7 @@ export interface DbPayrollRecord {
   addl_info3: string;
   addl_info4: string;
   addl_info5: string;
+  bank_customer_ref_no?: string | null;
 }
 
 export interface DbEarningsRecord {

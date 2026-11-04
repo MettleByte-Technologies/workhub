@@ -25,6 +25,7 @@ export interface CompanyPayrollData {
     beneficiaryEmail: string;
     beneMobileNo: string | null;
     customerRefNo: string;
+    bankCustomerRefNo?: string | null;
     grossSalary: number;
     totalAdditions: number;
     totalDeductions: number;
@@ -141,7 +142,8 @@ export class PayrollService implements IPayrollService {
           ifscCode: r.bene_ifsc || '',
           beneficiaryEmail: r.email_id || '',
           beneMobileNo: r.mobile_num || null,
-          customerRefNo: r.ref_no || '',
+          customerRefNo: r.bank_customer_ref_no || r.addl_info1 || r.ref_no || '',
+          bankCustomerRefNo: r.bank_customer_ref_no || r.addl_info1 || null,
           grossSalary: numericAmount,
           totalAdditions: 0,
           totalDeductions: 0,

@@ -33,6 +33,7 @@ export type PayrollPreviewResponse = {
     beneficiaryEmail: string;
     beneMobileNo: string | null; // Optional field for mobile number
     customerRefNo: string;
+    bankCustomerRefNo?: string | null;
     grossSalary: number;
     totalAdditions: number;
     totalDeductions: number;

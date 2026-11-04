@@ -32,6 +32,18 @@ router.get(
   asyncHandler(payrollController.downloadExcel)
 );
 
+router.get(
+  '/download-icici',
+  validateRequest({ query: getPayrollSchema }),
+  asyncHandler(payrollController.downloadIciciExcel)
+);
+
+router.get(
+  '/download-indusind',
+  validateRequest({ query: getPayrollSchema }),
+  asyncHandler(payrollController.downloadIndusindExcel)
+);
+
 // POST /api/payroll/send-slips
 router.post(
   '/send-slips',
