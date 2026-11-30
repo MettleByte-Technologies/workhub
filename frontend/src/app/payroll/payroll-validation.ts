@@ -75,10 +75,14 @@ export function validatePayrollRow(
     }
   }
 
-  // Optional fields check (warnings only)
+  // Company bank debit account & ICICI beneficiary code check
   const debitAcc = emp.debitAccNo || companyBank?.debitAccountNumber
   if (!debitAcc) {
-    warnings.DEBIT_ACC_NO = "DEBIT_ACC_NO: Debit account number not configured in company bank settings"
+    errors.DEBIT_ACC_NO = "DEBIT_ACC_NO: Debit account number is required for ICICI account"
+  }
+
+  if (companyBank?.bank === "ICICI" && !companyBank?.beneficiaryCode?.trim()) {
+    errors.BENEFICIARY_CODE = "BENEFICIARY_CODE: Beneficiary code is required for ICICI account"
   }
 
   const hasErrors = Object.keys(errors).length > 0

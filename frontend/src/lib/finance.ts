@@ -1,9 +1,47 @@
 import apiClient from "./api-client"
 
+export type BankType = "ICICI" | "IndusInd"
+
+export const BANK_OPTIONS: readonly BankType[] = ["ICICI", "IndusInd"] as const
+
+export const BANK_FIELD_CONFIG: Record<
+  BankType,
+  { usesBeneficiaryCode: boolean; beneficiaryCodeRequired: boolean }
+> = {
+  ICICI: { usesBeneficiaryCode: true, beneficiaryCodeRequired: true },
+  IndusInd: { usesBeneficiaryCode: true, beneficiaryCodeRequired: false },
+}
+
+export function maskAccountNumber(accountNumber?: string | null): string {
+  const clean = (accountNumber || "").trim()
+  if (!clean) return "-"
+  if (clean.length <= 4) return clean
+  return `•••• ${clean.slice(-4)}`
+}
+
 export interface BankConfig {
   debitAccountNumber: string
   transactionType: "NEFT" | "IMPS" | "IFTO" | "RTGS"
   beneficiaryCode: string
+}
+
+export interface BankConfigAccount {
+  id: string
+  label: string
+  bank: BankType
+  debitAccountNumber: string
+  transactionType: "NEFT" | "IMPS" | "IFTO" | "RTGS"
+  beneficiaryCode: string | null
+  isDefault: boolean
+}
+
+export interface BankConfigAccountPayload {
+  label: string
+  bank: BankType
+  debitAccountNumber: string
+  transactionType: "NEFT" | "IMPS" | "IFTO" | "RTGS"
+  beneficiaryCode?: string | null
+  isDefault: boolean
 }
 
 export interface StandardDeduction {
@@ -43,6 +81,45 @@ export async function upsertBankConfig(payload: BankConfig): Promise<void> {
     transactionType: payload.transactionType,
     beneficiaryCode: payload.beneficiaryCode,
   })
+}
+
+export async function getBankConfigs(bank?: BankType): Promise<BankConfigAccount[]> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: { configs: BankConfigAccount[] }
+  }>("/finance/company-bank-configs", {
+    params: bank ? { bank } : undefined,
+  })
+  return res.data.data.configs
+}
+
+export async function createBankConfig(
+  payload: BankConfigAccountPayload
+): Promise<BankConfigAccount> {
+  const res = await apiClient.post<{
+    success: boolean
+    data: { config: BankConfigAccount }
+  }>("/finance/company-bank-configs", payload)
+  return res.data.data.config
+}
+
+export async function updateBankConfig(
+  id: string,
+  payload: BankConfigAccountPayload
+): Promise<BankConfigAccount> {
+  const res = await apiClient.put<{
+    success: boolean
+    data: { config: BankConfigAccount }
+  }>(`/finance/company-bank-configs/${id}`, payload)
+  return res.data.data.config
+}
+
+export async function setDefaultBankConfig(id: string): Promise<void> {
+  await apiClient.patch(`/finance/company-bank-configs/${id}/default`)
+}
+
+export async function deleteBankConfig(id: string): Promise<void> {
+  await apiClient.delete(`/finance/company-bank-configs/${id}`)
 }
 
 // Standard Deductions API calls
@@ -117,6 +194,9 @@ export interface PayrollReportResponse {
   year?: number
   month?: number
   company: {
+    accountId?: string | null
+    label?: string | null
+    bank?: BankType
     debitAccountNumber: string
     transactionType: string
     beneficiaryCode: string | null
@@ -155,19 +235,37 @@ export interface PayrollReportResponse {
   rawRecords?: any[]
 }
 
-export async function getPayrollReport(year: number, month: number): Promise<PayrollReportResponse> {
+export async function getPayrollReport(
+  year: number,
+  month: number,
+  bank?: BankType,
+  accountId?: string | null
+): Promise<PayrollReportResponse> {
   const res = await apiClient.get<{
     success: boolean
     data: PayrollReportResponse
   }>("/payroll", {
-    params: { year, month },
+    params: {
+      year,
+      month,
+      ...(bank ? { bank } : {}),
+      ...(accountId ? { accountId } : {}),
+    },
   })
   return res.data.data
 }
 
-export async function downloadPayrollExcel(year: number, month: number): Promise<Blob> {
+export async function downloadPayrollExcel(
+  year: number,
+  month: number,
+  accountId?: string | null
+): Promise<Blob> {
   const res = await apiClient.get("/payroll/download", {
-    params: { year, month },
+    params: {
+      year,
+      month,
+      ...(accountId ? { accountId } : {}),
+    },
     responseType: "blob",
   })
   return res.data
@@ -175,9 +273,17 @@ export async function downloadPayrollExcel(year: number, month: number): Promise
 
 export const downloadIciciPayrollExcel = downloadPayrollExcel
 
-export async function downloadIndusindPayrollExcel(year: number, month: number): Promise<Blob> {
+export async function downloadIndusindPayrollExcel(
+  year: number,
+  month: number,
+  accountId?: string | null
+): Promise<Blob> {
   const res = await apiClient.get("/payroll/download-indusind", {
-    params: { year, month },
+    params: {
+      year,
+      month,
+      ...(accountId ? { accountId } : {}),
+    },
     responseType: "blob",
   })
   return res.data

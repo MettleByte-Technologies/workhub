@@ -80,6 +80,7 @@ export class EmployeeMapper {
       employeeId: row.employee_id !== null && row.employee_id !== undefined ? Number(row.employee_id) : null,
       panCard: row.pan_card,
       bankAccountNo: row.bank_account_no,
+      bankCustomerRefNo: row.bank_customer_ref_no ?? null,
       lastLoginAt: formatDate(row.last_login_at),
       mustChangePassword: Boolean(row.must_change_password),
     };

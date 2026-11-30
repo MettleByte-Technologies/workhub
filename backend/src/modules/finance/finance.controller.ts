@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { IFinanceService } from './finance.service';
+import type { BankType } from './bank-config.constants';
 import { sendSuccess } from '../../shared/utils/response';
 import { BadRequestError, UnauthorizedError } from '../../shared/utils/errors';
 
@@ -24,6 +25,55 @@ export class FinanceController {
     const data = req.body;
     await this.financeService.upsertBankConfig(companyId, userId, data);
     sendSuccess(res, null, 'Company bank configuration updated successfully');
+  };
+
+  getBankConfigs = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { companyId } = req.user;
+    const bank = typeof req.query.bank === 'string' ? (req.query.bank as BankType) : undefined;
+    const configs = await this.financeService.getBankConfigs(companyId, bank);
+    sendSuccess(res, { configs }, 'Company bank accounts retrieved successfully');
+  };
+
+  createBankConfig = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { companyId, id: userId } = req.user;
+    const config = await this.financeService.createBankConfig(companyId, userId, req.body);
+    sendSuccess(res, { config }, 'Company bank account created successfully', 201);
+  };
+
+  updateBankConfig = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { companyId, id: userId } = req.user;
+    const { id } = req.params;
+    const config = await this.financeService.updateBankConfig(id, companyId, userId, req.body);
+    sendSuccess(res, { config }, 'Company bank account updated successfully');
+  };
+
+  setDefaultBankConfig = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { companyId, id: userId } = req.user;
+    const { id } = req.params;
+    await this.financeService.setDefaultBankConfig(id, companyId, userId);
+    sendSuccess(res, null, 'Default bank account updated successfully');
+  };
+
+  deleteBankConfig = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { companyId, id: userId } = req.user;
+    const { id } = req.params;
+    await this.financeService.deleteBankConfig(id, companyId, userId);
+    sendSuccess(res, null, 'Company bank account deleted successfully');
   };
 
   // Standard Deductions CRUD

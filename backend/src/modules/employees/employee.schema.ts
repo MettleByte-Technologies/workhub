@@ -43,6 +43,15 @@ export const inviteEmployeeSchema = z.object({
     .string()
     .min(1, 'IFSC code is required')
     .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Invalid IFSC code format (e.g., ICIC0000011)'),
+  bankCustomerRefNo: z.preprocess(
+    (val) => (typeof val === 'string' && val.trim() === '' ? null : typeof val === 'string' ? val.trim() : val),
+    z
+      .string()
+      .max(15, 'Customer ref number must be at most 15 characters')
+      .regex(/^[a-zA-Z0-9]+$/, 'Customer ref number must be alphanumeric')
+      .nullable()
+      .optional()
+  ),
   components: z
     .array(
       z.object({
@@ -161,6 +170,15 @@ export const updateEmployeeRequestSchema = z.object({
     .string()
     .min(1, 'IFSC code is required')
     .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Invalid IFSC code format (e.g., ICIC0000011)'),
+  bankCustomerRefNo: z.preprocess(
+    (val) => (typeof val === 'string' && val.trim() === '' ? null : typeof val === 'string' ? val.trim() : val),
+    z
+      .string()
+      .max(15, 'Customer ref number must be at most 15 characters')
+      .regex(/^[a-zA-Z0-9]+$/, 'Customer ref number must be alphanumeric')
+      .nullable()
+      .optional()
+  ),
   components: z
     .array(
       z.object({
@@ -338,6 +356,7 @@ export const employeeListItemSchema = z.object({
   employeeId: z.number().nullable(),
   panCard: z.string().nullable(),
   bankAccountNo: z.string().nullable(),
+  bankCustomerRefNo: z.string().nullable(),
   lastLoginAt: z.string().nullable(),
   mustChangePassword: z.boolean(),
 });

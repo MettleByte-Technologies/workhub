@@ -1,5 +1,10 @@
 import { IPayrollRepository, DbPayrollRecord, DbPayslipBatchEmployee } from './payroll.repository';
-import { NotFoundError } from '../../shared/utils/errors';
+import { BadRequestError, NotFoundError } from '../../shared/utils/errors';
+import {
+  BANK_FIELD_CONFIG,
+  normalizeDisplayTransactionType,
+  type BankType,
+} from '../finance/bank-config.constants';
 import { PdfService } from '../../shared/file-generation/pdf.service';
 import { sendEmailWithAttachment } from '../../shared/utils/email';
 import fs from 'fs/promises';
@@ -7,10 +12,19 @@ import path from 'path';
 import { ZipArchive } from 'archiver';
 import { FileService } from '../files/file.service';
 
+export interface PayrollReportOptions {
+  bank?: BankType;
+  accountId?: string;
+  requireAccount?: boolean;
+}
+
 export interface CompanyPayrollData {
   year: number;
   month: number;
   company: {
+    accountId: string | null;
+    label: string | null;
+    bank: BankType;
     debitAccountNumber: string;
     transactionType: string;
     beneficiaryCode: string | null;
@@ -50,8 +64,19 @@ export interface CompanyPayrollData {
 }
 
 export interface IPayrollService {
-  getCompanyPayroll(companyId: string, year: number, month: number): Promise<DbPayrollRecord[]>;
-  getCompanyPayrollReport(companyId: string, year: number, month: number): Promise<CompanyPayrollData>;
+  getCompanyPayroll(
+    companyId: string,
+    year: number,
+    month: number,
+    accountId?: string | null,
+    bank?: BankType
+  ): Promise<DbPayrollRecord[]>;
+  getCompanyPayrollReport(
+    companyId: string,
+    year: number,
+    month: number,
+    options?: PayrollReportOptions
+  ): Promise<CompanyPayrollData>;
   processMonthlyPayslipsBatch(companyId: string, year: number, month: number): Promise<void>;
   processSelectedPayslipsBatch(companyId: string, year: number, month: number, employeeIds: string[]): Promise<void>;
   downloadPayrollSlipsAsZip(companyId: string, year: number, month: number): Promise<Buffer>;
@@ -80,19 +105,65 @@ export class PayrollService implements IPayrollService {
 
   constructor(private readonly payrollRepository: IPayrollRepository) {}
 
-  async getCompanyPayroll(companyId: string, year: number, month: number): Promise<DbPayrollRecord[]> {
-    return await this.payrollRepository.getCompanyPayroll(companyId, year, month);
+  async getCompanyPayroll(
+    companyId: string,
+    year: number,
+    month: number,
+    accountId?: string | null,
+    bank?: BankType
+  ): Promise<DbPayrollRecord[]> {
+    return await this.payrollRepository.getCompanyPayroll(companyId, year, month, accountId, bank);
   }
 
-  async getCompanyPayrollReport(companyId: string, year: number, month: number): Promise<CompanyPayrollData> {
-    const bankConfig = await this.payrollRepository.getCompanyBankConfig(companyId);
-    if (!bankConfig) {
-      throw new NotFoundError(
-        'Company bank configuration not found. Please set up your bank configuration under Payroll settings first.'
+  async getCompanyPayrollReport(
+    companyId: string,
+    year: number,
+    month: number,
+    options?: PayrollReportOptions
+  ): Promise<CompanyPayrollData> {
+    const requestedBank: BankType = options?.bank ?? 'ICICI';
+    const bankConfig = options?.accountId
+      ? await this.payrollRepository.getCompanyBankConfigById(companyId, options.accountId)
+      : await this.payrollRepository.getDefaultBankConfigForBank(companyId, requestedBank);
+
+    if (options?.accountId && !bankConfig) {
+      throw new NotFoundError('Selected company bank account not found.');
+    }
+
+    if (options?.accountId && bankConfig && options.bank && bankConfig.bank !== options.bank) {
+      throw new BadRequestError(
+        `Selected account belongs to ${bankConfig.bank} and cannot be used for ${options.bank} export.`
       );
     }
 
-    const payrollRecords = await this.payrollRepository.getCompanyPayroll(companyId, year, month);
+    if (!bankConfig && options?.requireAccount) {
+      throw new BadRequestError(
+        `No ${requestedBank} bank account configured. Please add a ${requestedBank} account first.`
+      );
+    }
+
+    if (bankConfig && options?.requireAccount) {
+      if (!bankConfig.debit_account_number?.trim()) {
+        throw new BadRequestError('Selected bank account is missing a debit account number.');
+      }
+      if (
+        BANK_FIELD_CONFIG[bankConfig.bank].beneficiaryCodeRequired &&
+        !bankConfig.beneficiary_code?.trim()
+      ) {
+        throw new BadRequestError(
+          `Selected ${bankConfig.bank} bank account is missing a beneficiary code.`
+        );
+      }
+    }
+
+    const activeBank: BankType = bankConfig?.bank ?? requestedBank;
+    const payrollRecords = await this.payrollRepository.getCompanyPayroll(
+      companyId,
+      year,
+      month,
+      bankConfig?.id ?? null,
+      activeBank
+    );
 
     const today = new Date();
     const dd = String(today.getDate()).padStart(2, '0');
@@ -100,22 +171,21 @@ export class PayrollService implements IPayrollService {
     const yyyy = today.getFullYear();
     const valueDate = `${dd}-${mm}-${yyyy}`;
 
+    const usesBeneficiaryCode = BANK_FIELD_CONFIG[activeBank].usesBeneficiaryCode;
+
     return {
       year,
       month,
       company: {
-        debitAccountNumber: payrollRecords[0]?.debit_acc_no || bankConfig.debit_account_number,
-        transactionType: (() => {
-          const typeMap: Record<string, string> = {
-            'N': 'NEFT',
-            'IMPS': 'IMPS',
-            'I': 'IFTO',
-            'R': 'RTGS',
-          };
-          const rawType = payrollRecords[0]?.pymt_mode || bankConfig.transaction_type;
-          return typeMap[rawType] || rawType;
-        })(),
-        beneficiaryCode: bankConfig.beneficiary_code || null,
+        accountId: bankConfig?.id ?? null,
+        label: bankConfig?.label ?? null,
+        bank: activeBank,
+        debitAccountNumber: payrollRecords[0]?.debit_acc_no || bankConfig?.debit_account_number || '',
+        transactionType: bankConfig
+          ? normalizeDisplayTransactionType(payrollRecords[0]?.pymt_mode || bankConfig.transaction_type)
+          : '',
+        beneficiaryCode:
+          bankConfig && usesBeneficiaryCode ? bankConfig.beneficiary_code || null : null,
         valueDate,
       },
       employees: payrollRecords.map((r) => {

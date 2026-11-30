@@ -66,6 +66,15 @@ export const inviteEmployeeSchema = z
       .string()
       .min(1, "IFSC code is required")
       .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Invalid IFSC code format (e.g., ICIC0000011)"),
+    bankCustomerRefNo: z
+      .string()
+      .trim()
+      .max(15, "Customer ref number must be at most 15 characters")
+      .refine((val) => val === "" || /^[a-zA-Z0-9]+$/.test(val), {
+        message: "Customer ref number must be alphanumeric",
+      })
+      .optional()
+      .or(z.literal("")),
     components: z
       .array(
         z.object({
@@ -123,6 +132,15 @@ export const updateEmployeeSchema = z
       .string()
       .min(1, "IFSC code is required")
       .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Invalid IFSC code format (e.g., ICIC0000011)"),
+    bankCustomerRefNo: z
+      .string()
+      .trim()
+      .max(15, "Customer ref number must be at most 15 characters")
+      .refine((val) => val === "" || /^[a-zA-Z0-9]+$/.test(val), {
+        message: "Customer ref number must be alphanumeric",
+      })
+      .optional()
+      .or(z.literal("")),
     components: z
       .array(
         z.object({

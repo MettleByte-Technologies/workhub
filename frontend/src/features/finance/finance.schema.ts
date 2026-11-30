@@ -1,9 +1,12 @@
 import { z } from "zod"
+import { BANK_FIELD_CONFIG } from "@/lib/finance"
 
 export const upsertBankConfigSchema = z.object({
   debitAccountNumber: z
     .string()
-    .length(12, "Debit account number must be exactly 12 digits")
+    .trim()
+    .min(9, "Debit account number must be between 9 and 18 digits")
+    .max(18, "Debit account number must be between 9 and 18 digits")
     .regex(/^\d+$/, "Debit account number must contain only numeric digits"),
   transactionType: z.enum(["NEFT", "IMPS", "IFTO", "RTGS"]),
   beneficiaryCode: z
@@ -14,6 +17,41 @@ export const upsertBankConfigSchema = z.object({
     .nullable()
     .or(z.literal("")),
 })
+
+export const bankAccountFormSchema = z
+  .object({
+    label: z
+      .string()
+      .trim()
+      .min(1, "Account name is required")
+      .max(100, "Account name must be at most 100 characters"),
+    bank: z.enum(["ICICI", "IndusInd"]),
+    debitAccountNumber: z
+      .string()
+      .trim()
+      .min(9, "Debit account number must be between 9 and 18 digits")
+      .max(18, "Debit account number must be between 9 and 18 digits")
+      .regex(/^\d+$/, "Debit account number must contain only numeric digits"),
+    transactionType: z.enum(["NEFT", "IMPS", "IFTO", "RTGS"]),
+    beneficiaryCode: z
+      .string()
+      .trim()
+      .max(20, "Beneficiary code must be at most 20 characters")
+      .regex(/^[a-zA-Z0-9]*$/, "Beneficiary code must be alphanumeric")
+      .optional()
+      .or(z.literal("")),
+    isDefault: z.boolean(),
+  })
+  .superRefine((data, ctx) => {
+    const capability = BANK_FIELD_CONFIG[data.bank]
+    if (capability.beneficiaryCodeRequired && !(data.beneficiaryCode || "").trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Beneficiary code is required for ${data.bank} accounts`,
+        path: ["beneficiaryCode"],
+      })
+    }
+  })
 
 export const standardDeductionSchema = z.object({
   description: z.string().min(1, "Description is required"),
@@ -33,6 +71,7 @@ export const updateEmployeeDeductionSchema = z.object({
 })
 
 export type UpsertBankConfigInput = z.infer<typeof upsertBankConfigSchema>
+export type BankAccountFormInput = z.infer<typeof bankAccountFormSchema>
 export type StandardDeductionInput = z.infer<typeof standardDeductionSchema>
 export type AddEmployeeDeductionInput = z.infer<typeof addEmployeeDeductionSchema>
 export type UpdateEmployeeDeductionInput = z.infer<typeof updateEmployeeDeductionSchema>

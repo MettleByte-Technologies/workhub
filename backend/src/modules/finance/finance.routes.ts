@@ -8,6 +8,10 @@ import { validateRequest } from '../../shared/middleware/validate-request';
 import { asyncHandler } from '../../shared/utils/async-handler';
 import {
   upsertBankConfigSchema,
+  createBankConfigSchema,
+  updateBankConfigSchema,
+  bankConfigIdParamSchema,
+  getBankConfigsQuerySchema,
   standardDeductionSchema,
   addEmployeeDeductionSchema,
   updateEmployeeDeductionSchema,
@@ -37,6 +41,42 @@ router.post(
   requireRole('admin'),
   validateRequest({ body: upsertBankConfigSchema }),
   asyncHandler(financeController.upsertBankConfig)
+);
+
+// --- Multiple Company Bank Accounts Routes ---
+router.get(
+  '/company-bank-configs',
+  requireRole('admin'),
+  validateRequest({ query: getBankConfigsQuerySchema }),
+  asyncHandler(financeController.getBankConfigs)
+);
+
+router.post(
+  '/company-bank-configs',
+  requireRole('admin'),
+  validateRequest({ body: createBankConfigSchema }),
+  asyncHandler(financeController.createBankConfig)
+);
+
+router.put(
+  '/company-bank-configs/:id',
+  requireRole('admin'),
+  validateRequest({ params: bankConfigIdParamSchema, body: updateBankConfigSchema }),
+  asyncHandler(financeController.updateBankConfig)
+);
+
+router.patch(
+  '/company-bank-configs/:id/default',
+  requireRole('admin'),
+  validateRequest({ params: bankConfigIdParamSchema }),
+  asyncHandler(financeController.setDefaultBankConfig)
+);
+
+router.delete(
+  '/company-bank-configs/:id',
+  requireRole('admin'),
+  validateRequest({ params: bankConfigIdParamSchema }),
+  asyncHandler(financeController.deleteBankConfig)
 );
 
 // --- Standard Deductions Routes ---

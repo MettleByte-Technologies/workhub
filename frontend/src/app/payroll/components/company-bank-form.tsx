@@ -1,99 +1,96 @@
 import * as React from "react"
-import { useForm, Controller } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import { IconLoader } from "@tabler/icons-react"
+import {
+  IconBuildingBank,
+  IconEdit,
+  IconLoader,
+  IconPlus,
+  IconStar,
+  IconTrash,
+} from "@tabler/icons-react"
 import { toast } from "sonner"
 
-import { cn } from "@/lib/utils"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-  FieldError,
-  FieldSet,
-} from "@/components/ui/field"
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import {
-  useBankConfig,
-  useUpsertBankConfig,
+  BANK_FIELD_CONFIG,
+  maskAccountNumber,
+  type BankConfigAccount,
+} from "@/lib/finance"
+import {
+  useBankConfigs,
+  useDeleteBankConfig,
+  useSetDefaultBankConfig,
 } from "@/features/finance/hooks/use-bank-config"
-import {
-  upsertBankConfigSchema,
-  type UpsertBankConfigInput,
-} from "@/features/finance/finance.schema"
+import { BankAccountDialog } from "./bank-account-dialog"
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  const err = error as { response?: { data?: { message?: string; error?: { message?: string } } }; message?: string }
+  return err?.response?.data?.error?.message || err?.response?.data?.message || err?.message || fallback
+}
 
 export function CompanyBankForm({ enabled }: { enabled: boolean }) {
-  const [isEditMode, setIsEditMode] = React.useState(false)
+  const { data: accounts = [], isLoading } = useBankConfigs({ enabled })
+  const setDefaultMutation = useSetDefaultBankConfig()
+  const deleteMutation = useDeleteBankConfig()
 
-  const { data: bankConfig, isLoading } = useBankConfig({ enabled })
-  const upsertBankMutation = useUpsertBankConfig()
+  const [dialogOpen, setDialogOpen] = React.useState(false)
+  const [editingAccount, setEditingAccount] = React.useState<BankConfigAccount | null>(null)
+  const [deleteTarget, setDeleteTarget] = React.useState<BankConfigAccount | null>(null)
 
-  const form = useForm<UpsertBankConfigInput>({
-    resolver: zodResolver(upsertBankConfigSchema),
-    defaultValues: {
-      debitAccountNumber: "",
-      transactionType: "NEFT",
-      beneficiaryCode: "",
-    },
-  })
+  const handleOpenAdd = () => {
+    setEditingAccount(null)
+    setDialogOpen(true)
+  }
 
-  const {
-    register,
-    handleSubmit,
-    control,
-    reset,
-    formState: { errors, isSubmitting },
-  } = form
+  const handleOpenEdit = (account: BankConfigAccount) => {
+    setEditingAccount(account)
+    setDialogOpen(true)
+  }
 
-  // Sync loaded bank config into form
-  React.useEffect(() => {
-    if (bankConfig) {
-      reset({
-        debitAccountNumber: bankConfig.debitAccountNumber,
-        transactionType: bankConfig.transactionType,
-        beneficiaryCode: bankConfig.beneficiaryCode || "",
-      })
-    }
-  }, [bankConfig, reset])
-
-  const onSubmit = async (data: UpsertBankConfigInput) => {
-    const payload = {
-      ...data,
-      beneficiaryCode: data.beneficiaryCode || "",
-    }
+  const handleSetDefault = async (account: BankConfigAccount) => {
     try {
-      await upsertBankMutation.mutateAsync(payload)
-      toast.success("Bank configuration saved successfully!")
-      setIsEditMode(false)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save bank config.")
+      await setDefaultMutation.mutateAsync(account.id)
+      toast.success(`"${account.label}" set as default for ${account.bank}.`)
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Failed to update default bank account."))
     }
   }
 
-  const handleCancel = () => {
-    if (bankConfig) {
-      reset({
-        debitAccountNumber: bankConfig.debitAccountNumber,
-        transactionType: bankConfig.transactionType,
-        beneficiaryCode: bankConfig.beneficiaryCode || "",
-      })
-    } else {
-      reset({
-        debitAccountNumber: "",
-        transactionType: "NEFT",
-        beneficiaryCode: "",
-      })
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    try {
+      await deleteMutation.mutateAsync(deleteTarget.id)
+      toast.success(`"${deleteTarget.label}" deleted successfully.`)
+      setDeleteTarget(null)
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Failed to delete bank account."))
     }
-    setIsEditMode(false)
   }
 
   if (isLoading) {
@@ -104,123 +101,170 @@ export function CompanyBankForm({ enabled }: { enabled: boolean }) {
     )
   }
 
-  const isPending = upsertBankMutation.isPending || isSubmitting
-  const isDebitInvalid = !!errors.debitAccountNumber
-  const isTypeInvalid = !!errors.transactionType
-  const isBeneInvalid = !!errors.beneficiaryCode
-
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-6">
-      <FieldGroup>
-        <FieldSet>
-          {/* Debit Account Number */}
-          <Field data-invalid={isDebitInvalid}>
-            <FieldLabel htmlFor="debitAccountNumber">Debit Account Number</FieldLabel>
-            <Input
-              id="debitAccountNumber"
-              readOnly={!isEditMode}
-              aria-invalid={isDebitInvalid}
-              className={cn(
-                "transition-all duration-200",
-                !isEditMode &&
-                  "border-transparent bg-transparent shadow-none px-0 cursor-default focus-visible:ring-0 focus-visible:border-transparent"
-              )}
-              placeholder="Enter debit account number"
-              {...register("debitAccountNumber")}
-            />
-            {isDebitInvalid && (
-              <FieldError>{String(errors.debitAccountNumber?.message)}</FieldError>
-            )}
-          </Field>
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Company bank accounts</CardTitle>
+          <CardDescription>
+            Manage debit accounts for ICICI and IndusInd payroll payout exports.
+          </CardDescription>
+          <CardAction>
+            <Button onClick={handleOpenAdd} size="sm">
+              <IconPlus data-icon="inline-start" />
+              Add bank account
+            </Button>
+          </CardAction>
+        </CardHeader>
 
-          {/* Transaction Type */}
-          <Field data-invalid={isTypeInvalid}>
-            <FieldLabel htmlFor="transactionType">Transaction Type</FieldLabel>
-            <Controller
-              name="transactionType"
-              control={control}
-              render={({ field }) => (
-                <Select
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  disabled={!isEditMode}
-                >
-                  <SelectTrigger
-                    id="transactionType"
-                    aria-invalid={isTypeInvalid}
-                    className={cn(
-                      "transition-all duration-200 disabled:opacity-100 disabled:text-foreground disabled:cursor-default disabled:bg-transparent",
-                      !isEditMode && "border-transparent bg-transparent shadow-none px-0 [&_svg]:hidden"
-                    )}
-                  >
-                    <SelectValue placeholder="Select type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="NEFT">NEFT</SelectItem>
-                      <SelectItem value="IMPS">IMPS</SelectItem>
-                      <SelectItem value="IFTO">IFTO</SelectItem>
-                      <SelectItem value="RTGS">RTGS</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              )}
-            />
-            {isTypeInvalid && (
-              <FieldError>{String(errors.transactionType?.message)}</FieldError>
-            )}
-          </Field>
-
-          {/* Beneficiary Code */}
-          <Field data-invalid={isBeneInvalid}>
-            <FieldLabel htmlFor="beneficiaryCode">Beneficiary Code</FieldLabel>
-            <Input
-              id="beneficiaryCode"
-              readOnly={!isEditMode}
-              aria-invalid={isBeneInvalid}
-              className={cn(
-                "transition-all duration-200",
-                !isEditMode &&
-                  "border-transparent bg-transparent shadow-none px-0 cursor-default focus-visible:ring-0 focus-visible:border-transparent"
-              )}
-              placeholder="Enter beneficiary code (optional)"
-              {...register("beneficiaryCode")}
-            />
-            {isBeneInvalid && (
-              <FieldError>{String(errors.beneficiaryCode?.message)}</FieldError>
-            )}
-          </Field>
-        </FieldSet>
-
-        {/* Action Buttons */}
-        <Field>
-          {isEditMode ? (
-            <div className="flex gap-2">
-              <Button type="submit" disabled={isPending} className="w-fit">
-                {isPending && <IconLoader data-icon="inline-start" className="animate-spin" />}
-                {isPending ? "Saving..." : "Save Config"}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleCancel}
-                disabled={isPending}
-                className="w-fit"
-              >
-                Cancel
+        <CardContent>
+          {accounts.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed py-10 px-4 text-center">
+              <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <IconBuildingBank className="size-5" />
+              </div>
+              <div className="flex flex-col gap-1">
+                <p className="text-sm font-medium text-foreground">
+                  No company bank accounts configured
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Add an ICICI or IndusInd debit account to enable payroll payout exports.
+                </p>
+              </div>
+              <Button onClick={handleOpenAdd} size="sm">
+                <IconPlus data-icon="inline-start" />
+                Add bank account
               </Button>
             </div>
           ) : (
-            <Button
-              type="button"
-              onClick={() => setIsEditMode(true)}
-              className="w-fit"
-            >
-              Edit Settings
-            </Button>
+            <div className="rounded-md border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Account Name</TableHead>
+                    <TableHead>Bank</TableHead>
+                    <TableHead>Account Number</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Beneficiary Code</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {accounts.map((account) => {
+                    const usesBeneCode = BANK_FIELD_CONFIG[account.bank].usesBeneficiaryCode
+                    const isSettingDefault =
+                      setDefaultMutation.isPending && setDefaultMutation.variables === account.id
+
+                    return (
+                      <TableRow key={account.id}>
+                        <TableCell className="font-medium">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span>{account.label}</span>
+                            {account.isDefault && (
+                              <Badge variant="secondary">Default for {account.bank}</Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{account.bank}</Badge>
+                        </TableCell>
+                        <TableCell className="font-mono text-muted-foreground">
+                          {maskAccountNumber(account.debitAccountNumber)}
+                        </TableCell>
+                        <TableCell className="font-mono">{account.transactionType}</TableCell>
+                        <TableCell className="font-mono text-muted-foreground">
+                          {usesBeneCode ? account.beneficiaryCode || "-" : "—"}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            {!account.isDefault && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={isSettingDefault}
+                                onClick={() => handleSetDefault(account)}
+                              >
+                                <IconStar data-icon="inline-start" />
+                                Set as default
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              onClick={() => handleOpenEdit(account)}
+                              title="Edit bank account"
+                            >
+                              <IconEdit />
+                              <span className="sr-only">Edit</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => setDeleteTarget(account)}
+                              title="Delete bank account"
+                            >
+                              <IconTrash />
+                              <span className="sr-only">Delete</span>
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           )}
-        </Field>
-      </FieldGroup>
-    </form>
+        </CardContent>
+      </Card>
+
+      <BankAccountDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        initialData={editingAccount}
+      />
+
+      <AlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+      >
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Bank Account</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete{" "}
+              {deleteTarget ? (
+                <span className="font-semibold text-foreground">"{deleteTarget.label}"</span>
+              ) : (
+                "this bank account"
+              )}
+              ?
+              {deleteTarget?.isDefault
+                ? ` Another ${deleteTarget.bank} account will automatically become default if available.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleteMutation.isPending}
+              onClick={(e) => {
+                e.preventDefault()
+                handleConfirmDelete()
+              }}
+            >
+              {deleteMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
   )
 }

@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import type { DbPayrollRecord } from './payroll.repository';
+import { BANK_OPTIONS, type BankType } from '../finance/bank-config.constants';
 
 export const getPayrollSchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100),
   month: z.coerce.number().int().min(1).max(12),
+  accountId: z.string().uuid('Invalid bank account ID').optional(),
+  bank: z.enum(BANK_OPTIONS).optional(),
 });
 
 export const selectedPayrollSlipsSchema = z.object({
@@ -19,6 +22,9 @@ export type PayrollPreviewResponse = {
   year: number;
   month: number;
   company: {
+    accountId: string | null;
+    label: string | null;
+    bank: BankType;
     debitAccountNumber: string;
     transactionType: string;
     beneficiaryCode: string | null;
