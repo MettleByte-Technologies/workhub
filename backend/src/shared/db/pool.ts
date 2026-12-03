@@ -9,10 +9,11 @@ export const pool = new Pool({
   database: config.db.database,
   user: config.db.user,
   password: config.db.password,
+  ssl: config.env === 'production' || config.db.host.includes('supabase') ? { rejectUnauthorized: false } : false,
   // Add reasonable default pool settings
   max: 20,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 2000,
+  connectionTimeoutMillis: 10000,
 });
 
 // Event listeners for connection monitoring
