@@ -5,6 +5,7 @@ import { UnauthorizedError, BadRequestError } from '../../shared/utils/errors';
 import { mapPayrollToExcelRows, payrollExcelColumns } from './payroll-excel.mapper';
 import { mapPayrollToIndusindExcelRows, indusindPayrollExcelColumns } from './payroll-indusind-excel.mapper';
 import { ExcelBuilderService } from '../../shared/file-generation/excel-builder.service';
+import type { BankType } from '../finance/bank-config.constants';
 
 export class PayrollController {
   private readonly excelBuilderService = new ExcelBuilderService();
@@ -18,14 +19,25 @@ export class PayrollController {
     const { companyId } = req.user;
     const year = Number(req.query.year);
     const month = Number(req.query.month);
+    const accountId = typeof req.query.accountId === 'string' ? req.query.accountId : undefined;
+    const bank = typeof req.query.bank === 'string' ? (req.query.bank as BankType) : undefined;
 
-    const report = await this.payrollService.getCompanyPayrollReport(companyId, year, month);
+    const report = await this.payrollService.getCompanyPayrollReport(companyId, year, month, {
+      bank,
+      accountId,
+      requireAccount: false,
+    });
     sendSuccess(res, report, 'Company payroll report retrieved successfully');
   };
 
   downloadExcel = async (req: Request, res: Response): Promise<void> => {
     const { year, month } = req.query;
-    const data = await this.payrollService.getCompanyPayrollReport(req.user!.companyId, Number(year), Number(month));
+    const accountId = typeof req.query.accountId === 'string' ? req.query.accountId : undefined;
+    const data = await this.payrollService.getCompanyPayrollReport(req.user!.companyId, Number(year), Number(month), {
+      bank: 'ICICI',
+      accountId,
+      requireAccount: true,
+    });
 
     const rows = mapPayrollToExcelRows(data, Number(year), Number(month));
     const buffer = await this.excelBuilderService.build(payrollExcelColumns, rows);
@@ -39,7 +51,12 @@ export class PayrollController {
 
   downloadIndusindExcel = async (req: Request, res: Response): Promise<void> => {
     const { year, month } = req.query;
-    const data = await this.payrollService.getCompanyPayrollReport(req.user!.companyId, Number(year), Number(month));
+    const accountId = typeof req.query.accountId === 'string' ? req.query.accountId : undefined;
+    const data = await this.payrollService.getCompanyPayrollReport(req.user!.companyId, Number(year), Number(month), {
+      bank: 'IndusInd',
+      accountId,
+      requireAccount: true,
+    });
 
     const rows = mapPayrollToIndusindExcelRows(data, Number(year), Number(month));
     const buffer = await this.excelBuilderService.build(indusindPayrollExcelColumns, rows, {

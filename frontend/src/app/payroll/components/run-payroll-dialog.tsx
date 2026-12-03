@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import {
   IconArrowNarrowRight,
@@ -13,6 +14,8 @@ import {
   IconCircleCheck,
   IconCircleX,
   IconExternalLink,
+  IconBuildingBank,
+  IconPlus,
 } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
@@ -25,6 +28,7 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
@@ -65,18 +69,27 @@ import {
   sendSelectedPayrollSlips,
   savePayrollSlips,
   saveSelectedPayrollSlips,
+  BANK_FIELD_CONFIG,
+  maskAccountNumber,
+  type BankType,
   type PayrollReportResponse,
 } from "@/lib/finance"
+import { useBankConfigs } from "@/features/finance/hooks/use-bank-config"
+import { BankAccountDialog } from "./bank-account-dialog"
 import { PayrollTableRow } from "./payroll-table-row"
 import {
   validatePayrollRow,
   validateIndusindPayrollRow,
+  resolveIndusindTxType,
   type RowValidationResult,
 } from "../payroll-validation"
 
 function getErrorMessage(error: unknown, fallback: string): string {
-  const err = error as { response?: { data?: { message?: string } }; message?: string }
-  return err?.response?.data?.message || err?.message || fallback
+  const err = error as {
+    response?: { data?: { message?: string; error?: { message?: string } } }
+    message?: string
+  }
+  return err?.response?.data?.error?.message || err?.response?.data?.message || err?.message || fallback
 }
 
 const MONTH_NAMES = [
@@ -90,12 +103,12 @@ export interface RunPayrollDialogProps {
 }
 
 export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) {
+  const queryClient = useQueryClient()
   const [runStep, setRunStep] = React.useState(1)
   const [selectedYear, setSelectedYear] = React.useState(new Date().getFullYear())
   const [selectedMonth, setSelectedMonth] = React.useState(new Date().getMonth() + 1)
   const [templateFormat, setTemplateFormat] = React.useState<"icici" | "indusind">("icici")
-  const [reportData, setReportData] = React.useState<PayrollReportResponse | null>(null)
-  const [isReportLoading, setIsReportLoading] = React.useState(false)
+  const [isContinueLoading, setIsContinueLoading] = React.useState(false)
   const [reportError, setReportError] = React.useState<string | null>(null)
   const [isDownloading, setIsDownloading] = React.useState(false)
   const [isDownloadingIndusind, setIsDownloadingIndusind] = React.useState(false)
@@ -106,6 +119,78 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([])
   const [isSavingSlips, setIsSavingSlips] = React.useState(false)
   const [isSavingSelectedSlips, setIsSavingSelectedSlips] = React.useState(false)
+  const [selectedAccountByBank, setSelectedAccountByBank] = React.useState<
+    Record<BankType, string | null>
+  >({ ICICI: null, IndusInd: null })
+  const [addAccountDialogOpen, setAddAccountDialogOpen] = React.useState(false)
+
+  const activeBank: BankType = templateFormat === "indusind" ? "IndusInd" : "ICICI"
+
+  const { data: allBankAccounts = [], isLoading: isAccountsLoading } = useBankConfigs({
+    enabled: open,
+  })
+
+  const accountsByBank = React.useMemo(
+    () => ({
+      ICICI: allBankAccounts.filter((acc) => acc.bank === "ICICI"),
+      IndusInd: allBankAccounts.filter((acc) => acc.bank === "IndusInd"),
+    }),
+    [allBankAccounts]
+  )
+
+  const resolvedAccountIdByBank = React.useMemo(() => {
+    const resolveFor = (bank: BankType): string | null => {
+      const list = accountsByBank[bank]
+      if (list.length === 0) return null
+      const manual = selectedAccountByBank[bank]
+      if (manual && list.some((acc) => acc.id === manual)) {
+        return manual
+      }
+      const def = list.find((acc) => acc.isDefault) ?? list[0]
+      return def?.id ?? null
+    }
+    return {
+      ICICI: resolveFor("ICICI"),
+      IndusInd: resolveFor("IndusInd"),
+    }
+  }, [accountsByBank, selectedAccountByBank])
+
+  const activeBankAccounts = accountsByBank[activeBank]
+  const activeAccountId = resolvedAccountIdByBank[activeBank]
+  const activeAccount = React.useMemo(
+    () => activeBankAccounts.find((acc) => acc.id === activeAccountId) ?? null,
+    [activeBankAccounts, activeAccountId]
+  )
+
+  const accountValidationError = React.useMemo(() => {
+    if (!activeAccount) {
+      return `No ${activeBank} account configured`
+    }
+    if (!activeAccount.debitAccountNumber?.trim()) {
+      return `Selected ${activeBank} account is missing a debit account number.`
+    }
+    if (
+      BANK_FIELD_CONFIG[activeBank].beneficiaryCodeRequired &&
+      !activeAccount.beneficiaryCode?.trim()
+    ) {
+      return `Selected ${activeBank} account is missing a beneficiary code.`
+    }
+    return null
+  }, [activeAccount, activeBank])
+
+  const { data: reportData } = useQuery<PayrollReportResponse>({
+    queryKey: [
+      "payrollReport",
+      selectedYear,
+      selectedMonth,
+      activeBank,
+      activeAccountId,
+    ],
+    queryFn: () =>
+      getPayrollReport(selectedYear, selectedMonth, activeBank, activeAccountId),
+    enabled: open && runStep === 2,
+    placeholderData: (prev) => prev,
+  })
 
   // Row-level validation calculation (runs on Step 2 data load, non-blocking)
   const rowValidations = React.useMemo(() => {
@@ -134,9 +219,10 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
     (nextOpen: boolean) => {
       if (!nextOpen) {
         setRunStep(1)
-        setReportData(null)
         setReportError(null)
         setSelectedEmployeeIds([])
+        setSelectedAccountByBank({ ICICI: null, IndusInd: null })
+        setAddAccountDialogOpen(false)
       }
       onOpenChange(nextOpen)
     },
@@ -144,9 +230,14 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
   )
 
   const handleDownloadExcel = async () => {
+    const iciciAccountId = resolvedAccountIdByBank.ICICI
+    if (!iciciAccountId) {
+      toast.error("No ICICI bank account configured.")
+      return
+    }
     setIsDownloading(true)
     try {
-      const blob = await downloadPayrollExcel(selectedYear, selectedMonth)
+      const blob = await downloadPayrollExcel(selectedYear, selectedMonth, iciciAccountId)
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
@@ -165,9 +256,18 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
   }
 
   const handleDownloadIndusindExcel = async () => {
+    const indusindAccountId = resolvedAccountIdByBank.IndusInd
+    if (!indusindAccountId) {
+      toast.error("No IndusInd bank account configured.")
+      return
+    }
     setIsDownloadingIndusind(true)
     try {
-      const blob = await downloadIndusindPayrollExcel(selectedYear, selectedMonth)
+      const blob = await downloadIndusindPayrollExcel(
+        selectedYear,
+        selectedMonth,
+        indusindAccountId
+      )
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
@@ -483,23 +583,32 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
 
             <Button
               onClick={async () => {
-                setIsReportLoading(true)
+                setIsContinueLoading(true)
                 setReportError(null)
                 try {
-                  const data = await getPayrollReport(selectedYear, selectedMonth)
-                  setReportData(data)
+                  await queryClient.fetchQuery({
+                    queryKey: [
+                      "payrollReport",
+                      selectedYear,
+                      selectedMonth,
+                      activeBank,
+                      activeAccountId,
+                    ],
+                    queryFn: () =>
+                      getPayrollReport(selectedYear, selectedMonth, activeBank, activeAccountId),
+                  })
                   setRunStep(2)
                 } catch (error) {
                   console.error(error)
                   setReportError(getErrorMessage(error, "Failed to generate payroll report."))
                 } finally {
-                  setIsReportLoading(false)
+                  setIsContinueLoading(false)
                 }
               }}
-              disabled={isReportLoading}
+              disabled={isContinueLoading}
               className="w-full"
             >
-              {isReportLoading ? (
+              {isContinueLoading ? (
                 <>
                   <IconLoader data-icon="inline-start" className="animate-spin" />
                   Calculating Payroll...
@@ -514,41 +623,116 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
         {/* Step 2: Payroll report table display */}
         {runStep === 2 && reportData && (
           <div className="flex-1 flex flex-col gap-3 overflow-hidden">
-            {/* 3 Compact Summary Cards (Image Matched) */}
+            {/* 3 Compact Summary Cards */}
             <div className="flex flex-wrap lg:flex-nowrap items-stretch gap-2.5 flex-none">
               {/* Card 1: Debit Bank Settings */}
-              <div className="rounded-md border border-border/80 bg-card/70 dark:bg-card/40 px-4 py-2.5 flex items-center gap-5 sm:gap-7 text-xs shadow-2xs flex-none">
-                <div>
-                  <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Debit Account</div>
-                  <div className="font-mono font-bold text-xs text-foreground mt-0.5">
-                    {reportData.company.debitAccountNumber || "-"}
+              <div className="rounded-md border border-border/80 bg-card/70 dark:bg-card/40 px-4 py-2.5 flex flex-col gap-1.5 text-xs shadow-2xs flex-none">
+                <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+                  <div className="flex flex-col gap-1">
+                    <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                      Debit Account
+                    </div>
+                    {activeBankAccounts.length > 0 ? (
+                      <Select
+                        value={activeAccountId ?? ""}
+                        onValueChange={(val) => {
+                          if (val === "__add_new__") {
+                            setAddAccountDialogOpen(true)
+                            return
+                          }
+                          setSelectedAccountByBank((prev) => ({
+                            ...prev,
+                            [activeBank]: val,
+                          }))
+                        }}
+                      >
+                        <SelectTrigger
+                          id="payroll-debit-account-select"
+                          size="sm"
+                          className="min-w-[220px] h-7 text-xs"
+                        >
+                          <SelectValue placeholder={`Select ${activeBank} account`}>
+                            {activeAccount ? (
+                              <span className="flex items-center gap-1.5 truncate">
+                                <span className="font-medium truncate">{activeAccount.label}</span>
+                                <span className="font-mono text-muted-foreground">
+                                  {maskAccountNumber(activeAccount.debitAccountNumber)}
+                                </span>
+                              </span>
+                            ) : null}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {activeBankAccounts.map((acc) => (
+                              <SelectItem key={acc.id} value={acc.id}>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium">{acc.label}</span>
+                                  <span className="font-mono text-xs text-muted-foreground">
+                                    {maskAccountNumber(acc.debitAccountNumber)}
+                                  </span>
+                                  {acc.isDefault && (
+                                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
+                                      Default
+                                    </Badge>
+                                  )}
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                          <SelectSeparator />
+                          <SelectGroup>
+                            <SelectItem value="__add_new__" className="text-primary font-medium">
+                              + Add new {activeBank} account
+                            </SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <div className="font-mono font-bold text-xs text-muted-foreground">
+                        Not configured
+                      </div>
+                    )}
                   </div>
-                </div>
-                <div>
-                  <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Type</div>
-                  <div className="font-mono font-bold text-xs text-foreground mt-0.5">
-                    {reportData.company.transactionType || "-"}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Beneficiary Code</div>
-                  <div className="font-mono font-bold text-xs text-foreground mt-0.5">
-                    {reportData.company.beneficiaryCode || "-"}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Value Date</div>
-                  <div className="font-mono font-bold text-xs text-foreground mt-0.5">
-                    {reportData.company.valueDate || "-"}
-                  </div>
-                </div>
-                {templateFormat === "icici" && (
                   <div>
-                    <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Product Code</div>
+                    <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Type</div>
                     <div className="font-mono font-bold text-xs text-foreground mt-0.5">
-                      {reportData.employees[0]?.pymtProdTypeCode || "PAB_VENDOR"}
+                      {!activeAccount
+                        ? "-"
+                        : templateFormat === "indusind"
+                        ? resolveIndusindTxType(reportData.company.transactionType)
+                        : reportData.company.transactionType || "-"}
                     </div>
                   </div>
+                  {BANK_FIELD_CONFIG[activeBank].usesBeneficiaryCode && (
+                    <div>
+                      <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                        Beneficiary Code
+                      </div>
+                      <div className="font-mono font-bold text-xs text-foreground mt-0.5">
+                        {reportData.company.beneficiaryCode || "-"}
+                      </div>
+                    </div>
+                  )}
+                  <div>
+                    <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Value Date</div>
+                    <div className="font-mono font-bold text-xs text-foreground mt-0.5">
+                      {reportData.company.valueDate || "-"}
+                    </div>
+                  </div>
+                  {templateFormat === "icici" && (
+                    <div>
+                      <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Product Code</div>
+                      <div className="font-mono font-bold text-xs text-foreground mt-0.5">
+                        {reportData.employees[0]?.pymtProdTypeCode || "PAB_VENDOR"}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                {activeBankAccounts.length > 0 && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Changing the account here applies to this run only. Use Settings to change the default.
+                  </p>
                 )}
               </div>
 
@@ -576,32 +760,36 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
               <div
                 className={cn(
                   "rounded-md border px-3.5 py-2 flex items-center justify-between gap-3 text-xs flex-1 min-w-[280px] transition-colors shadow-2xs",
-                  totalInvalidRows === 0
+                  !accountValidationError && totalInvalidRows === 0
                     ? "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-100"
                     : "bg-rose-50/70 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800/60 text-rose-900 dark:text-rose-100"
                 )}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  {totalInvalidRows === 0 ? (
+                  {!accountValidationError && totalInvalidRows === 0 ? (
                     <IconCircleCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   ) : (
                     <IconCircleX className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
                   )}
                   <div className="truncate">
                     <div className="font-semibold text-xs leading-tight">
-                      {totalInvalidRows === 0
+                      {accountValidationError
+                        ? accountValidationError
+                        : totalInvalidRows === 0
                         ? "All data valid – Ready to export"
                         : `${totalInvalidRows} ${totalInvalidRows === 1 ? "row has" : "rows have"} validation issues`}
                     </div>
                     <div className="text-[11px] opacity-85 leading-tight mt-0.5 truncate">
-                      {totalInvalidRows === 0
-                        ? `All ${reportData.employees.length} payout records passed ${templateFormat === "indusind" ? "IndusInd" : "ICICI"} format checks.`
+                      {accountValidationError
+                        ? `Add or complete a ${activeBank} account before exporting.`
+                        : totalInvalidRows === 0
+                        ? `All ${reportData.employees.length} payout records passed ${activeBank} format checks.`
                         : "Review flagged rows before exporting."}
                     </div>
                   </div>
                 </div>
 
-                {totalInvalidRows > 0 && (
+                {!accountValidationError && totalInvalidRows > 0 && (
                   <Button
                     size="xs"
                     variant="outline"
@@ -615,8 +803,27 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
               </div>
             </div>
 
-            {/* Scrollable Table View with Memoized Rows */}
-            <TooltipProvider delayDuration={100}>
+            {/* Empty State when active bank has no account, or Scrollable Table View */}
+            {!isAccountsLoading && activeBankAccounts.length === 0 ? (
+              <div className="flex-1 border border-dashed border-border rounded-md bg-card flex flex-col items-center justify-center gap-4 p-8 text-center">
+                <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <IconBuildingBank className="size-6" />
+                </div>
+                <div className="flex flex-col gap-1 max-w-md">
+                  <h4 className="text-base font-semibold text-foreground">
+                    No {activeBank} account configured
+                  </h4>
+                  <p className="text-sm text-muted-foreground">
+                    Add a {activeBank} debit account to preview payout rows and export the {activeBank} Excel sheet.
+                  </p>
+                </div>
+                <Button onClick={() => setAddAccountDialogOpen(true)}>
+                  <IconPlus data-icon="inline-start" />
+                  Add {activeBank} account
+                </Button>
+              </div>
+            ) : (
+              <TooltipProvider delayDuration={100}>
               <div className="flex-1 border border-border rounded-md overflow-auto bg-card shadow-xs">
                 <Table className="border-separate border-spacing-0 w-full text-xs">
                   <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--color-border)]">
@@ -781,6 +988,7 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
                 </Table>
               </div>
             </TooltipProvider>
+            )}
 
             {/* Action Buttons Footer */}
             <div className="flex-none flex items-center justify-between border-t pt-3">
@@ -817,10 +1025,24 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={handleDownloadExcel} disabled={isDownloading}>
+                    <DropdownMenuItem
+                      onClick={handleDownloadExcel}
+                      disabled={
+                        isDownloading ||
+                        !resolvedAccountIdByBank.ICICI ||
+                        (activeBank === "ICICI" && Boolean(accountValidationError))
+                      }
+                    >
                       Download ICICI Excel
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={handleDownloadIndusindExcel} disabled={isDownloadingIndusind}>
+                    <DropdownMenuItem
+                      onClick={handleDownloadIndusindExcel}
+                      disabled={
+                        isDownloadingIndusind ||
+                        !resolvedAccountIdByBank.IndusInd ||
+                        (activeBank === "IndusInd" && Boolean(accountValidationError))
+                      }
+                    >
                       Download IndusInd Excel
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={handleDownloadPayrollSlips} disabled={isDownloadingSlips}>
@@ -890,6 +1112,7 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
                 {/* Primary Save Button */}
                 <Button
                   size="sm"
+                  disabled={activeBankAccounts.length === 0 || Boolean(accountValidationError)}
                   onClick={() => {
                     toast.success("Payroll run saved successfully!")
                     handleOpenChange(false)
@@ -903,6 +1126,18 @@ export function RunPayrollDialog({ open, onOpenChange }: RunPayrollDialogProps) 
           </div>
         )}
       </DialogContent>
+
+      <BankAccountDialog
+        open={addAccountDialogOpen}
+        onOpenChange={setAddAccountDialogOpen}
+        lockedBank={activeBank}
+        onSaved={(created) => {
+          setSelectedAccountByBank((prev) => ({
+            ...prev,
+            [created.bank]: created.id,
+          }))
+        }}
+      />
     </Dialog>
   )
 }

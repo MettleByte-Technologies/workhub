@@ -1,10 +1,15 @@
 import { callProcedure } from '../../shared/db/call-procedure';
 import pool from '../../shared/db/pool';
+import type { BankType } from '../finance/bank-config.constants';
 
 export interface DbCompanyBankConfig {
+  id: string;
+  label: string;
+  bank: BankType;
   debit_account_number: string;
   transaction_type: string;
-  beneficiary_code: string;
+  beneficiary_code: string | null;
+  is_default: boolean;
 }
 
 export interface DbPayrollRecord {
@@ -62,18 +67,32 @@ export interface DbPayslipBatchEmployee {
 }
 
 export interface IPayrollRepository {
-  getCompanyPayroll(companyId: string, year: number, month: number): Promise<DbPayrollRecord[]>;
+  getCompanyPayroll(
+    companyId: string,
+    year: number,
+    month: number,
+    accountId?: string | null,
+    bank?: BankType
+  ): Promise<DbPayrollRecord[]>;
   getCompanyBankConfig(companyId: string): Promise<DbCompanyBankConfig | null>;
+  getCompanyBankConfigById(companyId: string, accountId: string): Promise<DbCompanyBankConfig | null>;
+  getDefaultBankConfigForBank(companyId: string, bank: BankType): Promise<DbCompanyBankConfig | null>;
   getPayrollSlipsBatch(companyId: string, year: number, month: number): Promise<DbPayslipBatchEmployee[]>;
   getCompanyDetails(companyId: string): Promise<{ name: string; address: string | null } | null>;
   savePayrollSlip(employeeId: string, year: number, month: number, fileId: string, adminId: string): Promise<void>;
 }
 
 export class PayrollRepository implements IPayrollRepository {
-  async getCompanyPayroll(companyId: string, year: number, month: number): Promise<DbPayrollRecord[]> {
+  async getCompanyPayroll(
+    companyId: string,
+    year: number,
+    month: number,
+    accountId?: string | null,
+    bank: BankType = 'ICICI'
+  ): Promise<DbPayrollRecord[]> {
     return await callProcedure<DbPayrollRecord>(
       'sp_get_company_payroll',
-      [companyId, year, month],
+      [companyId, year, month, accountId ?? null, bank],
       { type: 'function' }
     );
   }
@@ -82,6 +101,24 @@ export class PayrollRepository implements IPayrollRepository {
     const results = await callProcedure<DbCompanyBankConfig>(
       'sp_get_company_bank_config',
       [companyId],
+      { type: 'function' }
+    );
+    return results[0] || null;
+  }
+
+  async getCompanyBankConfigById(companyId: string, accountId: string): Promise<DbCompanyBankConfig | null> {
+    const results = await callProcedure<DbCompanyBankConfig>(
+      'sp_get_company_bank_config_by_id',
+      [accountId, companyId],
+      { type: 'function' }
+    );
+    return results[0] || null;
+  }
+
+  async getDefaultBankConfigForBank(companyId: string, bank: BankType): Promise<DbCompanyBankConfig | null> {
+    const results = await callProcedure<DbCompanyBankConfig>(
+      'sp_get_company_bank_configs',
+      [companyId, bank],
       { type: 'function' }
     );
     return results[0] || null;

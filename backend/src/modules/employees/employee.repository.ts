@@ -61,6 +61,7 @@ export interface DbEmployeeListItem {
   salary: number | string | null;
   pan_card: string | null;
   bank_account_no: string | null;
+  bank_customer_ref_no?: string | null;
   status: 'active' | 'inactive';
   onboarding_completed: boolean;
   must_change_password: boolean;
@@ -112,6 +113,7 @@ export interface InviteEmployeeRepoParams {
   bankAccountNo: string;
   phoneNumber?: string | null;
   ifscCode?: string | null;
+  bankCustomerRefNo?: string | null;
   components: Array<{ componentId: string; amount: number }> | null;
   createdBy: string;
 }
@@ -141,6 +143,7 @@ export interface UpdateEmployeeRepoParams {
   bankAccountNo: string;
   phoneNumber?: string | null;
   ifscCode?: string | null;
+  bankCustomerRefNo?: string | null;
   components: Array<{ componentId: string; amount: number }> | null;
   modifiedBy: string;
 }
@@ -242,6 +245,7 @@ export class EmployeeRepository implements IEmployeeRepository {
         params.bankAccountNo,
         params.phoneNumber ?? null,
         params.ifscCode ?? null,
+        params.bankCustomerRefNo ?? null,
         dbComponents,
         params.createdBy,
       ],
@@ -322,6 +326,7 @@ export class EmployeeRepository implements IEmployeeRepository {
         params.bankAccountNo,
         params.phoneNumber ?? null,
         params.ifscCode ?? null,
+        params.bankCustomerRefNo ?? null,
         dbComponents,
         params.modifiedBy,
       ],

@@ -1,17 +1,35 @@
 import {
   IFinanceRepository,
   DbCompanyBankConfig,
+  DbCompanyBankAccount,
   DbStandardDeduction,
   DbEmployeeDeduction,
 } from './finance.repository';
 import {
   UpsertBankConfigInput,
+  CreateBankConfigInput,
+  UpdateBankConfigInput,
   StandardDeductionInput,
   AddEmployeeDeductionInput,
   UpdateEmployeeDeductionInput,
 } from './finance.schema';
+import {
+  BANK_FIELD_CONFIG,
+  normalizeDisplayTransactionType,
+  type BankType,
+} from './bank-config.constants';
 import { EmployeeRepository } from '../employees/employee.repository';
-import { NotFoundError, ForbiddenError } from '../../shared/utils/errors';
+import { NotFoundError, ForbiddenError, ConflictError } from '../../shared/utils/errors';
+
+export interface CompanyBankAccountDTO {
+  id: string;
+  label: string;
+  bank: BankType;
+  debitAccountNumber: string;
+  transactionType: string;
+  beneficiaryCode: string | null;
+  isDefault: boolean;
+}
 
 export interface IFinanceService {
   // Bank Config
@@ -21,6 +39,20 @@ export interface IFinanceService {
     data: UpsertBankConfigInput
   ): Promise<void>;
   getBankConfig(companyId: string): Promise<DbCompanyBankConfig | null>;
+  getBankConfigs(companyId: string, bank?: BankType): Promise<CompanyBankAccountDTO[]>;
+  createBankConfig(
+    companyId: string,
+    userId: string,
+    data: CreateBankConfigInput
+  ): Promise<CompanyBankAccountDTO>;
+  updateBankConfig(
+    id: string,
+    companyId: string,
+    userId: string,
+    data: UpdateBankConfigInput
+  ): Promise<CompanyBankAccountDTO>;
+  setDefaultBankConfig(id: string, companyId: string, userId: string): Promise<void>;
+  deleteBankConfig(id: string, companyId: string, userId: string): Promise<void>;
 
   // Standard Deductions
   createStandardDeduction(
@@ -82,17 +114,127 @@ export class FinanceService implements IFinanceService {
     const config = await this.financeRepository.getBankConfig(companyId);
     if (!config) return null;
 
-    const typeMap: Record<string, string> = {
-      'N': 'NEFT',
-      'IMPS': 'IMPS',
-      'I': 'IFTO',
-      'R': 'RTGS',
-    };
-
     return {
       ...config,
-      transaction_type: typeMap[config.transaction_type] || config.transaction_type,
+      transaction_type: normalizeDisplayTransactionType(config.transaction_type),
     };
+  }
+
+  private toBankAccountDTO(row: DbCompanyBankAccount): CompanyBankAccountDTO {
+    return {
+      id: row.id,
+      label: row.label,
+      bank: row.bank,
+      debitAccountNumber: row.debit_account_number,
+      transactionType: normalizeDisplayTransactionType(row.transaction_type) || 'NEFT',
+      beneficiaryCode: BANK_FIELD_CONFIG[row.bank].usesBeneficiaryCode ? row.beneficiary_code : null,
+      isDefault: Boolean(row.is_default),
+    };
+  }
+
+  async getBankConfigs(companyId: string, bank?: BankType): Promise<CompanyBankAccountDTO[]> {
+    const rows = await this.financeRepository.getBankConfigs(companyId, bank);
+    return rows.map((row) => this.toBankAccountDTO(row));
+  }
+
+  async createBankConfig(
+    companyId: string,
+    userId: string,
+    data: CreateBankConfigInput
+  ): Promise<CompanyBankAccountDTO> {
+    const capability = BANK_FIELD_CONFIG[data.bank];
+    const beneficiaryCode = capability.usesBeneficiaryCode
+      ? data.beneficiaryCode?.trim() || null
+      : null;
+
+    let createdId: string;
+    try {
+      createdId = await this.financeRepository.createBankConfig({
+        companyId,
+        label: data.label.trim(),
+        bank: data.bank,
+        debitAccountNumber: data.debitAccountNumber.trim(),
+        transactionType: normalizeDisplayTransactionType(data.transactionType) || 'NEFT',
+        beneficiaryCode,
+        isDefault: Boolean(data.isDefault),
+        userId,
+      });
+    } catch (err: unknown) {
+      const dbErr = err as { code?: string };
+      if (dbErr.code === '23505') {
+        throw new ConflictError(
+          `A ${data.bank} account with account number ${data.debitAccountNumber} already exists`
+        );
+      }
+      throw err;
+    }
+
+    const created = await this.financeRepository.getBankConfigById(createdId, companyId);
+    if (!created) {
+      throw new NotFoundError('Bank account not found after creation');
+    }
+    return this.toBankAccountDTO(created);
+  }
+
+  async updateBankConfig(
+    id: string,
+    companyId: string,
+    userId: string,
+    data: UpdateBankConfigInput
+  ): Promise<CompanyBankAccountDTO> {
+    const existing = await this.financeRepository.getBankConfigById(id, companyId);
+    if (!existing) {
+      throw new NotFoundError('Bank account not found');
+    }
+
+    const capability = BANK_FIELD_CONFIG[data.bank];
+    const beneficiaryCode = capability.usesBeneficiaryCode
+      ? data.beneficiaryCode?.trim() || null
+      : null;
+
+    try {
+      await this.financeRepository.updateBankConfig({
+        id,
+        companyId,
+        label: data.label.trim(),
+        bank: data.bank,
+        debitAccountNumber: data.debitAccountNumber.trim(),
+        transactionType: normalizeDisplayTransactionType(data.transactionType) || 'NEFT',
+        beneficiaryCode,
+        isDefault: Boolean(data.isDefault),
+        userId,
+      });
+    } catch (err: unknown) {
+      const dbErr = err as { code?: string };
+      if (dbErr.code === '23505') {
+        throw new ConflictError(
+          `A ${data.bank} account with account number ${data.debitAccountNumber} already exists`
+        );
+      }
+      throw err;
+    }
+
+    const updated = await this.financeRepository.getBankConfigById(id, companyId);
+    if (!updated) {
+      throw new NotFoundError('Bank account not found after update');
+    }
+    return this.toBankAccountDTO(updated);
+  }
+
+  async setDefaultBankConfig(id: string, companyId: string, userId: string): Promise<void> {
+    const existing = await this.financeRepository.getBankConfigById(id, companyId);
+    if (!existing) {
+      throw new NotFoundError('Bank account not found');
+    }
+    await this.financeRepository.setDefaultBankConfig(id, companyId, userId);
+  }
+
+  async deleteBankConfig(id: string, companyId: string, userId: string): Promise<void> {
+    const existing = await this.financeRepository.getBankConfigById(id, companyId);
+    if (!existing) {
+      throw new NotFoundError('Bank account not found');
+    }
+    await this.financeRepository.deleteBankConfig(id, companyId, userId);
   }
 
   // Standard Deductions CRUD

@@ -258,6 +258,7 @@ export function EmployeeModal({
       bankAccountNo: "",
       confirmBankAccountNo: "",
       ifscCode: "",
+      bankCustomerRefNo: "",
       components: [],
     },
   })
@@ -308,6 +309,7 @@ export function EmployeeModal({
           bankAccountNo: initialEmployee.bankAccountNo || "",
           confirmBankAccountNo: initialEmployee.bankAccountNo || "",
           ifscCode: initialEmployee.ifscCode || "",
+          bankCustomerRefNo: initialEmployee.bankCustomerRefNo || "",
           components: [],
         })
       }
@@ -333,6 +335,7 @@ export function EmployeeModal({
         bankAccountNo: "",
         confirmBankAccountNo: "",
         ifscCode: "",
+        bankCustomerRefNo: "",
         components: [],
       })
     }
@@ -371,6 +374,7 @@ export function EmployeeModal({
         bankAccountNo: employeeDetails.bankAccountNo || "",
         confirmBankAccountNo: employeeDetails.bankAccountNo || "",
         ifscCode: employeeDetails.ifscCode || "",
+        bankCustomerRefNo: employeeDetails.bankCustomerRefNo || "",
         components: mappedComponents.map((c: any) => ({ componentId: c.componentId, amount: c.amount })),
       })
       setAllocatedComponents(mappedComponents)
@@ -605,6 +609,7 @@ export function EmployeeModal({
         phoneNumber: data.phoneNumber,
         bankAccountNo: data.bankAccountNo,
         ifscCode: data.ifscCode,
+        bankCustomerRefNo: data.bankCustomerRefNo?.trim() || null,
         components: allocatedComponents.map((c) => ({
           componentId: c.componentId,
           amount: c.amount,
@@ -951,12 +956,13 @@ export function EmployeeModal({
                       </div>
 
                       <div className="grid gap-4 sm:grid-cols-2 mt-4">
-                        <Field>
+                        <Field data-invalid={!!errors.ifscCode}>
                           <FieldLabel htmlFor="invite-ifscCode">IFSC Code / Routing Number</FieldLabel>
                           <Input
                             id="invite-ifscCode"
                             placeholder="ICIC0000011"
                             maxLength={11}
+                            aria-invalid={!!errors.ifscCode}
                             {...register("ifscCode", {
                               onChange: (e) => {
                                 e.target.value = e.target.value.toUpperCase()
@@ -964,6 +970,28 @@ export function EmployeeModal({
                             })}
                           />
                           {errors.ifscCode && <FieldError>{String(errors.ifscCode.message)}</FieldError>}
+                        </Field>
+
+                        <Field data-invalid={!!errors.bankCustomerRefNo}>
+                          <FieldLabel htmlFor="invite-bankCustomerRefNo">
+                            Customer Ref Number
+                            <span className="ml-1 text-xs text-muted-foreground font-normal">(Optional)</span>
+                          </FieldLabel>
+                          <Input
+                            id="invite-bankCustomerRefNo"
+                            placeholder="e.g. REF123456"
+                            maxLength={15}
+                            className="font-mono"
+                            aria-invalid={!!errors.bankCustomerRefNo}
+                            {...register("bankCustomerRefNo")}
+                          />
+                          {errors.bankCustomerRefNo ? (
+                            <FieldError>{String(errors.bankCustomerRefNo.message)}</FieldError>
+                          ) : (
+                            <FieldDescription>
+                              Max 15 alphanumeric characters (used in IndusInd payouts)
+                            </FieldDescription>
+                          )}
                         </Field>
                       </div>
                     </div>

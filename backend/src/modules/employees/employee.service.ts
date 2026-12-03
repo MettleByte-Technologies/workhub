@@ -164,6 +164,7 @@ export class EmployeeService implements IEmployeeService {
         bankAccountNo: data.bankAccountNo,
         phoneNumber: data.phoneNumber,
         ifscCode: data.ifscCode,
+        bankCustomerRefNo: data.bankCustomerRefNo ?? null,
         components: data.components || null,
         createdBy,
       });
@@ -361,6 +362,7 @@ export class EmployeeService implements IEmployeeService {
         bankAccountNo: data.bankAccountNo,
         phoneNumber: data.phoneNumber,
         ifscCode: data.ifscCode,
+        bankCustomerRefNo: data.bankCustomerRefNo ?? null,
         components: data.components || null,
         modifiedBy: reqUserId,
       });

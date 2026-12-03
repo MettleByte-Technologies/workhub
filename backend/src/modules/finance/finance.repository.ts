@@ -1,10 +1,29 @@
 import pool from '../../shared/db/pool';
 import { callProcedure } from '../../shared/db/call-procedure';
+import type { BankType } from './bank-config.constants';
 
 export interface DbCompanyBankConfig {
+  id?: string;
+  label?: string;
+  bank?: BankType;
   debit_account_number: string;
   transaction_type: string;
   beneficiary_code: string | null;
+  is_default?: boolean;
+  created_at?: Date;
+  modified_at?: Date | null;
+}
+
+export interface DbCompanyBankAccount {
+  id: string;
+  label: string;
+  bank: BankType;
+  debit_account_number: string;
+  transaction_type: string;
+  beneficiary_code: string | null;
+  is_default: boolean;
+  created_at: Date;
+  modified_at: Date | null;
 }
 
 export interface DbStandardDeduction {
@@ -49,6 +68,31 @@ export interface IFinanceRepository {
     userId: string
   ): Promise<void>;
   getBankConfig(companyId: string): Promise<DbCompanyBankConfig | null>;
+  getBankConfigs(companyId: string, bank?: BankType): Promise<DbCompanyBankAccount[]>;
+  getBankConfigById(id: string, companyId: string): Promise<DbCompanyBankAccount | null>;
+  createBankConfig(params: {
+    companyId: string;
+    label: string;
+    bank: BankType;
+    debitAccountNumber: string;
+    transactionType: string;
+    beneficiaryCode: string | null;
+    isDefault: boolean;
+    userId: string;
+  }): Promise<string>;
+  updateBankConfig(params: {
+    id: string;
+    companyId: string;
+    label: string;
+    bank: BankType;
+    debitAccountNumber: string;
+    transactionType: string;
+    beneficiaryCode: string | null;
+    isDefault: boolean;
+    userId: string;
+  }): Promise<void>;
+  setDefaultBankConfig(id: string, companyId: string, userId: string): Promise<void>;
+  deleteBankConfig(id: string, companyId: string, userId: string): Promise<void>;
 
   // Standard Deductions
   createStandardDeduction(
@@ -110,6 +154,101 @@ export class FinanceRepository implements IFinanceRepository {
       { type: 'function' }
     );
     return results[0] || null;
+  }
+
+  async getBankConfigs(companyId: string, bank?: BankType): Promise<DbCompanyBankAccount[]> {
+    return await callProcedure<DbCompanyBankAccount>(
+      'sp_get_company_bank_configs',
+      [companyId, bank ?? null],
+      { type: 'function' }
+    );
+  }
+
+  async getBankConfigById(id: string, companyId: string): Promise<DbCompanyBankAccount | null> {
+    const results = await callProcedure<DbCompanyBankAccount>(
+      'sp_get_company_bank_config_by_id',
+      [id, companyId],
+      { type: 'function' }
+    );
+    return results[0] || null;
+  }
+
+  async createBankConfig(params: {
+    companyId: string;
+    label: string;
+    bank: BankType;
+    debitAccountNumber: string;
+    transactionType: string;
+    beneficiaryCode: string | null;
+    isDefault: boolean;
+    userId: string;
+  }): Promise<string> {
+    interface CreateBankResult {
+      p_id: string;
+    }
+    const results = await callProcedure<CreateBankResult>(
+      'sp_create_company_bank_config',
+      [
+        params.companyId,
+        params.label,
+        params.bank,
+        params.debitAccountNumber,
+        params.transactionType,
+        params.beneficiaryCode,
+        params.isDefault,
+        params.userId,
+      ],
+      { type: 'procedure', outParamsCount: 1 }
+    );
+    const result = results[0];
+    if (!result?.p_id) {
+      throw new Error('Failed to retrieve created bank account ID from procedure');
+    }
+    return result.p_id;
+  }
+
+  async updateBankConfig(params: {
+    id: string;
+    companyId: string;
+    label: string;
+    bank: BankType;
+    debitAccountNumber: string;
+    transactionType: string;
+    beneficiaryCode: string | null;
+    isDefault: boolean;
+    userId: string;
+  }): Promise<void> {
+    await callProcedure(
+      'sp_update_company_bank_config',
+      [
+        params.id,
+        params.companyId,
+        params.label,
+        params.bank,
+        params.debitAccountNumber,
+        params.transactionType,
+        params.beneficiaryCode,
+        params.isDefault,
+        params.userId,
+      ],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async setDefaultBankConfig(id: string, companyId: string, userId: string): Promise<void> {
+    await callProcedure(
+      'sp_set_default_company_bank_config',
+      [id, companyId, userId],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async deleteBankConfig(id: string, companyId: string, userId: string): Promise<void> {
+    await callProcedure(
+      'sp_delete_company_bank_config',
+      [id, companyId, userId],
+      { type: 'procedure', outParamsCount: 0 }
+    );
   }
 
   // Standard Deductions CRUD

@@ -17,6 +17,7 @@ export interface Employee {
   bankAccountNo: string | null
   phoneNumber?: string | null
   ifscCode?: string | null
+  bankCustomerRefNo?: string | null
   lastLoginAt?: string | null
   mustChangePassword?: boolean
 }
@@ -33,6 +34,7 @@ export interface InviteEmployeePayload {
   bankAccountNo: string
   phoneNumber?: string
   ifscCode?: string
+  bankCustomerRefNo?: string | null
   components?: Array<{ componentId: string; amount: number }> | null
 }
 

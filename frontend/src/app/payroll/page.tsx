@@ -166,7 +166,7 @@ export default function PayrollPage() {
         </div>
 
         {/* 1. Company Settings Tab */}
-        <TabsContent value="company" className="px-4 lg:px-6 py-4 max-w-xl">
+        <TabsContent value="company" className="px-4 lg:px-6 py-4 max-w-4xl">
           <CompanyBankForm enabled={activeSubTab === "company"} />
         </TabsContent>
 
