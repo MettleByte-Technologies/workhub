@@ -7,6 +7,10 @@ export class PdfService {
    */
   async launchBrowser(): Promise<Browser> {
     try {
+      // Log Puppeteer executable path for debugging
+      const executablePath = puppeteer.executablePath();
+      console.log('Puppeteer executable path:', executablePath);
+
       return await puppeteer.launch({
         headless: true,
         args: [
