@@ -38,10 +38,22 @@ export class PdfService {
     let page;
     try {
       page = await browser.newPage();
-      
+
+      // Set a longer timeout for content loading (60 seconds)
+      page.setDefaultTimeout(60000);
+      page.setDefaultNavigationTimeout(60000);
+
       // Load the pre-compiled HTML content
-      await page.setContent(htmlContent, { waitUntil: 'networkidle0' as any });
-      
+      // Use 'domcontentloaded' instead of 'networkidle0' for faster, more reliable rendering
+      // This waits for the DOM to be ready but doesn't wait for all network resources
+      await page.setContent(htmlContent, {
+        waitUntil: 'domcontentloaded',
+        timeout: 60000
+      });
+
+      // Give the page a moment to settle before rendering
+      await page.waitForTimeout(500);
+
       // Render A4 PDF with standard margins
       const pdfBuffer = await page.pdf({
         format: 'A4',
@@ -53,7 +65,7 @@ export class PdfService {
           right: '15mm',
         },
       });
-      
+
       return Buffer.from(pdfBuffer);
     } catch (error) {
       console.error('Error generating PDF from HTML:', error);
