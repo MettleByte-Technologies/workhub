@@ -52,7 +52,7 @@ export class PdfService {
       });
 
       // Give the page a moment to settle before rendering
-      await page.waitForTimeout(500);
+      await new Promise(resolve => setTimeout(resolve, 500));
 
       // Render A4 PDF with standard margins
       const pdfBuffer = await page.pdf({
