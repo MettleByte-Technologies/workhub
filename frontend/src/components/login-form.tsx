@@ -187,9 +187,9 @@ export function LoginForm({
               <span className="sr-only">WorkHub</span>
             </a>
             <h1 className="text-xl font-bold">Welcome to WorkHub</h1>
-            <FieldDescription>
+            {/* <FieldDescription>
               Don&apos;t have an account? <a href="/signup">Sign up</a>
-            </FieldDescription>
+            </FieldDescription> */}
           </div>
           <Field>
             <FieldLabel htmlFor="email">Email</FieldLabel>
