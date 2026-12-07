@@ -10,7 +10,7 @@ import { signup } from "@/lib/auth"
 import { getApiErrorMessage } from "@/lib/api-error"
 import { cn } from "@/lib/utils"
 import { signupFormSchema, type SignupFormInput } from "@/features/auth/auth.schema"
-import { Button } from "@/components/ui/button"
+//import { Button } from "@/components/ui/button"
 import {
   Field,
   FieldDescription,
@@ -31,7 +31,7 @@ export function SignupForm({
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<SignupFormInput>({
     resolver: zodResolver(signupFormSchema),
     defaultValues: {
