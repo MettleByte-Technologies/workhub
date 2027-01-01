@@ -15,6 +15,7 @@ import {
 } from "@tanstack/react-table"
 
 import { Button } from "@/components/ui/button"
+import { formatWorkDuration } from "@/lib/utils"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   DropdownMenu,
@@ -134,7 +135,7 @@ export function ProjectWorkLogTable({
         header: "Worked Hours",
         cell: ({ row }) => {
           const hours = row.original.workedHours
-          return <span className="font-semibold text-foreground text-sm">{hours}h</span>
+          return <span className="font-semibold text-foreground text-sm">{formatWorkDuration(hours)}</span>
         },
       },
       {

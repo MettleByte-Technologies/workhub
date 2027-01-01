@@ -15,6 +15,7 @@ import leaveRoutes from './modules/leaves/leave.routes';
 import leaveAdjustmentRoutes from './modules/leave-adjustment/leave-adjustment.routes';
 import attendanceRoutes from './modules/attendance/attendance.routes';
 import workLogRoutes from './modules/work-logs/work-log.routes';
+import workLogReminderRoutes from './modules/work-log-reminders/work-log-reminder.routes';
 import projectRoutes from './modules/projects/project.routes';
 import taskRoutes from './modules/tasks/task.routes';
 import errorHandler from './shared/middleware/error-handler';
@@ -57,6 +58,7 @@ app.use('/api/leaves', leaveRoutes);
 app.use('/api/leave-adjustments', leaveAdjustmentRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/work-logs', workLogRoutes);
+app.use('/api/work-log-reminders', workLogReminderRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/tasks', taskRoutes);
 

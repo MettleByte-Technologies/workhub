@@ -38,6 +38,7 @@ import type { WorkLog } from "@/lib/work-logs"
 import { DataTablePagination } from "@/components/ui/data-table-pagination"
 import { DataTableViewOptions } from "@/components/ui/data-table-view-options"
 import { DataTableColumnHeader } from "@/components/ui/data-table-column-header"
+import { formatWorkDuration } from "@/lib/utils"
 
 export function WorkLogTable({
   data,
@@ -167,7 +168,7 @@ export function WorkLogTable({
         ),
         cell: ({ row }) => {
           const val = row.original.workedHours
-          return <span className="font-medium">{val}h</span>
+          return <span className="font-medium">{formatWorkDuration(val)}</span>
         },
       },
       {
@@ -223,6 +224,7 @@ export function WorkLogTable({
         const log = row.original
         const status = log.status || "pending"
         const isPending = status === "pending"
+        const canModify = status === "pending" || status === "rejected"
 
         return (
           <DropdownMenu>
@@ -265,7 +267,7 @@ export function WorkLogTable({
                   </DropdownMenuItem>
                 </>
               ) : (
-                isPending && (
+                canModify && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={() => onEdit?.(log)}>

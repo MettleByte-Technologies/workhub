@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import axios from "axios"
 
 import { Button } from "@/components/ui/button"
+import { formatWorkDuration } from "@/lib/utils"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
@@ -1389,7 +1390,7 @@ export default function EmployeeProfilePage() {
           <DialogHeader>
             <DialogTitle>Approve Work Log</DialogTitle>
             <DialogDescription>
-              Are you sure you want to approve this work log for {workLogToApprove?.workedHours}h on {workLogToApprove?.logDate}?
+              Are you sure you want to approve this work log for {formatWorkDuration(workLogToApprove?.workedHours)} on {workLogToApprove?.logDate}?
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
