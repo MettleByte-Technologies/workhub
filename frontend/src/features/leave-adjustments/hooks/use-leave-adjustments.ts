@@ -28,6 +28,7 @@ export function useCreateLeaveAdjustment() {
     mutationFn: (payload) => createLeaveAdjustment(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["leave-adjustments"] })
+      queryClient.invalidateQueries({ queryKey: ["leaves", "summary"] })
     },
   })
 }
@@ -38,6 +39,7 @@ export function useUpdateLeaveAdjustment() {
     mutationFn: ({ id, payload }) => updateLeaveAdjustment(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["leave-adjustments"] })
+      queryClient.invalidateQueries({ queryKey: ["leaves", "summary"] })
     },
   })
 }
@@ -48,6 +50,7 @@ export function useDeleteLeaveAdjustment() {
     mutationFn: (id) => deleteLeaveAdjustment(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["leave-adjustments"] })
+      queryClient.invalidateQueries({ queryKey: ["leaves", "summary"] })
     },
   })
 }

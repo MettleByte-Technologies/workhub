@@ -27,6 +27,22 @@ export interface DbLeaveBasic {
   status: 'pending' | 'approved' | 'rejected';
 }
 
+export interface DbLeaveSummaryRow {
+  base_allowance: string | number;
+  adjustment_days: string | number;
+  total_allowance: string | number;
+  used_days: string | number;
+  remaining_days: string | number;
+  current_month_days: string | number;
+  pending_count: string | number;
+}
+
+export interface DbAdminLeaveSummaryRow {
+  approved_days: string | number;
+  employees_with_leave: string | number;
+  pending_count: string | number;
+}
+
 export interface ILeaveRepository {
   getEmployeeIdByUserId(userId: string): Promise<{ employeeId: string; companyId: string } | null>;
 
@@ -87,6 +103,26 @@ export interface ILeaveRepository {
     limit: number,
     offset: number
   ): Promise<DbLeaveListItem[]>;
+
+  getLeaveSummary(
+    employeeId: string,
+    companyId: string,
+    year: number,
+    currentYear: number,
+    currentMonth: number
+  ): Promise<DbLeaveSummaryRow | null>;
+
+  updateCompanyLeavePolicy(
+    companyId: string,
+    annualPaidLeaveDays: number
+  ): Promise<void>;
+
+  getAdminLeaveSummary(
+    companyId: string,
+    year: number,
+    month: number | null,
+    employeeId: string | null
+  ): Promise<DbAdminLeaveSummaryRow | null>;
 }
 
 export class LeaveRepository implements ILeaveRepository {
@@ -275,5 +311,45 @@ export class LeaveRepository implements ILeaveRepository {
       [companyId, employeeId, status, year, month, search, sortBy, sortOrder, limit, offset],
       { type: 'function' }
     );
+  }
+
+  async getLeaveSummary(
+    employeeId: string,
+    companyId: string,
+    year: number,
+    currentYear: number,
+    currentMonth: number
+  ): Promise<DbLeaveSummaryRow | null> {
+    const results = await callProcedure<DbLeaveSummaryRow>(
+      'sp_get_employee_leave_summary',
+      [employeeId, companyId, year, currentYear, currentMonth],
+      { type: 'function' }
+    );
+    return results[0] || null;
+  }
+
+  async updateCompanyLeavePolicy(
+    companyId: string,
+    annualPaidLeaveDays: number
+  ): Promise<void> {
+    await callProcedure(
+      'sp_update_company_leave_policy',
+      [companyId, annualPaidLeaveDays],
+      { type: 'procedure', outParamsCount: 0 }
+    );
+  }
+
+  async getAdminLeaveSummary(
+    companyId: string,
+    year: number,
+    month: number | null,
+    employeeId: string | null
+  ): Promise<DbAdminLeaveSummaryRow | null> {
+    const results = await callProcedure<DbAdminLeaveSummaryRow>(
+      'sp_get_admin_leave_summary',
+      [companyId, year, month, employeeId],
+      { type: 'function' }
+    );
+    return results[0] || null;
   }
 }

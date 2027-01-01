@@ -58,6 +58,52 @@ export async function getLeaves(
   }
 }
 
+export interface LeaveSummary {
+  year: number
+  baseAllowance: number
+  adjustmentDays: number
+  totalAllowance: number
+  usedDays: number
+  remainingDays: number
+  currentMonthDays: number
+  currentYear: number
+  currentMonth: number
+  pendingCount: number
+}
+
+export interface AdminLeaveSummary {
+  year: number
+  month: number | null
+  employeeId: string | null
+  approvedDays: number
+  employeesWithLeave: number
+  pendingCount: number
+}
+
+export interface GetAdminLeaveSummaryParams {
+  year?: number
+  month?: number | null
+  employeeId?: string | null
+}
+
+export async function getAdminLeaveSummary(
+  params?: GetAdminLeaveSummaryParams
+): Promise<AdminLeaveSummary> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: AdminLeaveSummary
+  }>("/leaves/admin-summary", { params })
+  return res.data.data
+}
+
+export async function getLeaveSummary(year?: number): Promise<LeaveSummary> {
+  const res = await apiClient.get<{
+    success: boolean
+    data: LeaveSummary
+  }>("/leaves/summary", { params: year ? { year } : undefined })
+  return res.data.data
+}
+
 export async function getLeaveById(id: string): Promise<Leave> {
   const res = await apiClient.get<{
     success: boolean

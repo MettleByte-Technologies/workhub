@@ -19,6 +19,9 @@ import {
   bulkDeleteLeavesSchema,
   importLeavesStartSchema,
   importJobIdParamSchema,
+  getLeaveSummaryQuerySchema,
+  updateLeavePolicySchema,
+  getAdminLeaveSummaryQuerySchema,
 } from './leave.schema';
 
 const router = Router();
@@ -62,6 +65,29 @@ router.get(
   '/',
   validateRequest({ query: getLeavesQuerySchema }),
   asyncHandler(controller.getLeaves)
+);
+
+// GET /api/leaves/admin-summary - Retrieve company/filtered leave KPI summary (Admin only)
+router.get(
+  '/admin-summary',
+  requireRole('admin'),
+  validateRequest({ query: getAdminLeaveSummaryQuerySchema }),
+  asyncHandler(controller.getAdminLeaveSummary)
+);
+
+// GET /api/leaves/summary - Retrieve authenticated employee's leave KPI summary
+router.get(
+  '/summary',
+  validateRequest({ query: getLeaveSummaryQuerySchema }),
+  asyncHandler(controller.getLeaveSummary)
+);
+
+// PUT /api/leaves/policy - Update company annual paid leave quota (Admin only)
+router.put(
+  '/policy',
+  requireRole('admin'),
+  validateRequest({ body: updateLeavePolicySchema }),
+  asyncHandler(controller.updateLeavePolicy)
 );
 
 // GET /api/leaves/:id - Retrieve leave details

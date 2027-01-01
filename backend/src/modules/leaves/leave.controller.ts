@@ -159,4 +159,77 @@ export class LeaveController {
       'Leave requests retrieved successfully'
     );
   };
+
+  getLeaveSummary = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { id: userId, companyId } = req.user;
+    const rawYear = req.query.year;
+    const year = typeof rawYear === 'string' && rawYear.length > 0 ? parseInt(rawYear, 10) : undefined;
+
+    const result = await this.service.getLeaveSummary(userId, companyId, year);
+    const dto = LeaveMapper.toSummaryDTO(
+      result.row,
+      result.year,
+      result.currentYear,
+      result.currentMonth
+    );
+
+    sendSuccess(res, dto, 'Leave summary retrieved successfully');
+  };
+
+  updateLeavePolicy = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { companyId } = req.user;
+    const { annualPaidLeaveDays } = req.body;
+
+    await this.service.updateCompanyLeavePolicy(companyId, annualPaidLeaveDays);
+
+    sendSuccess(
+      res,
+      { annualPaidLeaveDays },
+      'Company leave policy updated successfully'
+    );
+  };
+
+  getAdminLeaveSummary = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('User context is missing');
+    }
+    const { companyId } = req.user;
+    const rawYear = req.query.year;
+    const rawMonth = req.query.month;
+    const rawEmployeeId = req.query.employeeId;
+
+    const year =
+      typeof rawYear === 'string' && rawYear.length > 0
+        ? parseInt(rawYear, 10)
+        : undefined;
+    const month =
+      typeof rawMonth === 'string' && rawMonth.length > 0
+        ? parseInt(rawMonth, 10)
+        : null;
+    const employeeId =
+      typeof rawEmployeeId === 'string' && rawEmployeeId.length > 0
+        ? rawEmployeeId
+        : null;
+
+    const result = await this.service.getAdminLeaveSummary(
+      companyId,
+      year,
+      month,
+      employeeId
+    );
+    const dto = LeaveMapper.toAdminSummaryDTO(
+      result.row,
+      result.year,
+      result.month,
+      result.employeeId
+    );
+
+    sendSuccess(res, dto, 'Admin leave summary retrieved successfully');
+  };
 }
