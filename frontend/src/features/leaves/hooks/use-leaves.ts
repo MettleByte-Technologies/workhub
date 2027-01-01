@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query"
 import {
   getLeaves,
+  getLeaveSummary,
+  getAdminLeaveSummary,
   getLeaveById,
   createLeave,
   updateLeave,
@@ -13,6 +15,9 @@ import {
   startCSVImport,
   getCSVImportJobStatus,
   type Leave,
+  type LeaveSummary,
+  type AdminLeaveSummary,
+  type GetAdminLeaveSummaryParams,
   type UpdateLeavePayload,
   type UploadCSVResponse,
   type ImportJob,
@@ -26,6 +31,30 @@ export function useLeaves(
   return useQuery({
     queryKey: ["leaves", params],
     queryFn: () => getLeaves(params),
+    placeholderData: keepPreviousData,
+    ...options,
+  })
+}
+
+export function useLeaveSummary(
+  year: number,
+  options?: { enabled?: boolean }
+) {
+  return useQuery<LeaveSummary>({
+    queryKey: ["leaves", "summary", year],
+    queryFn: () => getLeaveSummary(year),
+    placeholderData: keepPreviousData,
+    ...options,
+  })
+}
+
+export function useAdminLeaveSummary(
+  params: GetAdminLeaveSummaryParams,
+  options?: { enabled?: boolean }
+) {
+  return useQuery<AdminLeaveSummary>({
+    queryKey: ["leaves", "admin-summary", params],
+    queryFn: () => getAdminLeaveSummary(params),
     placeholderData: keepPreviousData,
     ...options,
   })

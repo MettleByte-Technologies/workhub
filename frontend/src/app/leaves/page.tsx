@@ -8,6 +8,12 @@ import { IconPlus, IconUpload, IconSearch } from "@tabler/icons-react"
 import { type PaginationState, type SortingState } from "@tanstack/react-table"
 import { useNavigate, useLocation } from "react-router-dom"
 import { LeaveImportModal } from "@/features/leaves/components/import-modal"
+import { EmployeeLeaveKpiCard } from "@/features/leaves/components/employee-leave-kpi-card"
+import { AdminLeaveKpiCard } from "@/features/leaves/components/admin-leave-kpi-card"
+import {
+  LeavesFilterPopover,
+  type LeavesFilterValues,
+} from "@/features/leaves/components/leaves-filter-popover"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -41,6 +47,8 @@ import {
 import { useEmployees } from "@/features/employees/hooks/use-employees"
 import {
   useLeaves,
+  useLeaveSummary,
+  useAdminLeaveSummary,
   useCreateLeave,
   useUpdateLeave,
   useDeleteLeave,
@@ -94,12 +102,18 @@ const calculateDays = (from: Date | null | undefined, to: Date | null | undefine
 export default function LeavesPage() {
   const auth = useAuth()
   const isAdmin = auth.status === "authenticated" && auth.user?.role === "admin"
+  const isEmployee = auth.status === "authenticated" && !isAdmin
+  const defaultYear = String(new Date().getFullYear())
+  const availableYears = React.useMemo(
+    () => Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i),
+    []
+  )
 
   // Filter states
   const [currentFilter, setCurrentFilter] = React.useState<string>("all")
   const [selectedEmployeeId, setSelectedEmployeeId] = React.useState<string>("")
   const [selectedMonth, setSelectedMonth] = React.useState<string>("all")
-  const [selectedYear, setSelectedYear] = React.useState<string>(String(new Date().getFullYear()))
+  const [selectedYear, setSelectedYear] = React.useState<string>(defaultYear)
   const [searchTerm, setSearchTerm] = React.useState("")
   const [debouncedSearchTerm, setDebouncedSearchTerm] = React.useState("")
 
@@ -184,18 +198,6 @@ export default function LeavesPage() {
     [employees]
   )
 
-type leaveStatus = {
-  label: string
-  value: string
-}
- 
-const leaveStatus: leaveStatus[] = [
-  { label: "All Requests", value: "all" },
-  { label: "Approved", value: "approved" },
-  { label: "Pending", value: "pending" },
-  { label: "Rejected", value: "rejected" },
-]
-
   const leavesParams = React.useMemo(() => ({
     status: currentFilter === "all" ? null : currentFilter,
     employeeId: selectedEmployeeId === "" ? null : selectedEmployeeId,
@@ -220,6 +222,62 @@ const leaveStatus: leaveStatus[] = [
     location.pathname.startsWith("/leave/adjustments") ||
     location.pathname.startsWith("/leaves/adjustments")
   const activeTab = isAdjustmentRoute ? "adjustments" : "leaves"
+
+  // --- Employee & Admin KPI Summary Queries ---
+  const kpiYear =
+    selectedYear === "all" ? new Date().getFullYear() : Number(selectedYear)
+
+  const { data: leaveSummary, isLoading: isKpiLoading } = useLeaveSummary(
+    kpiYear,
+    { enabled: isEmployee && activeTab === "leaves" }
+  )
+
+  const adminKpiParams = React.useMemo(
+    () => ({
+      year: kpiYear,
+      month: selectedMonth === "all" ? null : Number(selectedMonth),
+      employeeId: selectedEmployeeId === "" ? null : selectedEmployeeId,
+    }),
+    [kpiYear, selectedMonth, selectedEmployeeId]
+  )
+
+  const { data: adminLeaveSummary, isLoading: isAdminKpiLoading } =
+    useAdminLeaveSummary(adminKpiParams, {
+      enabled: isAdmin && activeTab === "leaves",
+    })
+
+  const selectedEmployeeName = React.useMemo(() => {
+    if (!selectedEmployeeId) return null
+    const match = employees.find(
+      (emp: { id: string; firstName: string; lastName: string }) =>
+        emp.id === selectedEmployeeId
+    )
+    return match ? `${match.firstName} ${match.lastName}` : null
+  }, [employees, selectedEmployeeId])
+
+  const filterValues: LeavesFilterValues = React.useMemo(
+    () => ({
+      status: currentFilter,
+      employeeId: selectedEmployeeId,
+      month: selectedMonth,
+      year: selectedYear,
+    }),
+    [currentFilter, selectedEmployeeId, selectedMonth, selectedYear]
+  )
+
+  const handleApplyFilters = (next: LeavesFilterValues) => {
+    setCurrentFilter(next.status)
+    setSelectedEmployeeId(next.employeeId)
+    setSelectedMonth(next.month)
+    setSelectedYear(next.year)
+  }
+
+  const handleClearFilters = () => {
+    setCurrentFilter("all")
+    setSelectedEmployeeId("")
+    setSelectedMonth("all")
+    setSelectedYear(defaultYear)
+  }
 
   const handleTabChange = (value: string) => {
     if (value === "adjustments") {
@@ -443,12 +501,12 @@ const leaveStatus: leaveStatus[] = [
   return (
     <div className="flex flex-1 flex-col min-w-0 w-full overflow-hidden">
       {/* Header Panel */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 lg:px-6 py-4 md:py-6">
-        <div className="flex flex-col gap-1">
+      <div className="flex flex-row items-center justify-between gap-4 px-4 lg:px-6 py-4 md:py-6">
+        <div className="flex flex-col gap-1 min-w-0">
           <div className="flex items-center gap-2">
             <h2 className="text-2xl font-bold tracking-tight text-foreground">Leaves</h2>
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="hidden sm:block text-sm text-muted-foreground">
             {activeTab === "adjustments"
               ? isAdmin
                 ? "View monthly leave adjustments, credits, and deductions for employees."
@@ -460,15 +518,15 @@ const leaveStatus: leaveStatus[] = [
         </div>
         {activeTab === "leaves" && (
           isAdmin ? (
-            <div className="flex items-center gap-2">
-              <Button onClick={() => setIsImportOpen(true)} variant="outline" className="w-full md:w-auto">
+            <div className="flex items-center gap-2 shrink-0">
+              <Button onClick={() => setIsImportOpen(true)} variant="outline">
                 <IconUpload className="size-4 mr-1" />
                 <span>Import Leaves</span>
               </Button>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
-              <Button onClick={handleOpenApply} className="w-full md:w-auto">
+            <div className="flex items-center gap-2 shrink-0">
+              <Button onClick={handleOpenApply}>
                 <IconPlus className="size-4 mr-1" />
                 <span>Apply Leave</span>
               </Button>
@@ -476,8 +534,8 @@ const leaveStatus: leaveStatus[] = [
           )
         )}
         {activeTab === "adjustments" && isAdmin && (
-          <div className="flex items-center gap-2">
-            <Button onClick={handleOpenAddAdjustment} className="w-full md:w-auto">
+          <div className="flex items-center gap-2 shrink-0">
+            <Button onClick={handleOpenAddAdjustment}>
               <IconPlus className="size-4 mr-1" />
               <span>Add Leave Adjustment</span>
             </Button>
@@ -485,124 +543,71 @@ const leaveStatus: leaveStatus[] = [
         )}
       </div>
 
-      {/* Tabs Container */}
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="flex flex-1 flex-col min-w-0 w-full">
-        <div className="px-4 lg:px-6">
-          <TabsList>
-            <TabsTrigger value="leaves">Leave</TabsTrigger>
-            <TabsTrigger value="adjustments">Leave Adjustment</TabsTrigger>
-          </TabsList>
+      {/* Role-scoped KPI Summary Card */}
+      {isEmployee && activeTab === "leaves" && (
+        <div className="px-4 lg:px-6 pb-4">
+          <EmployeeLeaveKpiCard
+            summary={leaveSummary}
+            isLoading={isKpiLoading}
+          />
         </div>
+      )}
+      {isAdmin && activeTab === "leaves" && (
+        <div className="px-4 lg:px-6 pb-4">
+          <AdminLeaveKpiCard
+            summary={adminLeaveSummary}
+            selectedEmployeeName={selectedEmployeeName}
+            isLoading={isAdminKpiLoading}
+          />
+        </div>
+      )}
+
+      {/* Tabs Container */}
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="flex flex-1 flex-col min-w-0 w-full gap-0">
+        {activeTab === "adjustments" && (
+          <div className="px-4 lg:px-6">
+            <TabsList className="w-full md:w-fit">
+              <TabsTrigger value="leaves">Leave</TabsTrigger>
+              <TabsTrigger value="adjustments">Leave Adjustment</TabsTrigger>
+            </TabsList>
+          </div>
+        )}
 
         {/* Tab 1: Leave Requests */}
-        <TabsContent value="leaves" className="flex flex-col gap-4 min-w-0 w-full mt-4">
-          {/* Filters Bar */}
-          <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-left gap-4 px-4 lg:px-6">
-            <Combobox
-              items={leaveStatus}
-              value={currentFilter}
-              onValueChange={(selected) => setCurrentFilter(selected ?? "all")}
-              itemToStringLabel={(item) =>
-                leaveStatus.find((o) => o.value === item)?.label ?? ""
-              }
-            >
-              <ComboboxInput placeholder="Select a status" />
-              <ComboboxContent>
-                <ComboboxList>
-                  {(status: leaveStatus) => (
-                    <ComboboxItem key={status.value} value={status.value}>
-                      {status.label}
-                    </ComboboxItem>
-                  )}
-                </ComboboxList>
-                <ComboboxEmpty>No status found.</ComboboxEmpty>
-              </ComboboxContent>
-            </Combobox>
-
-            {/* Employee Filter Combobox for Admins */}
-            {isAdmin && (
-              <div className="w-full md:w-64">
-                <Combobox
-                  items={employeeOptions}
-                  value={selectedEmployeeId}
-                  onValueChange={(val) => setSelectedEmployeeId(val ? val : "")}
-                  itemToStringLabel={(item) =>
-                    employeeOptions.find((o) => o.value === item)?.label ?? ""
-                  }
-                >
-                  <ComboboxInput placeholder="All Employees" />
-                  <ComboboxContent>
-                    <ComboboxList>
-                      {(item: { value: string; label: string }) => (
-                        <ComboboxItem key={item.value} value={item.value}>
-                          {item.label}
-                        </ComboboxItem>
-                      )}
-                    </ComboboxList>
-                    <ComboboxEmpty>No employees found.</ComboboxEmpty>
-                  </ComboboxContent>
-                </Combobox>
-              </div>
-            )}
-
-            {/* Month Filter */}
-            <div className="w-full md:w-36">
-              <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-                <SelectTrigger id="month-filter" className="w-full">
-                  <SelectValue placeholder="All Months" />
-                </SelectTrigger>
-                <SelectContent side="bottom">
-                  <SelectItem value="all">All Months</SelectItem>
-                  <SelectItem value="1">January</SelectItem>
-                  <SelectItem value="2">February</SelectItem>
-                  <SelectItem value="3">March</SelectItem>
-                  <SelectItem value="4">April</SelectItem>
-                  <SelectItem value="5">May</SelectItem>
-                  <SelectItem value="6">June</SelectItem>
-                  <SelectItem value="7">July</SelectItem>
-                  <SelectItem value="8">August</SelectItem>
-                  <SelectItem value="9">September</SelectItem>
-                  <SelectItem value="10">October</SelectItem>
-                  <SelectItem value="11">November</SelectItem>
-                  <SelectItem value="12">December</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Year Filter */}
-            <div className="w-full md:w-28">
-              <Select value={selectedYear} onValueChange={setSelectedYear}>
-                <SelectTrigger id="year-filter" className="w-full">
-                  <SelectValue placeholder="Year" />
-                </SelectTrigger>
-                <SelectContent side="bottom">
-                  <SelectItem value="all">All Years</SelectItem>
-                  {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i).map((yr) => (
-                    <SelectItem key={yr} value={String(yr)}>
-                      {yr}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Search Input */}
-            <div className="relative w-full md:w-64 md:ml-auto">
-              <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-              <Input
-                placeholder="Search leaves..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-8 h-9"
-              />
-            </div>
-          </div>
-
-          {/* Leaves Table Grid */}
+        <TabsContent value="leaves" className="flex flex-col gap-4 min-w-0 w-full">
+          {/* Leaves Table Grid with Integrated Responsive Toolbar */}
           <div className="flex-1 pb-6 min-w-0 w-full overflow-hidden">
             {isLoading ? (
-              <div className="flex h-32 items-center justify-center text-muted-foreground gap-2">
-                <span className="animate-pulse">Loading leave requests...</span>
+              <div className="flex flex-col gap-4 px-4 lg:px-6">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                  <TabsList className="w-full md:w-fit">
+                    <TabsTrigger value="leaves">Leave</TabsTrigger>
+                    <TabsTrigger value="adjustments">Leave Adjustment</TabsTrigger>
+                  </TabsList>
+                  <div className="flex items-center gap-2 md:justify-end">
+                    <div className="relative flex-1 md:w-64 md:flex-none">
+                      <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                      <Input
+                        placeholder="Search leaves..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="pl-8 h-9"
+                      />
+                    </div>
+                    <LeavesFilterPopover
+                      value={filterValues}
+                      defaultYear={defaultYear}
+                      years={availableYears}
+                      isAdmin={isAdmin}
+                      employeeOptions={employeeOptions}
+                      onApply={handleApplyFilters}
+                      onClear={handleClearFilters}
+                    />
+                  </div>
+                </div>
+                <div className="flex h-32 items-center justify-center text-muted-foreground gap-2">
+                  <span className="animate-pulse">Loading leave requests...</span>
+                </div>
               </div>
             ) : (
               <div className={isLeavesFetching ? "opacity-60 pointer-events-none transition-opacity duration-200" : "transition-opacity duration-200"}>
@@ -620,6 +625,34 @@ const leaveStatus: leaveStatus[] = [
                   onReject={setLeaveToReject}
                   rowSelection={rowSelection}
                   onRowSelectionChange={setRowSelection}
+                  toolbarStart={
+                    <div className="flex flex-1 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between min-w-0">
+                      <TabsList className="w-full md:w-fit shrink-0">
+                        <TabsTrigger value="leaves">Leave</TabsTrigger>
+                        <TabsTrigger value="adjustments">Leave Adjustment</TabsTrigger>
+                      </TabsList>
+                      <div className="flex items-center gap-2 md:justify-end lg:ml-auto">
+                        <div className="relative flex-1 md:w-64 md:flex-none">
+                          <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                          <Input
+                            placeholder="Search leaves..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="pl-8 h-9"
+                          />
+                        </div>
+                        <LeavesFilterPopover
+                          value={filterValues}
+                          defaultYear={defaultYear}
+                          years={availableYears}
+                          isAdmin={isAdmin}
+                          employeeOptions={employeeOptions}
+                          onApply={handleApplyFilters}
+                          onClear={handleClearFilters}
+                        />
+                      </div>
+                    </div>
+                  }
                 />
               </div>
             )}

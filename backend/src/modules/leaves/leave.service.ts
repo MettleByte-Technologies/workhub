@@ -8,6 +8,8 @@ import type {
   ILeaveRepository,
   DbLeaveRow,
   DbLeaveListItem,
+  DbLeaveSummaryRow,
+  DbAdminLeaveSummaryRow,
 } from './leave.repository';
 
 export interface ILeaveService {
@@ -79,6 +81,34 @@ export interface ILeaveService {
     total: number;
     limit: number;
     offset: number;
+  }>;
+
+  getLeaveSummary(
+    userId: string,
+    userCompanyId: string,
+    year?: number
+  ): Promise<{
+    row: DbLeaveSummaryRow | null;
+    year: number;
+    currentYear: number;
+    currentMonth: number;
+  }>;
+
+  updateCompanyLeavePolicy(
+    userCompanyId: string,
+    annualPaidLeaveDays: number
+  ): Promise<void>;
+
+  getAdminLeaveSummary(
+    userCompanyId: string,
+    year?: number,
+    month?: number | null,
+    employeeId?: string | null
+  ): Promise<{
+    row: DbAdminLeaveSummaryRow | null;
+    year: number;
+    month: number | null;
+    employeeId: string | null;
   }>;
 }
 
@@ -342,6 +372,84 @@ export class LeaveService implements ILeaveService {
       total,
       limit,
       offset,
+    };
+  }
+
+  async getLeaveSummary(
+    userId: string,
+    userCompanyId: string,
+    year?: number
+  ): Promise<{
+    row: DbLeaveSummaryRow | null;
+    year: number;
+    currentYear: number;
+    currentMonth: number;
+  }> {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1;
+    const resolvedYear = year ?? currentYear;
+
+    const employeeInfo = await this.repository.getEmployeeIdByUserId(userId);
+    if (!employeeInfo) {
+      return {
+        row: null,
+        year: resolvedYear,
+        currentYear,
+        currentMonth,
+      };
+    }
+
+    const row = await this.repository.getLeaveSummary(
+      employeeInfo.employeeId,
+      userCompanyId,
+      resolvedYear,
+      currentYear,
+      currentMonth
+    );
+
+    return {
+      row,
+      year: resolvedYear,
+      currentYear,
+      currentMonth,
+    };
+  }
+
+  async updateCompanyLeavePolicy(
+    userCompanyId: string,
+    annualPaidLeaveDays: number
+  ): Promise<void> {
+    await this.repository.updateCompanyLeavePolicy(userCompanyId, annualPaidLeaveDays);
+  }
+
+  async getAdminLeaveSummary(
+    userCompanyId: string,
+    year?: number,
+    month?: number | null,
+    employeeId?: string | null
+  ): Promise<{
+    row: DbAdminLeaveSummaryRow | null;
+    year: number;
+    month: number | null;
+    employeeId: string | null;
+  }> {
+    const resolvedYear = year ?? new Date().getFullYear();
+    const resolvedMonth = month ?? null;
+    const resolvedEmployeeId = employeeId ?? null;
+
+    const row = await this.repository.getAdminLeaveSummary(
+      userCompanyId,
+      resolvedYear,
+      resolvedMonth,
+      resolvedEmployeeId
+    );
+
+    return {
+      row,
+      year: resolvedYear,
+      month: resolvedMonth,
+      employeeId: resolvedEmployeeId,
     };
   }
 }
