@@ -38,6 +38,7 @@ export interface DbWorkLogBasic {
 
 export interface IWorkLogRepository {
   getEmployeeByUserId(userId: string): Promise<{ id: string; companyId: string } | null>;
+  hasActiveWorkLogForDate(employeeId: string, logDate: string, excludeId?: string): Promise<boolean>;
   createWorkLog(
     employeeId: string,
     logDate: string,
@@ -165,9 +166,27 @@ export class WorkLogRepository implements IWorkLogRepository {
     return results[0] || null;
   }
 
+  async hasActiveWorkLogForDate(
+    employeeId: string,
+    logDate: string,
+    excludeId?: string
+  ): Promise<boolean> {
+    const result = await pool.query(
+      `SELECT 1
+       FROM work_log
+       WHERE employee_id = $1
+         AND log_date = $2::date
+         AND is_deleted = false
+         AND ($3::uuid IS NULL OR id <> $3::uuid)
+       LIMIT 1`,
+      [employeeId, logDate, excludeId ?? null]
+    );
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
   async getWorkLogBasic(workLogId: string): Promise<DbWorkLogBasic | null> {
     const result = await pool.query(
-      `SELECT wl.id, wl.employee_id, e.company_id, wl.log_date, wl.status
+      `SELECT wl.id, wl.employee_id, e.company_id, to_char(wl.log_date, 'YYYY-MM-DD') AS log_date, wl.status
        FROM work_log wl
        JOIN employee e ON e.id = wl.employee_id
        WHERE wl.id = $1 AND wl.is_deleted = false`,

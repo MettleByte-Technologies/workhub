@@ -2,19 +2,29 @@ import { z } from 'zod';
 
 export const leaveStatusSchema = z.enum(['pending', 'approved', 'rejected']);
 
-export const createLeaveRequestSchema = z.object({
-  fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid from date format (YYYY-MM-DD)'),
-  toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid to date format (YYYY-MM-DD)'),
-  totalDays: z.coerce.number().positive('Total days must be greater than 0'),
-  reason: z.string().max(1000, 'Reason must be at most 1000 characters').optional().nullable(),
-});
+export const createLeaveRequestSchema = z
+  .object({
+    fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid from date format (YYYY-MM-DD)'),
+    toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid to date format (YYYY-MM-DD)'),
+    totalDays: z.coerce.number().positive('Total days must be greater than 0'),
+    reason: z.string().max(1000, 'Reason must be at most 1000 characters').optional().nullable(),
+  })
+  .refine((data) => data.fromDate <= data.toDate, {
+    message: 'From date cannot be after to date',
+    path: ['toDate'],
+  });
 
-export const updateLeaveRequestSchema = z.object({
-  fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid from date format (YYYY-MM-DD)'),
-  toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid to date format (YYYY-MM-DD)'),
-  totalDays: z.coerce.number().positive('Total days must be greater than 0'),
-  reason: z.string().max(1000, 'Reason must be at most 1000 characters').optional().nullable(),
-});
+export const updateLeaveRequestSchema = z
+  .object({
+    fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid from date format (YYYY-MM-DD)'),
+    toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid to date format (YYYY-MM-DD)'),
+    totalDays: z.coerce.number().positive('Total days must be greater than 0'),
+    reason: z.string().max(1000, 'Reason must be at most 1000 characters').optional().nullable(),
+  })
+  .refine((data) => data.fromDate <= data.toDate, {
+    message: 'From date cannot be after to date',
+    path: ['toDate'],
+  });
 
 export const leaveIdParamSchema = z.object({
   id: z.string().uuid('Invalid leave request ID format'),

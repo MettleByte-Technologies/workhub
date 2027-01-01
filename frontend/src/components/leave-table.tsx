@@ -222,9 +222,10 @@ export function LeaveTable({
       cell: ({ row }) => {
         const { status } = row.original
         const isPending = status === "pending"
+        const canModify = status === "pending" || status === "rejected"
 
-        // Employees only see actions on their own pending requests
-        if (!isAdmin && !isPending) return null
+        // Employees only see actions on their own pending or rejected requests
+        if (!isAdmin && !canModify) return null
 
         return (
           <DropdownMenu>

@@ -1,5 +1,6 @@
 import {
   BadRequestError,
+  ConflictError,
   ForbiddenError,
   NotFoundError,
 } from '../../shared/utils/errors';
@@ -96,6 +97,15 @@ export class LeaveService implements ILeaveService {
       throw new ForbiddenError('Only employees with registered accounts can create leave requests');
     }
 
+    const overlaps = await this.repository.hasOverlappingLeave(
+      employeeInfo.employeeId,
+      fromDate,
+      toDate
+    );
+    if (overlaps) {
+      throw new ConflictError('A leave request already exists for overlapping dates. Please edit or delete the existing entry instead.');
+    }
+
     return await this.repository.createLeave(
       employeeInfo.employeeId,
       fromDate,
@@ -135,8 +145,18 @@ export class LeaveService implements ILeaveService {
     }
 
     // Status check
-    if (basicLeave.status !== 'pending') {
-      throw new BadRequestError('Only pending leave requests can be updated');
+    if (basicLeave.status !== 'pending' && basicLeave.status !== 'rejected') {
+      throw new BadRequestError('Only pending or rejected leave requests can be updated');
+    }
+
+    const overlaps = await this.repository.hasOverlappingLeave(
+      basicLeave.employee_id,
+      fromDate,
+      toDate,
+      id
+    );
+    if (overlaps) {
+      throw new ConflictError('This date range overlaps with an existing leave request. Please edit or delete the existing entry instead.');
     }
 
     await this.repository.updateLeave(id, fromDate, toDate, totalDays, reason, userId);
@@ -222,8 +242,8 @@ export class LeaveService implements ILeaveService {
     }
 
     // Status check (only enforced for non-admin)
-    if (userRole !== 'admin' && basicLeave.status !== 'pending') {
-      throw new BadRequestError('Only pending leave requests can be deleted');
+    if (userRole !== 'admin' && basicLeave.status !== 'pending' && basicLeave.status !== 'rejected') {
+      throw new BadRequestError('Only pending or rejected leave requests can be deleted');
     }
 
     await this.repository.deleteLeave(id, userId);

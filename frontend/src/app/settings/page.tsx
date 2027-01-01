@@ -22,6 +22,7 @@ import { updateEmployeeProfile, uploadFile } from "@/lib/employees"
 import { useEmployeeProfile } from "@/features/employees/hooks/use-profile"
 import { updateProfileRequestSchema, type UpdateProfileRequest } from "@/features/employees/employees.schema"
 import AccountSettings from "./components/account-settings"
+import WorkLogReminderSettings from "./components/work-log-reminder-settings"
 import { useAuth } from "@/hooks/use-auth"
 import { getCompany, updateCompany, type CompanyData } from "@/lib/auth"
 import { updateCompanyRequestSchema, type UpdateCompanyRequest } from "@/features/auth/auth.schema"
@@ -46,11 +47,15 @@ export default function SettingsPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const currentPath = location.pathname
-  const activeTab = currentPath === "/settings/account" ? "account" : "profile"
-
   const auth = useAuth()
   const user = auth.status === "authenticated" ? auth.user : null
   const isAdmin = user?.role === "admin"
+  const activeTab =
+    currentPath === "/settings/account"
+      ? "account"
+      : currentPath === "/settings/reminders" && isAdmin
+        ? "reminders"
+        : "profile"
 
   const [profile, setProfile] = React.useState<any>(null)
   const [company, setCompany] = React.useState<CompanyData | null>(null)
@@ -168,6 +173,8 @@ export default function SettingsPage() {
   const handleTabChange = (value: string) => {
     if (value === "account") {
       navigate("/settings/account")
+    } else if (value === "reminders") {
+      navigate("/settings/reminders")
     } else {
       navigate("/settings")
     }
@@ -358,6 +365,7 @@ export default function SettingsPage() {
           <TabsList>
             <TabsTrigger value="profile">Profile</TabsTrigger>
             <TabsTrigger value="account">Account Settings</TabsTrigger>
+            {isAdmin && <TabsTrigger value="reminders">Reminders</TabsTrigger>}
           </TabsList>
         </Tabs>
       </div>
@@ -828,6 +836,9 @@ export default function SettingsPage() {
 
         {/* Account Settings */}
         {activeTab === "account" && <AccountSettings />}
+
+        {/* Admin Reminders Settings */}
+        {activeTab === "reminders" && isAdmin && <WorkLogReminderSettings />}
       </div>
     </div>
   )

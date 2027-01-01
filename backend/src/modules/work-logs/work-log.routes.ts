@@ -2,6 +2,10 @@ import { Router } from 'express';
 import { WorkLogRepository } from './work-log.repository';
 import { WorkLogService } from './work-log.service';
 import { WorkLogController } from './work-log.controller';
+import { LeaveRepository } from '../leaves/leave.repository';
+import { HolidayRepository } from '../holidays/holiday.repository';
+import { HalfDayLeaveSync } from '../leaves/half-day-leave-sync';
+import config from '../../config/index';
 import { authenticate } from '../../shared/middleware/authenticate';
 import { requireRole } from '../../shared/middleware/authorize';
 import { validateRequest } from '../../shared/middleware/validate-request';
@@ -19,7 +23,10 @@ const router = Router();
 
 // Instantiate dependencies
 const repository = new WorkLogRepository();
-const service = new WorkLogService(repository);
+const leaveRepository = new LeaveRepository();
+const holidayRepository = new HolidayRepository();
+const halfDayLeaveSync = new HalfDayLeaveSync(leaveRepository, holidayRepository, config.attendance);
+const service = new WorkLogService(repository, halfDayLeaveSync);
 const controller = new WorkLogController(service);
 
 // Authenticated route middleware

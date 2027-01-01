@@ -19,7 +19,7 @@ import {
 import { toast } from "sonner"
 import { IconLoader } from "@tabler/icons-react"
 import { DatePicker } from "@/components/date-picker"
-import { cn } from "@/lib/utils"
+import { cn, formatMinutesToDuration, formatWorkDuration } from "@/lib/utils"
 
 export interface WorkLogModalProps {
   open: boolean
@@ -149,8 +149,8 @@ export function WorkLogModal({
       const month = String(today.getMonth() + 1).padStart(2, "0")
       const day = String(today.getDate()).padStart(2, "0")
       setDateVal(`${year}-${month}-${day}`)
-      setEntryTimeVal("09:00")
-      setExitTimeVal("18:00")
+      setEntryTimeVal("10:00")
+      setExitTimeVal("19:00")
       setBreakMinutes(60)
       setOverallSummary("")
 
@@ -214,8 +214,8 @@ export function WorkLogModal({
     }
   }, [detailsError, onOpenChange])
 
-  // Dynamically calculate worked hours
-  const workedHoursDisplay = React.useMemo(() => {
+  // Dynamically calculate worked duration in minutes (avoids decimal rounding drift)
+  const workedMinutes = React.useMemo(() => {
     if (!dateVal || !entryTimeVal || !exitTimeVal) return 0
     try {
       const [entryH, entryM] = entryTimeVal.split(":").map(Number)
@@ -235,8 +235,8 @@ export function WorkLogModal({
       }
 
       const cleanBreak = isNaN(breakMinutes) ? 0 : breakMinutes
-      const diffHours = (diffMs - cleanBreak * 60 * 1000) / (3600 * 1000)
-      return Math.max(0, parseFloat(diffHours.toFixed(2)))
+      const diffMinutes = diffMs / (60 * 1000) - cleanBreak
+      return Math.max(0, Math.round(diffMinutes))
     } catch {
       return 0
     }
@@ -591,7 +591,7 @@ export function WorkLogModal({
                     Total worked hours
                   </span>
                   <span className="text-xl font-bold tracking-tight text-foreground">
-                    {workedHoursDisplay.toFixed(1)} hrs
+                    {formatMinutesToDuration(workedMinutes)}
                   </span>
                 </div>
               </div>
@@ -606,11 +606,11 @@ export function WorkLogModal({
                     </h3>
                     <span className="text-xs text-muted-foreground">
                       <strong className="font-semibold text-foreground">
-                        {loggedProjectHours.toFixed(1)}
+                        {formatWorkDuration(loggedProjectHours)}
                       </strong>{" "}
                       of{" "}
                       <strong className="font-semibold text-foreground">
-                        {workedHoursDisplay.toFixed(1)} hrs
+                        {formatMinutesToDuration(workedMinutes)}
                       </strong>{" "}
                       logged
                     </span>

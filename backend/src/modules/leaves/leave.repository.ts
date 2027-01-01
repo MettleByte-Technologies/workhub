@@ -32,6 +32,19 @@ export interface ILeaveRepository {
 
   getLeaveRequestBasic(id: string): Promise<DbLeaveBasic | null>;
 
+  hasOverlappingLeave(
+    employeeId: string,
+    fromDate: string,
+    toDate: string,
+    excludeId?: string
+  ): Promise<boolean>;
+
+  findPendingAutoHalfDayLeaveId(
+    employeeId: string,
+    logDate: string,
+    reasonPrefix: string
+  ): Promise<string | null>;
+
   createLeave(
     employeeId: string,
     fromDate: string,
@@ -106,6 +119,47 @@ export class LeaveRepository implements ILeaveRepository {
       company_id: row.company_id,
       status: row.status,
     };
+  }
+
+  async hasOverlappingLeave(
+    employeeId: string,
+    fromDate: string,
+    toDate: string,
+    excludeId?: string
+  ): Promise<boolean> {
+    const result = await pool.query(
+      `SELECT 1
+       FROM leave_request
+       WHERE employee_id = $1
+         AND is_deleted = false
+         AND daterange(from_date, to_date, '[]') && daterange($2::date, $3::date, '[]')
+         AND ($4::uuid IS NULL OR id <> $4::uuid)
+       LIMIT 1`,
+      [employeeId, fromDate, toDate, excludeId ?? null]
+    );
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async findPendingAutoHalfDayLeaveId(
+    employeeId: string,
+    logDate: string,
+    reasonPrefix: string
+  ): Promise<string | null> {
+    const result = await pool.query(
+      `SELECT id
+       FROM leave_request
+       WHERE employee_id = $1
+         AND from_date = $2::date
+         AND to_date = $2::date
+         AND total_days = 0.5
+         AND status = 'pending'
+         AND is_deleted = false
+         AND reason LIKE $3 || '%'
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [employeeId, logDate, reasonPrefix]
+    );
+    return result.rows[0]?.id ?? null;
   }
 
   async createLeave(
